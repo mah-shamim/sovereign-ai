@@ -19,9 +19,18 @@ export default defineConfig({
     { name: 'webkit', use: { ...devices['Desktop Safari'] } }
   ],
   webServer: {
-    command: `npm run preview -- --host 127.0.0.1 --port ${port}`,
+    // Run the generated Nitro server directly; this avoids Nuxt CLI preview
+    // argument collisions and tests the same production output used in Docker.
+    command: 'node .output/server/index.mjs',
     url: `http://127.0.0.1:${port}`,
+    env: {
+      NODE_ENV: 'production',
+      NITRO_HOST: '127.0.0.1',
+      NITRO_PORT: String(port)
+    },
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000
+    timeout: 120_000,
+    stdout: 'pipe',
+    stderr: 'pipe'
   }
 })
