@@ -94,12 +94,16 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
       - name: Build Nuxt for production
-        run: npm run build
+        run: |
+          npm run build
+          echo "Checking Nuxt production output..."
+          test -s .output/server/index.mjs
+          find .output -maxdepth 3 -type f | head -50
       - name: Upload Nuxt production output
         uses: actions/upload-artifact@v4
         with:
           name: nuxt-production-output
-          path: frontend/.output/
+          path: ${{ github.workspace }}/frontend/.output/
           if-no-files-found: error
           retention-days: 7
 
