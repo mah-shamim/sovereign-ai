@@ -2,7 +2,7 @@
 
 ## GitHub configuration
 
-Create a GitHub Actions environment named **production**. Add these environment secrets:
+Create a GitHub Actions environment named **production**. Add the repository Actions variable `ENABLE_PRODUCTION_DEPLOY=true` only after the server and secrets are ready. Until this opt-in variable is enabled, deployment is skipped while CI and image publishing continue. Add these environment secrets:
 
 | Secret | Purpose |
 |---|---|
