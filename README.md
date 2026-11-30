@@ -120,20 +120,32 @@ pytest
 Add an institution-approved license before distribution. Review the license of every selected model and dependency independently.
 
 
-## GitHub Actions CI
+## GitHub Actions CI/CD
 
-The repository includes `.github/workflows/ci.yml`. GitHub Actions runs automatically on pushes and pull requests targeting `main`, `master`, or `develop`, and can also be started manually from the Actions tab.
+The workflow at `.github/workflows/ci.yml` runs on pushes and pull requests
+to `main`, `master` and `develop`, and supports manual dispatch.
 
-The workflow has three stages:
-1. Backend: installs `backend/requirements.txt`, compiles Python files and runs `pytest`.
-2. Frontend: installs Nuxt dependencies and runs the production build.
-3. Docker: builds backend and frontend images after both test/build jobs pass.
+Pipeline stages:
 
-### Enable CI on GitHub
+1. Backend unit tests (Python 3.12).
+2. PostgreSQL 16 service-backed schema and transaction integration test.
+3. Nuxt production build and build-artifact upload.
+4. Playwright browser smoke tests on Chromium, Firefox and WebKit.
+5. Security checks: `pip-audit`, `npm audit` and Trivy filesystem scanning.
+6. Backend/frontend Docker builds and HIGH/CRITICAL vulnerability scans.
+7. GHCR publishing on successful pushes to `master`, with `latest` and
+   immutable `sha-<commit>` tags.
+8. Optional SSH production deployment after image publishing.
 
-1. Push the project, including the `.github/workflows/ci.yml` file, to a GitHub repository.
-2. Open the repository's **Actions** tab and enable workflows if prompted.
-3. Push a commit or open a pull request to trigger CI.
-4. Open the workflow run to inspect logs and any failed step.
+### Enable production deployment
 
-No GitHub secrets are required for these build and unit-test jobs. Never commit your real `.env` file or production credentials.
+Deployment is disabled by default. Read
+[`docs/ci-cd-deployment.md`](docs/ci-cd-deployment.md) before enabling it.
+Create a GitHub Actions environment named `production`, configure the listed
+SSH secrets and set repository variable `ENABLE_PRODUCTION_DEPLOY=true`
+only after preparing the server, production Compose file, secrets and GHCR
+pull access. Add required reviewers to the production environment.
+
+No production credentials are required for test/build jobs. Never commit
+`.env`, `.env.production`, private keys or real financial/customer data.
+A green CI pipeline is not a production security certification.
