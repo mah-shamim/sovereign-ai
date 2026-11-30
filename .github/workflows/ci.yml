@@ -105,6 +105,7 @@ jobs:
           name: nuxt-production-output
           path: ${{ github.workspace }}/frontend/.output/
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
 
   frontend-browser-tests:
@@ -168,6 +169,7 @@ jobs:
       - name: Scan repository for vulnerabilities, secrets and misconfigurations
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.76.2
           scan-type: fs
           scan-ref: .
           scanners: vuln,secret,misconfig
@@ -189,6 +191,7 @@ jobs:
       - name: Scan backend image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.76.2
           image-ref: sovereign-ai-api:ci
           scan-type: image
           format: table
@@ -198,6 +201,7 @@ jobs:
       - name: Scan frontend image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
+          version: v0.76.2
           image-ref: sovereign-ai-web:ci
           scan-type: image
           format: table
