@@ -40,7 +40,7 @@ jobs:
       - name: Compile Python
         run: python -m compileall -q app tests
       - name: Run unit tests
-        run: pytest -q
+        run: pytest -q --ignore=tests/test_postgres_integration.py
 
   postgres-integration:
     name: PostgreSQL integration tests
