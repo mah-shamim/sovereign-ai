@@ -162,7 +162,7 @@ jobs:
           npm install
           npm audit --audit-level=high
       - name: Scan repository for vulnerabilities, secrets and misconfigurations
-        uses: aquasecurity/trivy-action@0.34.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -183,7 +183,7 @@ jobs:
       - name: Build frontend production image
         run: docker build --pull -t sovereign-ai-web:ci ./frontend
       - name: Scan backend image
-        uses: aquasecurity/trivy-action@0.34.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: sovereign-ai-api:ci
           scan-type: image
@@ -192,7 +192,7 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL,HIGH
       - name: Scan frontend image
-        uses: aquasecurity/trivy-action@0.34.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: sovereign-ai-web:ci
           scan-type: image
@@ -239,7 +239,7 @@ jobs:
   deploy-production:
     name: Deploy production
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.ENABLE_PRODUCTION_DEPLOY == 'true'
     needs: [publish-images]
     environment:
       name: production
