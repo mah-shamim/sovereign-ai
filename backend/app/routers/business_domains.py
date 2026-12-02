@@ -241,13 +241,19 @@ def list_risk_assessments(limit: int = Query(default=100, ge=1, le=500),
 def review_risk_assessment(assessment_id: str, data: RiskReview,
                            user=Depends(require_permissions("risk.review"))):
     with db_session(user["tenant"]) as db:
-        result = db.execute(text("""UPDATE risk_assessments SET human_decision=:decision,
-          reviewer_id=:reviewer,reviewer_note=:note WHERE id=:id AND tenant_id=:tenant
-          AND human_decision='pending'"""),
+        assessment = db.execute(text("""SELECT created_by,validation_status,human_decision
+          FROM risk_assessments WHERE id=:id AND tenant_id=:tenant FOR UPDATE"""),
+          {"id": assessment_id, "tenant": user["tenant"]}).mappings().first()
+        if not assessment or assessment["human_decision"] != "pending":
+            raise HTTPException(404, "Pending risk assessment not found")
+        if assessment["created_by"] == user["sub"]:
+            raise HTTPException(403, "Maker-checker rule: the assessment author cannot review their own assessment")
+        if data.decision in {"accepted", "overridden"} and assessment["validation_status"] != "validated":
+            raise HTTPException(409, "Only independently validated assessments may be accepted or overridden")
+        db.execute(text("""UPDATE risk_assessments SET human_decision=:decision,
+          reviewer_id=:reviewer,reviewer_note=:note WHERE id=:id AND tenant_id=:tenant"""),
           {"decision": data.decision, "reviewer": user["sub"], "note": data.note,
            "id": assessment_id, "tenant": user["tenant"]})
-        if result.rowcount != 1:
-            raise HTTPException(404, "Pending risk assessment not found")
         audit_event("risk.assessment.reviewed", user["sub"], user["tenant"],
                     {"assessment_id": assessment_id, "decision": data.decision, "note": data.note}, db=db)
     return {"id": assessment_id, "human_decision": data.decision}
