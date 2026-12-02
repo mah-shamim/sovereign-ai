@@ -1,0 +1,287 @@
+"""Institutional business-domain APIs. Advisory workflows only; no autonomous money movement."""
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Literal
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import text
+
+from app.core.audit import audit_event
+from app.core.db import db_session
+from app.core.security import require_permissions
+
+router = APIRouter(prefix="/api/v1", tags=["Banking / Compliance / Support / Risk"])
+
+class AccountCreate(BaseModel):
+    external_ref: str = Field(min_length=1, max_length=120)
+    account_type: str = Field(min_length=2, max_length=40)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    metadata: dict = Field(default_factory=dict)
+
+class TransactionCreate(BaseModel):
+    external_ref: str = Field(min_length=1, max_length=120)
+    account_id: str = Field(min_length=1, max_length=64)
+    amount: Decimal = Field(gt=0, max_digits=20, decimal_places=4)
+    currency: str = Field(pattern=r"^[A-Z]{3}$")
+    direction: Literal["debit", "credit"]
+    occurred_at: datetime
+    channel: str = Field(min_length=2, max_length=40)
+    counterparty_ref: str | None = Field(default=None, max_length=120)
+    metadata: dict = Field(default_factory=dict)
+
+class ComplianceCaseCreate(BaseModel):
+    case_type: Literal["kyc", "aml", "sanctions", "pep", "regulatory"]
+    subject_ref: str = Field(min_length=1, max_length=120)
+    severity: Literal["low", "medium", "high", "critical"] = "medium"
+    summary: str = Field(min_length=5, max_length=5000)
+    evidence: list[dict] = Field(default_factory=list, max_length=100)
+
+class CaseStatusUpdate(BaseModel):
+    status: Literal["open", "investigating", "escalated", "closed", "dismissed"]
+    note: str = Field(default="", max_length=2000)
+
+class TicketCreate(BaseModel):
+    customer_ref: str = Field(min_length=1, max_length=120)
+    channel: Literal["web", "email", "phone", "branch", "whatsapp", "api"]
+    subject: str = Field(min_length=3, max_length=240)
+    description: str = Field(min_length=5, max_length=10000)
+    priority: Literal["low", "normal", "high", "urgent"] = "normal"
+
+class TicketUpdate(BaseModel):
+    status: Literal["open", "assigned", "pending_customer", "resolved", "closed"]
+    priority: Literal["low", "normal", "high", "urgent"] | None = None
+    note: str = Field(default="", max_length=2000)
+
+class RiskAssessmentCreate(BaseModel):
+    subject_type: Literal["customer", "account", "transaction", "portfolio", "institution"]
+    subject_ref: str = Field(min_length=1, max_length=120)
+    risk_domain: Literal["credit", "operational", "liquidity", "market", "transactional"]
+    score: Decimal = Field(ge=0, le=100, max_digits=6, decimal_places=2)
+    rating: Literal["low", "medium", "high", "critical", "unrated"]
+    reasons: list[str] = Field(default_factory=list, max_length=100)
+    model_version: str = Field(min_length=1, max_length=120)
+
+class RiskReview(BaseModel):
+    decision: Literal["accepted", "overridden", "rejected"]
+    note: str = Field(min_length=3, max_length=2000)
+
+class FraudCaseCreate(BaseModel):
+    transaction_ref: str = Field(min_length=1, max_length=120)
+    risk_score: Decimal = Field(ge=0, le=100, max_digits=6, decimal_places=2)
+    reasons: list[str] = Field(default_factory=list, max_length=100)
+
+class FraudCaseUpdate(BaseModel):
+    status: Literal["open", "investigating", "escalated", "confirmed", "false_positive", "closed"]
+    note: str = Field(min_length=3, max_length=2000)
+
+def _list(db, query: str, params: dict):
+    rows = db.execute(text(query), params).mappings().all()
+    return {"items": [dict(row) for row in rows]}
+
+@router.post("/banking/accounts", status_code=201)
+def create_account(data: AccountCreate, user=Depends(require_permissions("banking.write"))):
+    account_id = str(uuid4())
+    with db_session(user["tenant"]) as db:
+        db.execute(text("""INSERT INTO banking_accounts
+          (id,tenant_id,external_ref,account_type,currency,metadata,created_by)
+          VALUES (:id,:tenant,:ref,:type,:currency,CAST(:metadata AS jsonb),:actor)"""),
+          {"id": account_id, "tenant": user["tenant"], "ref": data.external_ref,
+           "type": data.account_type, "currency": data.currency,
+           "metadata": __import__("json").dumps(data.metadata), "actor": user["sub"]})
+        audit_event("banking.account.created", user["sub"], user["tenant"],
+                    {"account_id": account_id, "external_ref": data.external_ref}, db=db)
+    return {"id": account_id, "status": "active"}
+
+@router.get("/banking/accounts")
+def list_accounts(limit: int = Query(default=100, ge=1, le=500),
+                  user=Depends(require_permissions("banking.read"))):
+    with db_session(user["tenant"]) as db:
+        return _list(db, """SELECT id,external_ref,account_type,currency,status,created_at
+          FROM banking_accounts WHERE tenant_id=:tenant ORDER BY created_at DESC LIMIT :limit""",
+          {"tenant": user["tenant"], "limit": limit})
+
+@router.post("/banking/transactions", status_code=201)
+def create_transaction(data: TransactionCreate, user=Depends(require_permissions("banking.write"))):
+    tx_id = str(uuid4())
+    with db_session(user["tenant"]) as db:
+        account = db.execute(text("SELECT id,currency,status FROM banking_accounts WHERE id=:id AND tenant_id=:tenant"),
+                              {"id": data.account_id, "tenant": user["tenant"]}).mappings().first()
+        if not account:
+            raise HTTPException(404, "Account not found")
+        if account["status"] != "active":
+            raise HTTPException(409, "Transactions cannot be recorded against an inactive account")
+        if account["currency"] != data.currency:
+            raise HTTPException(422, "Transaction currency must match the account currency")
+        db.execute(text("""INSERT INTO banking_transactions
+          (id,tenant_id,account_id,external_ref,amount,currency,direction,occurred_at,channel,counterparty_ref,metadata,created_by)
+          VALUES (:id,:tenant,:account,:ref,:amount,:currency,:direction,:occurred,:channel,:counterparty,CAST(:metadata AS jsonb),:actor)"""),
+          {"id": tx_id, "tenant": user["tenant"], "account": data.account_id,
+           "ref": data.external_ref, "amount": data.amount, "currency": data.currency,
+           "direction": data.direction, "occurred": data.occurred_at,
+           "channel": data.channel, "counterparty": data.counterparty_ref,
+           "metadata": __import__("json").dumps(data.metadata), "actor": user["sub"]})
+        audit_event("banking.transaction.recorded", user["sub"], user["tenant"],
+                    {"transaction_id": tx_id, "account_id": data.account_id, "direction": data.direction}, db=db)
+    return {"id": tx_id, "status": "recorded"}
+
+@router.get("/banking/transactions")
+def list_transactions(limit: int = Query(default=100, ge=1, le=500),
+                      user=Depends(require_permissions("banking.read"))):
+    with db_session(user["tenant"]) as db:
+        return _list(db, """SELECT id,account_id,external_ref,amount,currency,direction,occurred_at,channel,created_at
+          FROM banking_transactions WHERE tenant_id=:tenant ORDER BY occurred_at DESC LIMIT :limit""",
+          {"tenant": user["tenant"], "limit": limit})
+
+@router.post("/compliance/cases", status_code=201)
+def create_compliance_case(data: ComplianceCaseCreate, user=Depends(require_permissions("compliance.write"))):
+    case_id = str(uuid4())
+    with db_session(user["tenant"]) as db:
+        db.execute(text("""INSERT INTO compliance_cases
+          (id,tenant_id,case_type,subject_ref,severity,summary,evidence,created_by)
+          VALUES (:id,:tenant,:type,:subject,:severity,:summary,CAST(:evidence AS jsonb),:actor)"""),
+          {"id": case_id, "tenant": user["tenant"], "type": data.case_type,
+           "subject": data.subject_ref, "severity": data.severity, "summary": data.summary,
+           "evidence": __import__("json").dumps(data.evidence), "actor": user["sub"]})
+        audit_event("compliance.case.created", user["sub"], user["tenant"],
+                    {"case_id": case_id, "case_type": data.case_type, "severity": data.severity}, db=db)
+    return {"id": case_id, "status": "open"}
+
+@router.get("/compliance/cases")
+def list_compliance_cases(status: str | None = None, limit: int = Query(default=100, ge=1, le=500),
+                          user=Depends(require_permissions("compliance.read"))):
+    if status and status not in {"open", "investigating", "escalated", "closed", "dismissed"}:
+        raise HTTPException(422, "Invalid compliance case status")
+    with db_session(user["tenant"]) as db:
+        return _list(db, """SELECT id,case_type,subject_ref,severity,status,summary,assigned_to,created_at,updated_at
+          FROM compliance_cases WHERE tenant_id=:tenant AND (:status IS NULL OR status=:status)
+          ORDER BY created_at DESC LIMIT :limit""",
+          {"tenant": user["tenant"], "status": status, "limit": limit})
+
+@router.patch("/compliance/cases/{case_id}")
+def update_compliance_case(case_id: str, data: CaseStatusUpdate,
+                           user=Depends(require_permissions("compliance.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE compliance_cases SET status=:status,updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant"""),
+          {"status": data.status, "id": case_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Compliance case not found")
+        audit_event("compliance.case.status_changed", user["sub"], user["tenant"],
+                    {"case_id": case_id, "status": data.status, "note": data.note}, db=db)
+    return {"id": case_id, "status": data.status}
+
+@router.post("/support/tickets", status_code=201)
+def create_ticket(data: TicketCreate, user=Depends(require_permissions("support.write"))):
+    ticket_id = str(uuid4())
+    with db_session(user["tenant"]) as db:
+        db.execute(text("""INSERT INTO support_tickets
+          (id,tenant_id,customer_ref,channel,subject,description,priority,created_by)
+          VALUES (:id,:tenant,:customer,:channel,:subject,:description,:priority,:actor)"""),
+          {"id": ticket_id, "tenant": user["tenant"], "customer": data.customer_ref,
+           "channel": data.channel, "subject": data.subject, "description": data.description,
+           "priority": data.priority, "actor": user["sub"]})
+        audit_event("support.ticket.created", user["sub"], user["tenant"],
+                    {"ticket_id": ticket_id, "priority": data.priority, "channel": data.channel}, db=db)
+    return {"id": ticket_id, "status": "open"}
+
+@router.get("/support/tickets")
+def list_tickets(status: str | None = None, limit: int = Query(default=100, ge=1, le=500),
+                 user=Depends(require_permissions("support.read"))):
+    if status and status not in {"open", "assigned", "pending_customer", "resolved", "closed"}:
+        raise HTTPException(422, "Invalid ticket status")
+    with db_session(user["tenant"]) as db:
+        return _list(db, """SELECT id,customer_ref,channel,subject,priority,status,assigned_to,created_at,updated_at
+          FROM support_tickets WHERE tenant_id=:tenant AND (:status IS NULL OR status=:status)
+          ORDER BY created_at DESC LIMIT :limit""",
+          {"tenant": user["tenant"], "status": status, "limit": limit})
+
+@router.patch("/support/tickets/{ticket_id}")
+def update_ticket(ticket_id: str, data: TicketUpdate, user=Depends(require_permissions("support.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE support_tickets SET status=:status,
+          priority=COALESCE(:priority,priority),updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant"""),
+          {"status": data.status, "priority": data.priority, "id": ticket_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Support ticket not found")
+        audit_event("support.ticket.updated", user["sub"], user["tenant"],
+                    {"ticket_id": ticket_id, "status": data.status, "note": data.note}, db=db)
+    return {"id": ticket_id, "status": data.status}
+
+@router.post("/risk/assessments", status_code=201)
+def create_risk_assessment(data: RiskAssessmentCreate, user=Depends(require_permissions("risk.write"))):
+    assessment_id = str(uuid4())
+    with db_session(user["tenant"]) as db:
+        db.execute(text("""INSERT INTO risk_assessments
+          (id,tenant_id,subject_type,subject_ref,risk_domain,score,rating,reasons,model_version,created_by)
+          VALUES (:id,:tenant,:subject_type,:subject_ref,:domain,:score,:rating,CAST(:reasons AS jsonb),:model,:actor)"""),
+          {"id": assessment_id, "tenant": user["tenant"], "subject_type": data.subject_type,
+           "subject_ref": data.subject_ref, "domain": data.risk_domain, "score": data.score,
+           "rating": data.rating, "reasons": __import__("json").dumps(data.reasons),
+           "model": data.model_version, "actor": user["sub"]})
+        audit_event("risk.assessment.created", user["sub"], user["tenant"],
+                    {"assessment_id": assessment_id, "domain": data.risk_domain,
+                     "model_version": data.model_version, "validation_status": "unvalidated"}, db=db)
+    return {"id": assessment_id, "validation_status": "unvalidated",
+            "human_decision": "pending", "decision_allowed": False,
+            "notice": "Unvalidated advisory score. It must not drive an automated financial decision."}
+
+@router.get("/risk/assessments")
+def list_risk_assessments(limit: int = Query(default=100, ge=1, le=500),
+                          user=Depends(require_permissions("risk.read"))):
+    with db_session(user["tenant"]) as db:
+        return _list(db, """SELECT id,subject_type,subject_ref,risk_domain,score,rating,model_version,
+          validation_status,human_decision,created_at FROM risk_assessments
+          WHERE tenant_id=:tenant ORDER BY created_at DESC LIMIT :limit""",
+          {"tenant": user["tenant"], "limit": limit})
+
+@router.post("/risk/assessments/{assessment_id}/review")
+def review_risk_assessment(assessment_id: str, data: RiskReview,
+                           user=Depends(require_permissions("risk.review"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE risk_assessments SET human_decision=:decision,
+          reviewer_id=:reviewer,reviewer_note=:note WHERE id=:id AND tenant_id=:tenant
+          AND human_decision='pending'"""),
+          {"decision": data.decision, "reviewer": user["sub"], "note": data.note,
+           "id": assessment_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Pending risk assessment not found")
+        audit_event("risk.assessment.reviewed", user["sub"], user["tenant"],
+                    {"assessment_id": assessment_id, "decision": data.decision, "note": data.note}, db=db)
+    return {"id": assessment_id, "human_decision": data.decision}
+
+@router.post("/fraud/cases", status_code=201)
+def create_fraud_case(data: FraudCaseCreate, user=Depends(require_permissions("fraud.cases.write"))):
+    case_id = str(uuid4())
+    with db_session(user["tenant"]) as db:
+        db.execute(text("""INSERT INTO fraud_cases
+          (id,tenant_id,transaction_ref,risk_score,reasons,created_by)
+          VALUES (:id,:tenant,:reference,:score,CAST(:reasons AS jsonb),:actor)"""),
+          {"id": case_id, "tenant": user["tenant"], "reference": data.transaction_ref,
+           "score": data.risk_score, "reasons": __import__("json").dumps(data.reasons), "actor": user["sub"]})
+        audit_event("fraud.case.created", user["sub"], user["tenant"],
+                    {"case_id": case_id, "transaction_ref": data.transaction_ref}, db=db)
+    return {"id": case_id, "status": "open"}
+
+@router.get("/fraud/cases")
+def list_fraud_cases(limit: int = Query(default=100, ge=1, le=500),
+                     user=Depends(require_permissions("fraud.cases.read"))):
+    with db_session(user["tenant"]) as db:
+        return _list(db, """SELECT id,transaction_ref,risk_score,reasons,status,assigned_to,created_at,updated_at
+          FROM fraud_cases WHERE tenant_id=:tenant ORDER BY created_at DESC LIMIT :limit""",
+          {"tenant": user["tenant"], "limit": limit})
+
+@router.patch("/fraud/cases/{case_id}")
+def update_fraud_case(case_id: str, data: FraudCaseUpdate,
+                      user=Depends(require_permissions("fraud.cases.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE fraud_cases SET status=:status,disposition_note=:note,updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant"""),
+          {"status": data.status, "note": data.note, "id": case_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Fraud case not found")
+        audit_event("fraud.case.disposition_recorded", user["sub"], user["tenant"],
+                    {"case_id": case_id, "status": data.status, "note": data.note}, db=db)
+    return {"id": case_id, "status": data.status}
