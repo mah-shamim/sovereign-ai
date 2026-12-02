@@ -1,6 +1,5 @@
 """P1 API: AI Core, async documents, granular ACL and private RAG."""
 import hashlib
-import json
 import time
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -42,7 +41,11 @@ def _can_access(db, user, document_id: str, permission: str = "read") -> bool:
         AND (d.created_by=:actor OR EXISTS (
           SELECT 1 FROM document_acl a
           WHERE a.document_id=d.id AND a.tenant_id=d.tenant_id
-            AND a.permission IN ('read','write','admin')
+            AND (
+              a.permission='admin'
+              OR (:permission='read' AND a.permission IN ('read','write'))
+              OR (:permission='write' AND a.permission='write')
+            )
             AND ((a.principal_type='user' AND a.principal_id=:actor)
               OR (a.principal_type='role' AND a.principal_id=:role))
         ))
@@ -112,9 +115,9 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
           VALUES (:id,:tenant,:doc,'user',:actor,'admin',:actor)"""),
           {"id": str(uuid4()), "tenant": user["tenant"], "doc": document_id, "actor": user["sub"]})
         db.execute(text("""INSERT INTO document_ingestion_jobs(id,tenant_id,document_id,payload)
-          VALUES (:id,:tenant,:doc,CAST(:payload AS jsonb))"""),
+          VALUES (:id,:tenant,:doc,'{}'::jsonb)"""),
           {"id": job_id, "tenant": user["tenant"], "doc": document_id,
-           "payload": json.dumps({"content": content}, ensure_ascii=False)})
+           })
         audit_event("documents.ingestion_queued", user["sub"], user["tenant"],
                     {"document_id": document_id, "job_id": job_id}, db=db)
     return {"status": "queued", "document_id": document_id, "job_id": job_id}
