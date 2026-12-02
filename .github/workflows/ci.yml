@@ -95,8 +95,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Pin npm and clear runner cache
+        run: |
+          npm install --global npm@10.9.4
+          npm --version
+          npm cache clean --force
       - name: Install frontend dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund --prefer-online
       - name: Build Nuxt for production
         run: |
           npm run build
@@ -126,8 +131,13 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Pin npm and clear runner cache
+        run: |
+          npm install --global npm@10.9.4
+          npm --version
+          npm cache clean --force
       - name: Install frontend dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund --prefer-online
       - name: Install Playwright browser
         run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Build Nuxt application
@@ -163,10 +173,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: "22"
+      - name: Pin npm and clear runner cache
+        run: |
+          npm install --global npm@10.9.4
+          npm --version
+          npm cache clean --force
       - name: Audit npm dependencies
         working-directory: frontend
         run: |
-          npm install
+          npm install --no-audit --no-fund --prefer-online
           npm audit --audit-level=high
       - name: Scan repository for vulnerabilities, secrets and misconfigurations
         uses: aquasecurity/trivy-action@v0.36.0
