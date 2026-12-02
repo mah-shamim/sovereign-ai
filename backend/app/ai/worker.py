@@ -1,0 +1,89 @@
+"""PostgreSQL-backed asynchronous document embedding worker."""
+import asyncio
+import json
+import logging
+import os
+from uuid import uuid4
+from sqlalchemy import text
+from app.ai.rag import chunk_text
+from app.ai.providers import provider
+from app.core.db import db_session
+
+log = logging.getLogger("sovereign.document_worker")
+
+def claim_job():
+    # Claim is committed before provider I/O; SKIP LOCKED permits multiple workers.
+    with db_session() as db:
+        row = db.execute(text("""
+          WITH candidate AS (
+            SELECT id FROM document_ingestion_jobs
+            WHERE status='queued' AND available_at <= now() AND attempts < max_attempts
+            ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
+          )
+          UPDATE document_ingestion_jobs j
+          SET status='running', locked_at=now(), attempts=attempts+1
+          FROM candidate c WHERE j.id=c.id
+          RETURNING j.id,j.tenant_id,j.document_id,j.payload,j.attempts,j.max_attempts
+        """)).mappings().first()
+        return dict(row) if row else None
+
+async def process_job(job: dict):
+    tenant = str(job["tenant_id"])
+    payload = job["payload"]
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    try:
+        chunks = chunk_text(payload["content"])
+        vectors = []
+        for chunk in chunks:
+            vectors.append(await provider.embed(chunk))
+        with db_session(tenant) as db:
+            db.execute(text("DELETE FROM ai_document_chunks WHERE tenant_id=:t AND document_id=:d"),
+                       {"t": tenant, "d": job["document_id"]})
+            for index, (chunk, vector) in enumerate(zip(chunks, vectors)):
+                db.execute(text("""
+                  INSERT INTO ai_document_chunks
+                    (id,tenant_id,document_id,chunk_index,content,content_hash,embedding)
+                  VALUES (:id,:tenant,:doc,:idx,:content,:hash,CAST(:embedding AS vector))
+                """), {"id": str(uuid4()), "tenant": tenant, "doc": job["document_id"],
+                       "idx": index, "content": chunk,
+                       "hash": __import__("hashlib").sha256(chunk.encode()).hexdigest(),
+                       "embedding": "[" + ",".join(str(float(v)) for v in vector) + "]"})
+            db.execute(text("""
+              UPDATE ai_documents SET processing_status='indexed',processing_error=NULL,updated_at=now()
+              WHERE id=:doc AND tenant_id=:tenant
+            """), {"doc": job["document_id"], "tenant": tenant})
+            db.execute(text("""
+              UPDATE document_ingestion_jobs SET status='succeeded',finished_at=now(),locked_at=NULL
+              WHERE id=:id AND tenant_id=:tenant
+            """), {"id": job["id"], "tenant": tenant})
+    except Exception as exc:
+        with db_session(tenant) as db:
+            retry = int(job["attempts"]) < int(job["max_attempts"])
+            db.execute(text("""
+              UPDATE document_ingestion_jobs
+              SET status=:status, last_error=:error, locked_at=NULL,
+                  available_at=now() + (:delay * interval '1 second'),
+                  finished_at=CASE WHEN :retry THEN NULL ELSE now() END
+              WHERE id=:id AND tenant_id=:tenant
+            """), {"status": "queued" if retry else "failed", "error": str(exc)[:1000],
+                   "delay": min(300, 2 ** int(job["attempts"])), "retry": retry,
+                   "id": job["id"], "tenant": tenant})
+            db.execute(text("""
+              UPDATE ai_documents SET processing_status=:status,processing_error=:error,updated_at=now()
+              WHERE id=:doc AND tenant_id=:tenant
+            """), {"status": "queued" if retry else "failed", "error": str(exc)[:1000],
+                   "doc": job["document_id"], "tenant": tenant})
+        log.exception("Document ingestion job %s failed", job["id"])
+
+async def main():
+    while True:
+        job = claim_job()
+        if job:
+            await process_job(job)
+        else:
+            await asyncio.sleep(float(os.getenv("WORKER_POLL_SECONDS", "2")))
+
+if __name__ == "__main__":
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+    asyncio.run(main())
