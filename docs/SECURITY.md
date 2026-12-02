@@ -1,15 +1,28 @@
 # Security model and limitations
 
-## Implemented baseline
+## Implemented baseline in the P0 branch
+
 - PBKDF2-HMAC-SHA256 password hashing with random per-password salt.
-- HMAC-signed one-hour bearer token.
-- Role-based route dependencies.
-- Tenant filter on documents and alerts.
-- Structured audit event emission.
-- Local model endpoint inside Compose network.
+- Short-lived HS256 access tokens with issuer/expiry validation.
+- Opaque refresh tokens stored as SHA-256 hashes, rotated on refresh.
+- Server-side sessions with expiry and revocation checks.
+- TOTP MFA with AES-256-GCM encrypted secrets.
+- Role-to-permission mapping and granular API permission dependencies.
+- PostgreSQL RLS with FORCE RLS and transaction-local tenant context on tenant-owned tables.
+- Separate non-superuser runtime role (`sovereign_app`) with NOBYPASSRLS; migrations use a separate admin connection.
+- Hash-chained audit events with UPDATE/DELETE/TRUNCATE triggers.
+- Approval workflow with maker-checker separation and append-only decisions.
 
-## Not production-complete
-The custom token implementation is not a replacement for an audited OIDC provider. There is no MFA, rate limiting, refresh/revocation, password reset, account lockout, key vault, row-level security, WORM audit sink, TLS termination, CSRF protection, malware scanning or formal policy engine.
+## Important limitations
 
-## Required controls before production
-Threat model; secure SDLC; dependency/container scanning; SAST/DAST; penetration test; secrets manager; KMS/HSM; TLS; network segmentation; least privilege; durable immutable audit; backup restore drills; incident response; data classification; retention and deletion; model governance; jurisdiction-specific compliance assessment.
+- Local IAM is not enterprise OIDC/SAML SSO.
+- The `auth_lookup` flag is a deliberately narrow exception for credential lookup. Keep it private to the login code path.
+- Tenant control-plane provisioning, user administration UI, account lockout, password reset, recovery codes, rate limiting and session-management UI are not complete.
+- Hash chaining inside the application database is not independent WORM retention, external SIEM storage or proof against a database superuser.
+- MFA key rotation/re-encryption procedure must be designed before production.
+- Approval workflow records requests and decisions; it does not automatically execute or enforce the underlying business action.
+- Every future tenant-owned table must add RLS policies and cross-tenant tests.
+
+## Production requirements
+
+Use a dedicated non-superuser runtime database role; never run the API with the migration owner or a BYPASSRLS role. Configure TLS, secrets manager/KMS, network segmentation, encrypted backups, restore drills, monitoring, incident response, retention, data classification and external audit retention. Complete threat modeling, SAST/DAST, independent penetration testing, legal/regulatory review and model-risk governance before connecting real financial data.

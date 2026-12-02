@@ -1,6 +1,19 @@
-import hashlib, hmac, secrets, time, json, base64
-from fastapi import HTTPException, Header
+import base64
+import hashlib
+import hmac
+import secrets
+import time
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
+import jwt
+import pyotp
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from fastapi import Depends, Header, HTTPException
+from sqlalchemy import text
+
 from .config import settings
+from .db import db_session
 
 def hash_password(password: str, salt: bytes | None = None) -> str:
     salt = salt or secrets.token_bytes(16)
@@ -9,41 +22,118 @@ def hash_password(password: str, salt: bytes | None = None) -> str:
 
 def verify_password(password: str, encoded: str) -> bool:
     try:
-        raw = base64.b64decode(encoded)
-        return hmac.compare_digest(raw[16:], hashlib.pbkdf2_hmac("sha256", password.encode(), raw[:16], 310_000))
+        raw = base64.b64decode(encoded, validate=True)
+        if len(raw) != 48:
+            return False
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), raw[:16], 310_000)
+        return hmac.compare_digest(raw[16:], digest)
     except Exception:
         return False
 
-def _b64(data: bytes) -> str:
-    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
-
-def issue_token(subject: str, role: str, tenant_id: str) -> str:
-    # Compact HMAC token for the starter. Replace with an OIDC provider / audited JWT library in production.
-    header = _b64(b'{"alg":"HS256","typ":"JWT"}')
-    payload = _b64(json.dumps({"sub":subject,"role":role,"tenant":tenant_id,"exp":int(time.time())+3600}).encode())
-    signing = f"{header}.{payload}".encode()
-    sig = _b64(hmac.new(settings.jwt_secret.encode(), signing, hashlib.sha256).digest())
-    return f"{header}.{payload}.{sig}"
+def issue_token(subject: str, role: str, tenant_id: str, session_id: str | None = None) -> str:
+    now = datetime.now(timezone.utc)
+    claims = {
+        "sub": str(subject), "role": role, "tenant": str(tenant_id),
+        "sid": session_id or "test-session", "jti": str(uuid4()),
+        "iat": now, "nbf": now,
+        "exp": now + timedelta(minutes=settings.access_token_minutes),
+        "iss": settings.jwt_issuer,
+    }
+    return jwt.encode(claims, settings.jwt_secret, algorithm="HS256")
 
 def decode_token(token: str) -> dict:
     try:
-        h,p,s = token.split(".")
-        expected = _b64(hmac.new(settings.jwt_secret.encode(), f"{h}.{p}".encode(), hashlib.sha256).digest())
-        if not hmac.compare_digest(s, expected): raise ValueError()
-        payload = json.loads(base64.urlsafe_b64decode(p + "=" * (-len(p)%4)))
-        if payload["exp"] < time.time(): raise ValueError()
-        return payload
-    except Exception:
+        return jwt.decode(
+            token, settings.jwt_secret, algorithms=["HS256"],
+            issuer=settings.jwt_issuer, options={"require": ["sub", "exp", "iat", "iss", "sid", "tenant", "role"]},
+            leeway=5,
+        )
+    except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired access token")
+
+def new_refresh_token(tenant_id: str) -> str:
+    encoded_tenant = base64.urlsafe_b64encode(str(tenant_id).encode()).decode().rstrip("=")
+    return encoded_tenant + "." + secrets.token_urlsafe(48)
+
+def refresh_tenant(token: str) -> str:
+    try:
+        encoded, _secret = token.split(".", 1)
+        tenant = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode()
+        if not tenant or len(tenant) > 64:
+            raise ValueError()
+        return tenant
+    except Exception:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+def encrypt_mfa_secret(secret: str) -> str:
+    try:
+        key = base64.b64decode(settings.mfa_encryption_key, validate=True)
+        if len(key) != 32:
+            raise ValueError()
+    except Exception:
+        raise HTTPException(status_code=503, detail="MFA encryption key is not configured")
+    nonce = secrets.token_bytes(12)
+    ciphertext = AESGCM(key).encrypt(nonce, secret.encode(), b"sovereign-ai:mfa:v1")
+    return base64.b64encode(nonce + ciphertext).decode()
+
+def decrypt_mfa_secret(encoded: str) -> str:
+    try:
+        key = base64.b64decode(settings.mfa_encryption_key, validate=True)
+        raw = base64.b64decode(encoded, validate=True)
+        return AESGCM(key).decrypt(raw[:12], raw[12:], b"sovereign-ai:mfa:v1").decode()
+    except Exception:
+        raise HTTPException(status_code=503, detail="Unable to decrypt MFA secret; verify key configuration")
+
+def verify_totp(encrypted_secret: str | None, otp: str | None) -> bool:
+    if not encrypted_secret or not otp:
+        return False
+    return pyotp.TOTP(decrypt_mfa_secret(encrypted_secret)).verify(otp, valid_window=1)
 
 async def current_user(authorization: str | None = Header(default=None)) -> dict:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Bearer token required")
-    return decode_token(authorization[7:])
+    claims = decode_token(authorization[7:])
+    tenant_id = str(claims["tenant"])
+    with db_session(tenant_id) as db:
+        row = db.execute(text("""
+            SELECT s.id AS session_id, s.user_id, s.tenant_id, s.expires_at, s.revoked_at,
+                   u.email, u.role, u.active
+            FROM user_sessions s JOIN users u ON u.id=s.user_id
+            WHERE s.id=:sid AND s.user_id=:uid AND s.tenant_id=:tenant
+        """), {"sid": claims["sid"], "uid": claims["sub"], "tenant": tenant_id}).mappings().first()
+        if not row or row["revoked_at"] is not None or row["expires_at"] <= datetime.now(timezone.utc) or not row["active"]:
+            raise HTTPException(status_code=401, detail="Session is expired or revoked")
+        if row["role"] != claims["role"]:
+            raise HTTPException(status_code=401, detail="Session claims no longer match the account")
+        permission_rows = db.execute(text("""
+            SELECT DISTINCT p.permission_key
+            FROM user_roles ur
+            JOIN roles r ON r.id=ur.role_id
+            JOIN role_permissions rp ON rp.role_id=r.id
+            JOIN permissions p ON p.id=rp.permission_id
+            WHERE ur.user_id=:uid AND ur.tenant_id=:tenant
+              AND (r.tenant_id IS NULL OR r.tenant_id=:tenant)
+        """), {"uid": claims["sub"], "tenant": tenant_id}).scalars().all()
+        permissions = set(permission_rows)
+    return {
+        "sub": str(claims["sub"]), "role": row["role"], "tenant": tenant_id,
+        "sid": str(claims["sid"]), "email": row["email"], "permissions": permissions,
+    }
 
 def require_roles(*roles):
-    async def dependency(user=__import__("fastapi").Depends(current_user)):
+    async def dependency(user=Depends(current_user)):
         if user["role"] not in roles and user["role"] != "platform_admin":
             raise HTTPException(status_code=403, detail="Insufficient role")
+        return user
+    return dependency
+
+def require_permissions(*permissions):
+    async def dependency(user=Depends(current_user)):
+        granted = user["permissions"]
+        if "*" not in granted and not set(permissions).issubset(granted):
+            raise HTTPException(status_code=403, detail="Missing required permission")
         return user
     return dependency

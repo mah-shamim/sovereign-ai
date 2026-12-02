@@ -3,7 +3,9 @@ services:
     build: ./backend
     env_file: .env
     environment:
-      DATABASE_URL: postgresql+psycopg://sovereign:${POSTGRES_PASSWORD}@db:5432/sovereign
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
+      MIGRATION_DATABASE_URL: postgresql+psycopg://sovereign:${POSTGRES_PASSWORD}@db:5432/sovereign
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
       OLLAMA_URL: http://ollama:11434
     ports: ["8000:8000"]
     depends_on:
