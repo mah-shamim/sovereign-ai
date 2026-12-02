@@ -41,3 +41,7 @@ class ApprovalDecision(BaseModel):
 
 class MfaConfirmIn(BaseModel):
     otp: str = Field(pattern=r"^\d{6}$")
+
+
+class RecoveryCodeRegenerateIn(BaseModel):
+    password: str = Field(min_length=12, max_length=200)
