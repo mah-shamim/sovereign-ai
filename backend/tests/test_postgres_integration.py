@@ -11,7 +11,8 @@ def test_alembic_schema_and_rls_tenant_isolation():
     inspector = inspect(engine)
     expected = {"tenants", "users", "ai_documents", "financial_alerts", "audit_events",
                 "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
-                "approval_requests", "approval_decisions"}
+                "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
+                "ai_document_chunks", "document_acl", "document_ingestion_jobs"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -25,8 +26,14 @@ def test_alembic_schema_and_rls_tenant_isolation():
         db.execute(text("INSERT INTO users(id,email,password_hash,role,tenant_id) VALUES ('user-b','b@rls.test','x','employee','rls-b') ON CONFLICT DO NOTHING"))
         db.execute(text("INSERT INTO ai_documents(id,tenant_id,title,content) VALUES ('doc-b','rls-b','B','secret B') ON CONFLICT DO NOTHING"))
     with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO document_acl(id,tenant_id,document_id,principal_type,principal_id,permission,granted_by)
+          VALUES ('acl-a','rls-a','doc-a','user','user-a','admin','user-a') ON CONFLICT DO NOTHING"""))
         assert db.execute(text("SELECT id FROM ai_documents")).scalars().all() == ["doc-a"]
         assert db.execute(text("SELECT id FROM users")).scalars().all() == ["user-a"]
+        assert db.execute(text("SELECT id FROM document_acl")).scalars().all() == ["acl-a"]
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM document_acl")).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM document_ingestion_jobs")).scalar_one() == 0
     with db_session() as db:
         assert db.execute(text("SELECT count(*) FROM ai_documents")).scalar_one() == 0
         assert db.execute(text("SELECT count(*) FROM users")).scalar_one() == 0
