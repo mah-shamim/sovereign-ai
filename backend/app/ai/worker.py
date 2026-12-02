@@ -18,10 +18,18 @@ def claim_job():
         tenant_ids = db.execute(text("SELECT id FROM tenants ORDER BY id")).scalars().all()
     for tenant in tenant_ids:
         with db_session(str(tenant)) as db:
+            db.execute(text("""UPDATE document_ingestion_jobs
+              SET status='failed',last_error='Worker lease expired after maximum attempts',
+                  finished_at=now(),locked_at=NULL
+              WHERE status='running' AND locked_at < now() - interval '5 minutes'
+                AND attempts >= max_attempts
+            """))
             row = db.execute(text("""
               WITH candidate AS (
                 SELECT id FROM document_ingestion_jobs
-                WHERE status='queued' AND available_at <= now() AND attempts < max_attempts
+                WHERE ((status='queued' AND available_at <= now()) OR
+                       (status='running' AND locked_at < now() - interval '5 minutes'))
+                  AND attempts < max_attempts
                 ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
               )
               UPDATE document_ingestion_jobs j
