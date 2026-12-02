@@ -16,17 +16,18 @@ def upgrade():
       metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_by VARCHAR(64) NOT NULL REFERENCES users(id),
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      UNIQUE(tenant_id,external_ref)
+      UNIQUE(tenant_id,external_ref), UNIQUE(id,tenant_id)
     );
     CREATE TABLE banking_transactions (
       id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id),
-      account_id VARCHAR(64) NOT NULL REFERENCES banking_accounts(id),
+      account_id VARCHAR(64) NOT NULL,
       external_ref VARCHAR(120) NOT NULL, amount NUMERIC(20,4) NOT NULL CHECK(amount > 0),
       currency CHAR(3) NOT NULL, direction VARCHAR(8) NOT NULL CHECK(direction IN ('debit','credit')),
       occurred_at TIMESTAMPTZ NOT NULL, channel VARCHAR(40) NOT NULL,
       counterparty_ref VARCHAR(120), metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_by VARCHAR(64) NOT NULL REFERENCES users(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-      UNIQUE(tenant_id,external_ref)
+      UNIQUE(tenant_id,external_ref),
+      CONSTRAINT fk_banking_tx_account_tenant FOREIGN KEY(account_id,tenant_id) REFERENCES banking_accounts(id,tenant_id)
     );
     CREATE INDEX ix_banking_tx_account_time ON banking_transactions(tenant_id,account_id,occurred_at DESC);
     CREATE TABLE compliance_cases (
