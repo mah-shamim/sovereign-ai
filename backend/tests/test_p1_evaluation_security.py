@@ -1,7 +1,7 @@
 from app.ai.evaluation import aggregate, evaluate_case
 
 def test_evaluation_scores_expected_terms_and_citations():
-    score = evaluate_case("Revenue was 12 [S1].", ["revenue", "12"], ["doc-a"], ["1"])
+    score = evaluate_case("Revenue was 12 [S1].", ["revenue", "12"], ["doc-a"], ["doc-a"])
     assert score["term_recall"] == 1.0
     assert score["citation_precision"] == 1.0
     assert score["required_source_coverage"] == 1.0
