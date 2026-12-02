@@ -42,7 +42,7 @@ def _can_access(db, user, document_id: str, permission: str = "read") -> bool:
         AND (d.created_by=:actor OR EXISTS (
           SELECT 1 FROM document_acl a
           WHERE a.document_id=d.id AND a.tenant_id=d.tenant_id
-            AND a.permission IN (:permission,'admin')
+            AND a.permission IN ('read','write','admin')
             AND ((a.principal_type='user' AND a.principal_id=:actor)
               OR (a.principal_type='role' AND a.principal_id=:role))
         ))
