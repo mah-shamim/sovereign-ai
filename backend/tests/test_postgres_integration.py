@@ -13,7 +13,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
-                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases"}
+                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -59,3 +59,17 @@ def test_business_domain_tables_enforce_tenant_rls():
         assert db.execute(text("SELECT count(*) FROM support_tickets WHERE tenant_id='rls-b'")).scalar_one() == 0
         assert db.execute(text("SELECT count(*) FROM risk_assessments WHERE tenant_id='rls-b'")).scalar_one() == 0
         assert db.execute(text("SELECT count(*) FROM fraud_cases WHERE tenant_id='rls-b'")).scalar_one() == 0
+
+
+def test_database_login_throttle_is_shared_and_cleared():
+    from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
+    email = "red-team-throttle@integration.test"
+    ip = "198.51.100.42"
+    with db_session() as db:
+        clear_login_failures(db, email, ip)
+        assert not is_login_limited(db, email, ip)
+        for _ in range(5):
+            record_login_failure(db, email, ip)
+        assert is_login_limited(db, email, ip)
+        clear_login_failures(db, email, ip)
+        assert not is_login_limited(db, email, ip)
