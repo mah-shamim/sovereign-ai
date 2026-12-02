@@ -1,15 +1,17 @@
-# Build Nuxt with the Node.js LTS toolchain.
-FROM node:22-alpine AS build
+# Build Nuxt with the supported Node.js 24 toolchain.
+FROM node:24-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm install --global npm@11.21.2 \
+    && npm install --no-audit --no-fund \
+    && npm audit fix --no-fund
 
 COPY . .
 RUN npm run build
 
 # The production Nitro output is self-contained; npm tooling is not needed at runtime.
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 ENV NODE_ENV=production NITRO_HOST=0.0.0.0 NITRO_PORT=3000
 WORKDIR /app
 

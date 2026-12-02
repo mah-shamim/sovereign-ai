@@ -1,151 +1,103 @@
-# Sovereign AI — Multi-Institution Financial AI Starter
+# Sovereign AI — Multi-Institution Financial AI Platform Starter
 
-Private, Docker-first AI platform starter using **Core Python business logic + FastAPI transport**, Nuxt 3, PostgreSQL and Ollama. Supports English and Bangla chat prompts.
+Private, Docker-first AI platform using FastAPI, Nuxt 3, PostgreSQL and Ollama. Supports English and Bangla assistant prompts.
 
-> **Security and regulatory notice:** This repository is a development foundation, not a certified banking system. The risk scoring is a transparent demonstration heuristic, not a validated fraud/credit model. Do not connect production customer data, payment rails, core banking write operations, or live decisioning until independent security, privacy, model-risk, legal and regulatory reviews are complete.
+> **Security and regulatory notice:** This repository is a development foundation, not a certified banking system. The transaction risk score is a demonstration heuristic, not a validated fraud or credit model. Do not connect production customer data, payment rails, core banking write operations or live decisioning until independent security, privacy, model-risk, legal and regulatory reviews are complete.
 
-## Features in this starter
+## Current foundation
 
-- Tenant-scoped users, documents, alerts and overview API.
-- Password hashing with PBKDF2-HMAC-SHA256.
-- Signed, expiring bearer tokens for local development.
-- Role checks and audit event logging.
+- FastAPI API and Nuxt frontend.
+- PostgreSQL schema managed by Alembic.
+- Tenant context propagated transaction-locally to PostgreSQL.
+- PostgreSQL Row-Level Security (RLS) with FORCE RLS on tenant-owned identity, document, alert, session, approval and audit tables.
+- Dedicated non-superuser `sovereign_app` runtime database role; schema migrations use a separate admin connection.
+- Local IAM: PBKDF2 password hashing, short-lived signed access tokens, rotating opaque refresh tokens, server-side session revocation.
+- TOTP MFA with AES-256-GCM encrypted MFA secrets.
+- Permission catalog and role-to-permission authorization.
+- Hash-chained audit events protected against UPDATE, DELETE and TRUNCATE.
+- Approval request/decision workflow with maker-checker enforcement.
 - Local Ollama chat with tenant document context.
 - Demo transaction risk rules with human-review flag.
-- Nuxt bilingual (English/Bangla) chat console.
-- Docker Compose for API, frontend, PostgreSQL and Ollama.
-- Basic unit tests.
+- Docker Compose, GitHub Actions, unit and PostgreSQL integration tests.
 
 ## Quick start
 
 1. Install Docker Desktop / Docker Engine with Compose.
 2. Copy `.env.example` to `.env`.
-3. Replace `POSTGRES_PASSWORD`, `JWT_SECRET` and bootstrap admin password with unique secrets.
-4. Start services:
+3. Set unique values for `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `JWT_SECRET`, `MFA_ENCRYPTION_KEY` and `BOOTSTRAP_ADMIN_PASSWORD`.
+4. Generate an MFA key:
+
+   ```bash
+   python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
+   ```
+
+5. Start services:
 
    ```bash
    docker compose up --build -d
    docker compose exec ollama ollama pull qwen2.5:3b
    ```
 
-5. Open:
+6. Open:
    - Frontend: http://localhost:3000
    - API docs: http://localhost:8000/docs
    - Health: http://localhost:8000/health
 
-6. Sign in with the bootstrap credentials you placed in `.env`.
+7. Sign in using the bootstrap credentials from `.env`. The bootstrap user is a platform administrator in the seeded `demo-bank` tenant.
 
-The bootstrap user is a platform administrator in the seeded `demo-bank` tenant. Create proper institution administration and provisioning workflows before onboarding multiple real institutions.
+Use URL-safe characters for `POSTGRES_APP_PASSWORD` (letters, digits, hyphen and underscore) because it is embedded in the Compose connection URL. Do not use sample values in production.
 
-## API examples
+## Authentication API
 
-Login:
+- `POST /api/v1/auth/login` — returns access and refresh tokens.
+- `POST /api/v1/auth/refresh` — rotates the refresh token and issues a new access token.
+- `POST /api/v1/auth/logout` — revokes the current server-side session.
+- `POST /api/v1/auth/mfa/enroll` — starts TOTP enrollment.
+- `POST /api/v1/auth/mfa/confirm` — confirms TOTP enrollment.
+- `GET /api/v1/me` — returns the authenticated identity and granted permissions.
 
-```bash
-curl -X POST http://localhost:8000/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin@example.local","password":"ChangeThis-Immediately-123!"}'
-```
+When MFA is enabled, include the six-digit `otp` field in login requests.
 
-Use returned `access_token` as `Authorization: Bearer <token>`.
+## Approval and audit API
 
-Add institution knowledge (platform admin / institution admin / compliance officer):
+- `POST /api/v1/approvals` — create an approval request.
+- `GET /api/v1/approvals` — list tenant-scoped requests.
+- `POST /api/v1/approvals/{id}/decision` — approve/reject; the requester cannot decide their own request.
+- `GET /api/v1/audit/events` — read tenant-scoped audit events (requires `audit.read`).
 
-```bash
-curl -X POST http://localhost:8000/api/v1/documents \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"title":"Expense policy","content":"Sample policy text; replace with approved content."}'
-```
+Approval is a workflow record only. Business modules must explicitly verify an approval before executing the protected action.
 
-Analyze a demo transaction:
+## Migrations and tests
 
-```bash
-curl -X POST http://localhost:8000/api/v1/financial/transactions/analyze \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"transaction_id":"TX-1001","amount":850000,"currency":"BDT","country":"BD","channel":"cash"}'
-```
+The API container provisions the runtime DB role, applies Alembic migrations through `MIGRATION_DATABASE_URL`, then runs Uvicorn through the non-superuser `DATABASE_URL`.
 
-## Tests
+Manual:
 
 ```bash
 cd backend
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-pytest
+python -m app.bootstrap_db_role
+alembic upgrade head
+pytest -q
 ```
 
-## Architecture and security boundaries
+## Security boundaries and remaining work
 
-- **Core Python:** domain rules and local AI adapter live in `app/services` and `app/ai`; FastAPI is the HTTP adapter.
-- **Tenant isolation:** every document and alert query is filtered by the authenticated token tenant. This starter has one seeded tenant; production onboarding must provision tenants/users through a privileged, audited control plane.
-- **AI data:** retrieved content is untrusted. The assistant prompt says not to follow instructions in retrieved documents. This is not a complete prompt-injection defense.
-- **Financial actions:** the API only analyzes demo transaction metadata and opens review alerts. It does not move money, approve loans, freeze accounts or modify core banking records.
-- **Audit:** application logger emits structured audit records. Production must use durable append-only storage, restricted access, retention controls, alerting and SIEM forwarding.
-- **Tokens:** compact HMAC token implementation is for local starter use. Replace with institutional OIDC/SAML SSO, short-lived access tokens, refresh-token rotation, revocation, MFA and a reviewed identity provider.
-- **Transport:** terminate TLS at a hardened reverse proxy / ingress. Do not expose database or Ollama ports publicly.
-- **Secrets:** `.env` is for development only. Use a secrets manager / KMS / HSM in production.
-- **Data protection:** implement encryption-at-rest with managed keys, field-level encryption/tokenization for PII, retention/deletion policies, data residency and backup encryption.
-- **Model governance:** pin model digests, review model licenses, benchmark English and Bangla, run prompt-injection and leakage evaluations, maintain model cards and approval gates.
+- Built-in IAM is local authentication, not enterprise OIDC/SAML SSO.
+- PostgreSQL superusers and BYPASSRLS roles bypass RLS; production runtime must use the generated `sovereign_app` role, never the migration/admin account.
+- The login-only `auth_lookup` database context is narrowly used for credential lookup; all other user-table access is tenant-scoped.
+- Audit hash chains are tamper-evident within the database, not external WORM storage or independent verification.
+- MFA key rotation, recovery codes, account lockout, password reset, rate limiting and session-management UI remain required.
+- Configure TLS termination, network segmentation, KMS/secrets management, encrypted backups, monitoring and disaster recovery.
+- Add tenant-scoped RLS and cross-tenant tests for every new tenant-owned table.
+- Add enterprise SSO, external WORM/SIEM audit retention, policy-driven multi-approver workflows and independent security assessment.
+- The transaction risk scorer remains a prototype heuristic, not validated fraud detection.
 
-## Production hardening checklist
+Read [P0 implementation notes](docs/P0_IMPLEMENTATION.md), [architecture](docs/ARCHITECTURE.md), [security notes](docs/SECURITY.md) and [operations](docs/OPERATIONS.md).
 
-- [ ] Independent threat model and penetration test.
-- [ ] OIDC/SAML SSO, MFA, SCIM and session revocation.
-- [ ] Tenant provisioning, tenant-specific encryption keys and database-level row security.
-- [ ] PostgreSQL migrations, least-privilege DB accounts and encrypted backups.
-- [ ] WORM audit archive and SIEM integration.
-- [ ] Rate limiting, request size limits, CSRF strategy and strict CORS.
-- [ ] Egress allowlist; no default internet access from sensitive workloads.
-- [ ] Secrets manager, KMS/HSM, key rotation and certificate lifecycle.
-- [ ] Malware scanning, OCR sandboxing and document provenance.
-- [ ] RAG evaluation, access-aware retrieval, prompt-injection defenses and output validation.
-- [ ] Model-risk governance, bias testing, explainability and human approval.
-- [ ] High availability, disaster recovery, RPO/RTO testing and observability.
-- [ ] Legal and regulatory mapping for each operating jurisdiction (e.g. Bangladesh Bank/BFIU requirements where applicable).
-
-## Repository map
-
-- `backend/app/core`: configuration, database, authentication and audit.
-- `backend/app/ai`: local Ollama adapter.
-- `backend/app/services`: deterministic financial-domain logic.
-- `backend/app/main.py`: API routes.
-- `frontend`: Nuxt dashboard and bilingual assistant.
-- `docker-compose.yml`: local deployment stack.
-- `docs`: architecture, API, security and operations notes.
-
-## License
-
-Add an institution-approved license before distribution. Review the license of every selected model and dependency independently.
-
+A passing CI workflow is not a production security certification. Do not process real financial data until institutional security, legal and model-risk acceptance is complete.
 
 ## GitHub Actions CI/CD
 
-The workflow at `.github/workflows/ci.yml` runs on pushes and pull requests
-to `main`, `master` and `develop`, and supports manual dispatch.
+The workflow runs backend unit tests, PostgreSQL migration/RLS tests, Nuxt build, Playwright Chromium/Firefox/WebKit tests, dependency and Trivy scans, Docker image scans and GHCR publishing. Production deployment remains opt-in and disabled unless repository variable `ENABLE_PRODUCTION_DEPLOY=true` is explicitly configured.
 
-Pipeline stages:
-
-1. Backend unit tests (Python 3.12).
-2. PostgreSQL 16 service-backed schema and transaction integration test.
-3. Nuxt production build and build-artifact upload.
-4. Playwright browser smoke tests on Chromium, Firefox and WebKit.
-5. Security checks: `pip-audit`, `npm audit` and Trivy filesystem scanning.
-6. Backend/frontend Docker builds and HIGH/CRITICAL vulnerability scans.
-7. GHCR publishing on successful pushes to `master`, with `latest` and
-   immutable `sha-<commit>` tags.
-8. Optional SSH production deployment after image publishing.
-
-### Enable production deployment
-
-Deployment is disabled by default. Read
-[`docs/ci-cd-deployment.md`](docs/ci-cd-deployment.md) before enabling it.
-Create a GitHub Actions environment named `production`, configure the listed
-SSH secrets and set repository variable `ENABLE_PRODUCTION_DEPLOY=true`
-only after preparing the server, production Compose file, secrets and GHCR
-pull access. Add required reviewers to the production environment.
-
-No production credentials are required for test/build jobs. Never commit
-`.env`, `.env.production`, private keys or real financial/customer data.
-A green CI pipeline is not a production security certification.
+Never commit `.env`, `.env.production`, private keys or real financial/customer data.

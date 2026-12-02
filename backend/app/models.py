@@ -4,6 +4,10 @@ from typing import Literal
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=200)
+    otp: str | None = Field(default=None, pattern=r"^\d{6}$")
+
+class RefreshIn(BaseModel):
+    refresh_token: str = Field(min_length=30, max_length=500)
 
 class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=8000)
@@ -23,3 +27,17 @@ class TransactionIn(BaseModel):
 class AlertDecision(BaseModel):
     status: Literal["open", "reviewed", "closed"]
     reviewer_note: str = Field(default="", max_length=2000)
+
+class ApprovalCreate(BaseModel):
+    action_type: str = Field(min_length=3, max_length=120, pattern=r"^[a-zA-Z0-9_.:-]+$")
+    resource_type: str = Field(min_length=2, max_length=80)
+    resource_id: str = Field(min_length=1, max_length=120)
+    reason: str = Field(min_length=5, max_length=2000)
+    payload: dict = Field(default_factory=dict)
+
+class ApprovalDecision(BaseModel):
+    decision: Literal["approved", "rejected"]
+    comments: str = Field(default="", max_length=2000)
+
+class MfaConfirmIn(BaseModel):
+    otp: str = Field(pattern=r"^\d{6}$")

@@ -1,19 +1,40 @@
+import pytest
+from alembic import command
+from alembic.config import Config
 from sqlalchemy import inspect, text
+from app.core.db import engine, db_session
+from app.core.audit import audit_event
 
-from app.core.db import engine, init_db
-
-
-def test_postgres_schema_and_transaction_roundtrip():
-    # This test runs only against the ephemeral PostgreSQL service in CI.
+def test_alembic_schema_and_rls_tenant_isolation():
     assert engine.dialect.name == "postgresql"
-    init_db()
-
+    command.upgrade(Config("alembic.ini"), "head")
     inspector = inspect(engine)
-    expected = {"tenants", "users", "ai_documents", "financial_alerts", "audit_events"}
+    expected = {"tenants", "users", "ai_documents", "financial_alerts", "audit_events",
+                "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
+                "approval_requests", "approval_decisions"}
     assert expected.issubset(set(inspector.get_table_names()))
-
     with engine.begin() as connection:
-        connection.execute(text("CREATE TEMP TABLE ci_roundtrip (value TEXT NOT NULL)"))
-        connection.execute(text("INSERT INTO ci_roundtrip(value) VALUES ('postgres-ok')"))
-        value = connection.execute(text("SELECT value FROM ci_roundtrip")).scalar_one()
-        assert value == "postgres-ok"
+        role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
+        assert role.rolsuper is False and role.rolbypassrls is False
+        connection.execute(text("INSERT INTO tenants(id,name) VALUES ('rls-a','A'),('rls-b','B') ON CONFLICT DO NOTHING"))
+    with db_session("rls-a") as db:
+        db.execute(text("INSERT INTO users(id,email,password_hash,role,tenant_id) VALUES ('user-a','a@rls.test','x','employee','rls-a') ON CONFLICT DO NOTHING"))
+        db.execute(text("INSERT INTO ai_documents(id,tenant_id,title,content) VALUES ('doc-a','rls-a','A','secret A') ON CONFLICT DO NOTHING"))
+        audit_event("test.event", "user-a", "rls-a", {"case": "a"}, db=db)
+    with db_session("rls-b") as db:
+        db.execute(text("INSERT INTO users(id,email,password_hash,role,tenant_id) VALUES ('user-b','b@rls.test','x','employee','rls-b') ON CONFLICT DO NOTHING"))
+        db.execute(text("INSERT INTO ai_documents(id,tenant_id,title,content) VALUES ('doc-b','rls-b','B','secret B') ON CONFLICT DO NOTHING"))
+    with db_session("rls-a") as db:
+        assert db.execute(text("SELECT id FROM ai_documents")).scalars().all() == ["doc-a"]
+        assert db.execute(text("SELECT id FROM users")).scalars().all() == ["user-a"]
+    with db_session() as db:
+        assert db.execute(text("SELECT count(*) FROM ai_documents")).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM users")).scalar_one() == 0
+    with db_session(auth_lookup=True) as db:
+        assert db.execute(text("SELECT count(*) FROM users WHERE id IN ('user-a','user-b')")).scalar_one() == 2
+    with pytest.raises(Exception):
+        with db_session("rls-a") as db:
+            db.execute(text("INSERT INTO ai_documents(id,tenant_id,title,content) VALUES ('bad-doc','rls-b','bad','cross tenant')"))
+    with pytest.raises(Exception):
+        with db_session("rls-a") as db:
+            db.execute(text("UPDATE audit_events SET action='tampered' WHERE tenant_id='rls-a'"))
