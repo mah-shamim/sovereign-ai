@@ -13,7 +13,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
-                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts"}
+                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -73,3 +73,22 @@ def test_database_login_throttle_is_shared_and_cleared():
         assert is_login_limited(db, email, ip)
         clear_login_failures(db, email, ip)
         assert not is_login_limited(db, email, ip)
+
+
+def test_mfa_recovery_code_is_tenant_scoped_and_single_use():
+    import hashlib
+    raw_code = "single-use-recovery-code-98765"
+    digest = hashlib.sha256(raw_code.encode()).hexdigest()
+    with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO mfa_recovery_codes(id,tenant_id,user_id,code_hash)
+          VALUES ('recovery-a','rls-a','user-a',:hash) ON CONFLICT DO NOTHING"""), {"hash": digest})
+        consumed = db.execute(text("""DELETE FROM mfa_recovery_codes
+          WHERE tenant_id='rls-a' AND user_id='user-a' AND code_hash=:hash
+          AND used_at IS NULL RETURNING id"""), {"hash": digest}).first()
+        assert consumed is not None
+        again = db.execute(text("""DELETE FROM mfa_recovery_codes
+          WHERE tenant_id='rls-a' AND user_id='user-a' AND code_hash=:hash
+          AND used_at IS NULL RETURNING id"""), {"hash": digest}).first()
+        assert again is None
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM mfa_recovery_codes WHERE id='recovery-a'")).scalar_one() == 0
