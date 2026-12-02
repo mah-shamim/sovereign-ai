@@ -42,11 +42,12 @@ def claim_job():
     return None
 
 async def process_job(job: dict):
-    tenant, payload = str(job["tenant_id"]), job["payload"]
-    if isinstance(payload, str):
-        payload = json.loads(payload)
+    tenant = str(job["tenant_id"])
     try:
-        chunks = chunk_text(payload["content"])
+        with db_session(tenant) as db:
+            content = db.execute(text("SELECT content FROM ai_documents WHERE id=:doc AND tenant_id=:tenant"),
+                                 {"doc": job["document_id"], "tenant": tenant}).scalar_one()
+        chunks = chunk_text(content)
         vectors = [await provider.embed(chunk) for chunk in chunks]
         with db_session(tenant) as db:
             db.execute(text("DELETE FROM ai_document_chunks WHERE tenant_id=:t AND document_id=:d"),
