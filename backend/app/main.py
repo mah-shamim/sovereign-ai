@@ -3,7 +3,7 @@ from uuid import uuid4
 import json
 
 import pyotp
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -14,6 +14,7 @@ from app.core.security import (
     new_refresh_token, refresh_tenant, token_hash, verify_totp, encrypt_mfa_secret,
 )
 from app.core.audit import audit_event
+from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
 from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn
 from app.ai.providers import provider
 from app.ai.rag import retrieve_async, build_rag_messages
@@ -65,7 +66,11 @@ def _session_pair(db, user):
             "refresh_token": refresh, "token_type": "bearer", "expires_in": settings.access_token_minutes * 60}
 
 @app.post(settings.api_prefix + "/auth/login")
-def login(data: LoginIn):
+def login(data: LoginIn, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    with db_session() as guard_db:
+        if is_login_limited(guard_db, data.email, client_ip):
+            raise HTTPException(429, "Too many login attempts. Try again after the lockout window.")
     # Credential lookup is the sole narrowly scoped exception to user-table tenant RLS.
     with db_session(auth_lookup=True) as db:
         row = db.execute(text("""
@@ -73,9 +78,15 @@ def login(data: LoginIn):
             FROM users WHERE lower(email)=lower(:email)
         """), {"email": data.email}).mappings().first()
     if not row or not row["active"] or not verify_password(data.password, row["password_hash"]):
+        with db_session() as guard_db:
+            record_login_failure(guard_db, data.email, client_ip)
         raise HTTPException(401, "Invalid credentials")
     if row["mfa_enabled"] and not verify_totp(row["mfa_secret"], data.otp):
-        raise HTTPException(401, "Valid MFA code required")
+        with db_session() as guard_db:
+            record_login_failure(guard_db, data.email, client_ip)
+        raise HTTPException(401, "Invalid credentials")
+    with db_session() as guard_db:
+        clear_login_failures(guard_db, data.email, client_ip)
     with db_session(row["tenant_id"]) as db:
         pair = _session_pair(db, row)
         audit_event("auth.login", row["id"], row["tenant_id"], {"mfa": bool(row["mfa_enabled"])}, db=db)
