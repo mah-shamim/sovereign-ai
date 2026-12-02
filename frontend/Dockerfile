@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --global npm@11.21.2 \
     && npm install --no-audit --no-fund \
-    && npm audit fix --no-fund
+    && npm audit --audit-level=moderate
 
 COPY . .
 RUN npm run build
@@ -17,7 +17,10 @@ WORKDIR /app
 
 # Remove bundled package managers and their dependency tree from the runtime image.
 # This avoids shipping npm's tar/minimatch/pacote/sigstore packages in production.
-RUN rm -rf /usr/local/lib/node_modules/npm \
+# Refresh Alpine OS packages in the final runtime image so fixed BusyBox/OpenSSL
+# security updates are included instead of relying on the base-image snapshot.
+RUN apk upgrade --no-cache \
+    && rm -rf /usr/local/lib/node_modules/npm \
            /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm \
            /usr/local/bin/npx \
