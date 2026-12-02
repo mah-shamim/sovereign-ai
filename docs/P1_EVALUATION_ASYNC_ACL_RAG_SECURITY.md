@@ -19,4 +19,4 @@ Each document has a creator-owned access grant. Additional user or role principa
 - Verify runtime role is non-superuser and NOBYPASSRLS in PostgreSQL integration tests.
 
 ## Operational limits
-No malware scanning, OCR, object storage, DLP, automated retention, external evaluation judge, or certified financial risk model is included. Uploaded text is held in the queue payload until processed. Configure encrypted database backups, queue monitoring, dead-letter review and retention before regulated production use.
+No malware scanning, OCR, object storage, DLP, automated retention, external evaluation judge, or certified financial risk model is included. The queue stores only document references; the worker reads extracted text from the tenant-scoped document row. Configure encrypted database backups, queue monitoring, dead-letter review and retention before regulated production use.
