@@ -1,6 +1,7 @@
 """PostgreSQL-backed asynchronous document embedding worker."""
 import asyncio
 import hashlib
+import json
 import logging
 import os
 from uuid import uuid4
@@ -17,18 +18,10 @@ def claim_job():
         tenant_ids = db.execute(text("SELECT id FROM tenants ORDER BY id")).scalars().all()
     for tenant in tenant_ids:
         with db_session(str(tenant)) as db:
-            db.execute(text("""UPDATE document_ingestion_jobs
-              SET status='failed',last_error='Worker lease expired after maximum attempts',
-                  finished_at=now(),locked_at=NULL
-              WHERE status='running' AND locked_at < now() - interval '5 minutes'
-                AND attempts >= max_attempts
-            """))
             row = db.execute(text("""
               WITH candidate AS (
                 SELECT id FROM document_ingestion_jobs
-                WHERE ((status='queued' AND available_at <= now()) OR
-                       (status='running' AND locked_at < now() - interval '5 minutes'))
-                  AND attempts < max_attempts
+                WHERE status='queued' AND available_at <= now() AND attempts < max_attempts
                 ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
               )
               UPDATE document_ingestion_jobs j
@@ -41,12 +34,11 @@ def claim_job():
     return None
 
 async def process_job(job: dict):
-    tenant = str(job["tenant_id"])
+    tenant, payload = str(job["tenant_id"]), job["payload"]
+    if isinstance(payload, str):
+        payload = json.loads(payload)
     try:
-        with db_session(tenant) as db:
-            content = db.execute(text("SELECT content FROM ai_documents WHERE id=:doc AND tenant_id=:tenant"),
-                                 {"doc": job["document_id"], "tenant": tenant}).scalar_one()
-        chunks = chunk_text(content)
+        chunks = chunk_text(payload["content"])
         vectors = [await provider.embed(chunk) for chunk in chunks]
         with db_session(tenant) as db:
             db.execute(text("DELETE FROM ai_document_chunks WHERE tenant_id=:t AND document_id=:d"),

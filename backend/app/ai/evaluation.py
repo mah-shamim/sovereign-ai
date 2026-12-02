@@ -23,12 +23,11 @@ def evaluate_case(answer: str, expected_terms: list[str], source_ids: list[str],
 def aggregate(results: list[dict]) -> dict:
     if not results:
         return {"cases": 0, "mean_term_recall": 0.0, "mean_citation_precision": 0.0,
-                "mean_required_source_coverage": 0.0, "abstention_rate": 0.0}
+                "mean_required_source_coverage": 0.0}
     n = len(results)
     return {
         "cases": n,
         "mean_term_recall": round(sum(r["term_recall"] for r in results) / n, 4),
         "mean_citation_precision": round(sum(r["citation_precision"] for r in results) / n, 4),
         "mean_required_source_coverage": round(sum(r["required_source_coverage"] for r in results) / n, 4),
-        "abstention_rate": round(sum(1 for r in results if r["has_abstention"]) / n, 4),
     }
