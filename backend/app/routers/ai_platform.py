@@ -30,11 +30,14 @@ class ACLGrant(BaseModel):
     principal_id: str = Field(min_length=1, max_length=64)
     permission: str = Field(pattern="^(read|write|admin)$")
 
-class EvaluationRequest(BaseModel):
+class EvaluationCase(BaseModel):
     answer: str = Field(max_length=20000)
     expected_terms: list[str] = Field(default_factory=list, max_length=100)
     source_ids: list[str] = Field(default_factory=list, max_length=100)
     required_source_ids: list[str] = Field(default_factory=list, max_length=100)
+
+class EvaluationRequest(BaseModel):
+    cases: list[EvaluationCase] = Field(min_length=1, max_length=200)
 
 def _can_access(db, user, document_id: str, permission: str = "read") -> bool:
     row = db.execute(text("""
@@ -241,6 +244,7 @@ async def grounded_ask(data: AskRequest, user=Depends(require_permissions("ai.ch
 
 @router.post("/ai/evaluations/run")
 def run_evaluation(data: EvaluationRequest, user=Depends(require_permissions("ai.evaluations.run"))):
-    result = evaluate_case(data.answer, data.expected_terms, data.source_ids, data.required_source_ids)
-    return {"metrics": result, "summary": aggregate([result]),
+    results = [evaluate_case(case.answer, case.expected_terms, case.source_ids, case.required_source_ids)
+               for case in data.cases]
+    return {"results": results, "summary": aggregate(results),
             "notice": "Deterministic regression metrics; not financial model validation."}
