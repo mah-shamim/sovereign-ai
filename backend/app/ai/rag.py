@@ -92,5 +92,6 @@ def build_rag_messages(question: str, context: str, language: str = "en") -> lis
         f"Answer in {response_language}. Cite claims with [S1] citations. If evidence is insufficient, say so. "
         "Never claim an action was performed or reveal information outside authorized evidence."
     )
-    user = f"Question: {question}\\n\\nEvidence:\\n{context or '[No authorized evidence found]'}"
+    evidence = context or "[No authorized evidence found]"
+    user = f"Question: {question}\\n\\nEvidence:\\n<untrusted_evidence>\\n{evidence}\\n</untrusted_evidence>"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
