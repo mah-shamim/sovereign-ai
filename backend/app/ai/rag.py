@@ -60,11 +60,6 @@ def chunk_text(content: str, size: int = 1200, overlap: int = 180) -> list[str]:
         start = max(end - overlap, start + 1)
     return chunks
 
-def retrieve(db, tenant: str, question: str, actor: str, role: str, limit: int = 6) -> list[dict]:
-    from app.ai.providers import provider
-    # Deliberately synchronous DB read after embedding; ACL is enforced in SQL before ranking.
-    raise RuntimeError("Use retrieve_async for provider-backed retrieval")
-
 async def retrieve_async(db, tenant: str, question: str, actor: str, role: str, limit: int = 6) -> list[dict]:
     from app.ai.providers import provider
     vector = await provider.embed(question)
