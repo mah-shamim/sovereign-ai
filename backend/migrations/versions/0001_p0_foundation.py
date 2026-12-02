@@ -6,16 +6,48 @@ down_revision = None
 branch_labels = None
 depends_on = None
 
+def _run(script: str) -> None:
+    """Execute SQL statements individually, preserving semicolons in PL/pgSQL dollar blocks."""
+    statements, buffer = [], []
+    single = double = dollar = False
+    i = 0
+    while i < len(script):
+        if script.startswith("$$", i) and not single and not double:
+            dollar = not dollar
+            buffer.extend(["$", "$"])
+            i += 2
+            continue
+        char = script[i]
+        if char == "'" and not double and not dollar:
+            if single and i + 1 < len(script) and script[i + 1] == "'":
+                buffer.extend(["'", "'"])
+                i += 2
+                continue
+            single = not single
+        elif char == '"' and not single and not dollar:
+            double = not double
+        if char == ";" and not single and not double and not dollar:
+            statement = "".join(buffer).strip()
+            if statement:
+                statements.append(statement)
+            buffer = []
+        else:
+            buffer.append(char)
+        i += 1
+    tail = "".join(buffer).strip()
+    if tail:
+        statements.append(tail)
+    for statement in statements:
+        op.execute(statement)
+
 def upgrade():
-    op.execute("""
+    _run("""
     CREATE TABLE IF NOT EXISTS tenants (
-      id VARCHAR(64) PRIMARY KEY, name VARCHAR(200) NOT NULL,
-      created_at TIMESTAMPTZ DEFAULT now()
+      id VARCHAR(64) PRIMARY KEY, name VARCHAR(200) NOT NULL, created_at TIMESTAMPTZ DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS users (
-      id VARCHAR(64) PRIMARY KEY, email VARCHAR(255) UNIQUE NOT NULL,
-      password_hash TEXT NOT NULL, role VARCHAR(40) NOT NULL,
-      tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id),
+      id VARCHAR(64) PRIMARY KEY, email VARCHAR(255) UNIQUE NOT NULL, password_hash TEXT NOT NULL,
+      role VARCHAR(40) NOT NULL, tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id),
       active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT now()
     );
     ALTER TABLE users ADD COLUMN IF NOT EXISTS mfa_enabled BOOLEAN NOT NULL DEFAULT FALSE;
@@ -51,14 +83,12 @@ def upgrade():
     );
     CREATE TABLE IF NOT EXISTS role_permissions (
       role_id VARCHAR(64) NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-      permission_id VARCHAR(64) NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
-      PRIMARY KEY(role_id,permission_id)
+      permission_id VARCHAR(64) NOT NULL REFERENCES permissions(id) ON DELETE CASCADE, PRIMARY KEY(role_id,permission_id)
     );
     CREATE TABLE IF NOT EXISTS user_roles (
       user_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       role_id VARCHAR(64) NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-      tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id),
-      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id), created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY(user_id,role_id)
     );
     CREATE INDEX IF NOT EXISTS ix_user_roles_tenant_user ON user_roles(tenant_id,user_id);
@@ -222,7 +252,7 @@ def upgrade():
     """)
 
 def downgrade():
-    op.execute("""
+    _run("""
       DROP TRIGGER IF EXISTS trg_audit_events_no_truncate ON audit_events;
       DROP TRIGGER IF EXISTS trg_audit_events_immutable ON audit_events;
       DROP TRIGGER IF EXISTS trg_approval_decisions_no_truncate ON approval_decisions;

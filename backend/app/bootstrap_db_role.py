@@ -2,6 +2,9 @@
 from psycopg import connect, sql
 from app.core.config import settings
 
+def _psycopg_url(url: str) -> str:
+    return url.replace("postgresql+psycopg://", "postgresql://", 1)
+
 def main():
     admin_url = settings.migration_database_url
     password = settings.postgres_app_password
@@ -10,7 +13,7 @@ def main():
     if not password or len(password) < 24:
         raise RuntimeError("POSTGRES_APP_PASSWORD must be configured with at least 24 characters.")
     role = "sovereign_app"
-    with connect(admin_url, autocommit=True) as conn:
+    with connect(_psycopg_url(admin_url), autocommit=True) as conn:
         exists = conn.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (role,)).fetchone()
         statement = sql.SQL("ALTER ROLE {} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD {}" if exists else
                             "CREATE ROLE {} LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD {}")
