@@ -1,7 +1,6 @@
 """PostgreSQL-backed asynchronous document embedding worker."""
 import asyncio
 import hashlib
-import json
 import logging
 import os
 from uuid import uuid4
