@@ -215,7 +215,7 @@ async def grounded_ask(data: AskRequest, user=Depends(require_permissions("ai.ch
         with db_session(user["tenant"]) as db:
             hits = await retrieve_async(db, user["tenant"], data.question, user["sub"], user["role"], 6)
             context = "\n\n".join(
-                f"[S{i+1}] {h['title']} (chunk {h['chunk_index']})\n<untrusted_evidence>\n{h['content']}\n</untrusted_evidence>"
+                f"[S{i+1}] {h['title']} (chunk {h['chunk_index']})\n{h['content']}"
                 for i, h in enumerate(hits))
             messages = build_rag_messages(data.question, context, data.language)
             input_hash = hashlib.sha256(json.dumps(messages, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
