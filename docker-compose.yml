@@ -7,7 +7,22 @@ services:
       MIGRATION_DATABASE_URL: postgresql+psycopg://sovereign:${POSTGRES_PASSWORD}@db:5432/sovereign
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
       OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
     ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      ollama: {condition: service_started}
+    restart: unless-stopped
+  document-worker:
+    build: ./backend
+    command: ["python", "-m", "app.ai.worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+      WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-2}
     depends_on:
       db: {condition: service_healthy}
       ollama: {condition: service_started}
@@ -20,7 +35,7 @@ services:
     depends_on: [api]
     restart: unless-stopped
   db:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: sovereign
       POSTGRES_USER: sovereign
