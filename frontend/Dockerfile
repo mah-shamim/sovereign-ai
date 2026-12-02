@@ -5,7 +5,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm install --global npm@11.21.2 \
     && npm install --no-audit --no-fund \
-    && npm audit fix --no-fund
+    && npm audit --audit-level=moderate
 
 COPY . .
 RUN npm run build
