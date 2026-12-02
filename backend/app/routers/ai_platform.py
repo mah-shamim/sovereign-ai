@@ -117,7 +117,7 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
         db.execute(text("""INSERT INTO document_ingestion_jobs(id,tenant_id,document_id,payload)
           VALUES (:id,:tenant,:doc,CAST(:payload AS jsonb))"""),
           {"id": job_id, "tenant": user["tenant"], "doc": document_id,
-           "payload": json.dumps({"content": content}, ensure_ascii=False)})
+           "payload": "{}"})
         audit_event("documents.ingestion_queued", user["sub"], user["tenant"],
                     {"document_id": document_id, "job_id": job_id}, db=db)
     return {"status": "queued", "document_id": document_id, "job_id": job_id}
