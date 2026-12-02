@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 import json
+import hashlib
+import secrets
 
 import pyotp
 from fastapi import FastAPI, Depends, HTTPException, Request
@@ -15,7 +17,7 @@ from app.core.security import (
 )
 from app.core.audit import audit_event
 from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
-from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn
+from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn, RecoveryCodeRegenerateIn
 from app.ai.providers import provider
 from app.ai.rag import retrieve_async, build_rag_messages
 from app.services.risk import score_transaction
@@ -82,9 +84,21 @@ def login(data: LoginIn, request: Request):
             record_login_failure(guard_db, data.email, client_ip)
         raise HTTPException(401, "Invalid credentials")
     if row["mfa_enabled"] and not verify_totp(row["mfa_secret"], data.otp):
-        with db_session() as guard_db:
-            record_login_failure(guard_db, data.email, client_ip)
-        raise HTTPException(401, "Invalid credentials")
+        recovery_ok = False
+        if data.recovery_code:
+            with db_session(row["tenant_id"]) as recovery_db:
+                code_hash = hashlib.sha256(data.recovery_code.strip().encode()).hexdigest()
+                consumed = recovery_db.execute(text("""DELETE FROM mfa_recovery_codes
+                  WHERE tenant_id=:tenant AND user_id=:user AND code_hash=:hash
+                    AND used_at IS NULL RETURNING id"""),
+                  {"tenant": row["tenant_id"], "user": row["id"], "hash": code_hash}).first()
+                recovery_ok = consumed is not None
+                if recovery_ok:
+                    audit_event("auth.mfa.recovery_code_used", row["id"], row["tenant_id"], {}, db=recovery_db)
+        if not recovery_ok:
+            with db_session() as guard_db:
+                record_login_failure(guard_db, data.email, client_ip)
+            raise HTTPException(401, "Invalid credentials")
     with db_session() as guard_db:
         clear_login_failures(guard_db, data.email, client_ip)
     with db_session(row["tenant_id"]) as db:
@@ -143,6 +157,26 @@ def mfa_confirm(data: MfaConfirmIn, user=Depends(current_user)):
                    {"id": user["sub"]})
         audit_event("auth.mfa.enabled", user["sub"], user["tenant"], {}, db=db)
     return {"status": "mfa_enabled"}
+
+
+@app.post(settings.api_prefix + "/auth/mfa/recovery-codes")
+def regenerate_mfa_recovery_codes(data: RecoveryCodeRegenerateIn, user=Depends(current_user)):
+    codes = [secrets.token_urlsafe(12) for _ in range(10)]
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("SELECT password_hash,mfa_enabled FROM users WHERE id=:id AND tenant_id=:tenant"),
+                         {"id": user["sub"], "tenant": user["tenant"]}).mappings().first()
+        if not row or not row["mfa_enabled"] or not verify_password(data.password, row["password_hash"]):
+            raise HTTPException(403, "Valid password and enabled MFA are required")
+        db.execute(text("DELETE FROM mfa_recovery_codes WHERE user_id=:user AND tenant_id=:tenant"),
+                   {"user": user["sub"], "tenant": user["tenant"]})
+        for code in codes:
+            db.execute(text("""INSERT INTO mfa_recovery_codes(id,tenant_id,user_id,code_hash)
+              VALUES (:id,:tenant,:user,:hash)"""),
+              {"id": str(uuid4()), "tenant": user["tenant"], "user": user["sub"],
+               "hash": hashlib.sha256(code.encode()).hexdigest()})
+        audit_event("auth.mfa.recovery_codes_regenerated", user["sub"], user["tenant"],
+                    {"count": len(codes)}, db=db)
+    return {"codes": codes, "warning": "Shown once. Store offline; regenerating invalidates all previous codes."}
 
 @app.get(settings.api_prefix + "/me")
 def me(user=Depends(current_user)):
