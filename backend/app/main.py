@@ -19,9 +19,11 @@ from app.ai.providers import provider
 from app.ai.rag import retrieve_async, build_rag_messages
 from app.services.risk import score_transaction
 from app.routers.ai_platform import router as ai_platform_router
+from app.routers.business_domains import router as business_domains_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
 app.include_router(ai_platform_router)
+app.include_router(business_domains_router)
 app.add_middleware(
     CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
