@@ -1,3 +1,4 @@
+import asyncio
 import pytest
 from app.ai import rag
 
@@ -16,22 +17,23 @@ class FakeDB:
         self.params = params
         return FakeResult()
 
-@pytest.mark.asyncio
-async def test_retrieval_query_applies_tenant_and_document_acl(monkeypatch):
-    class Provider:
-        async def embed(self, text):
-            return [0.0] * 768
-    monkeypatch.setattr("app.ai.providers.provider", Provider())
-    db = FakeDB()
-    await rag.retrieve_async(db, "tenant-x", "show policy", "user-x", "employee")
-    normalized = " ".join(db.statement.lower().split())
-    assert "c.tenant_id=:tenant" in normalized
-    assert "d.created_by=:actor" in normalized
-    assert "document_acl" in normalized
-    assert "a.principal_id=:role" in normalized
-    assert db.params["tenant"] == "tenant-x"
-    assert db.params["actor"] == "user-x"
-    assert db.params["role"] == "employee"
+def test_retrieval_query_applies_tenant_and_document_acl(monkeypatch):
+    async def run():
+        class Provider:
+            async def embed(self, text):
+                return [0.0] * 768
+        monkeypatch.setattr("app.ai.providers.provider", Provider())
+        db = FakeDB()
+        await rag.retrieve_async(db, "tenant-x", "show policy", "user-x", "employee")
+        normalized = " ".join(db.statement.lower().split())
+        assert "c.tenant_id=:tenant" in normalized
+        assert "d.created_by=:actor" in normalized
+        assert "document_acl" in normalized
+        assert "a.principal_id=:role" in normalized
+        assert db.params["tenant"] == "tenant-x"
+        assert db.params["actor"] == "user-x"
+        assert db.params["role"] == "employee"
+    asyncio.run(run())
 
 def test_chunking_rejects_invalid_overlap():
     with pytest.raises(ValueError):
