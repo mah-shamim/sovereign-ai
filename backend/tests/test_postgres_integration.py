@@ -31,6 +31,11 @@ def test_alembic_schema_and_rls_tenant_isolation():
         assert db.execute(text("SELECT id FROM ai_documents")).scalars().all() == ["doc-a"]
         assert db.execute(text("SELECT id FROM users")).scalars().all() == ["user-a"]
         assert db.execute(text("SELECT id FROM document_acl")).scalars().all() == ["acl-a"]
+        db.execute(text("""INSERT INTO users(id,email,password_hash,role,tenant_id)
+          VALUES ('user-c','c@rls.test','x','employee','rls-a') ON CONFLICT DO NOTHING"""))
+        from app.routers.ai_platform import _can_access
+        assert _can_access(db, {"tenant": "rls-a", "sub": "user-a", "role": "employee"}, "doc-a")
+        assert not _can_access(db, {"tenant": "rls-a", "sub": "user-c", "role": "employee"}, "doc-a")
     with db_session("rls-b") as db:
         assert db.execute(text("SELECT count(*) FROM document_acl")).scalar_one() == 0
         assert db.execute(text("SELECT count(*) FROM document_ingestion_jobs")).scalar_one() == 0
