@@ -20,7 +20,8 @@ def claim_job():
             row = db.execute(text("""
               WITH candidate AS (
                 SELECT id FROM document_ingestion_jobs
-                WHERE status='queued' AND available_at <= now() AND attempts < max_attempts
+                WHERE (status='queued' OR (status='running' AND locked_at < now() - interval '5 minutes'))
+                  AND available_at <= now() AND attempts < max_attempts
                 ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
               )
               UPDATE document_ingestion_jobs j
