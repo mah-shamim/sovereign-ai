@@ -3,7 +3,6 @@
 This measures answer/source behavior; it is not a financial-model validation.
 """
 import re
-from collections import Counter
 
 def evaluate_case(answer: str, expected_terms: list[str], source_ids: list[str],
                   required_source_ids: list[str] | None = None) -> dict:
@@ -11,8 +10,8 @@ def evaluate_case(answer: str, expected_terms: list[str], source_ids: list[str],
     terms = [term.casefold() for term in expected_terms if term.strip()]
     matched = sum(1 for term in terms if term in text)
     citations = set(re.findall(r"\[S(\d+)\]", answer or ""))
-    required = set(required_source_ids or [])
     source_labels = {str(i + 1) for i, _ in enumerate(source_ids)}
+    required = {str(source_ids.index(source_id) + 1) for source_id in (required_source_ids or []) if source_id in source_ids}
     valid_citations = citations & source_labels
     return {
         "term_recall": matched / len(terms) if terms else 1.0,
