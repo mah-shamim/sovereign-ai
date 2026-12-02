@@ -1,7 +1,6 @@
 """PostgreSQL-backed asynchronous document embedding worker."""
 import asyncio
 import hashlib
-import json
 import logging
 import os
 from uuid import uuid4
@@ -34,11 +33,17 @@ def claim_job():
     return None
 
 async def process_job(job: dict):
-    tenant, payload = str(job["tenant_id"]), job["payload"]
-    if isinstance(payload, str):
-        payload = json.loads(payload)
+    tenant = str(job["tenant_id"])
     try:
-        chunks = chunk_text(payload["content"])
+        # Queue rows contain identifiers only; source text stays in the document table.
+        with db_session(tenant) as db:
+            source = db.execute(text("""
+              SELECT content FROM ai_documents
+              WHERE id=:doc AND tenant_id=:tenant
+            """), {"doc": job["document_id"], "tenant": tenant}).scalar_one_or_none()
+        if source is None:
+            raise ValueError("Source document is missing or outside tenant scope")
+        chunks = chunk_text(source)
         vectors = [await provider.embed(chunk) for chunk in chunks]
         with db_session(tenant) as db:
             db.execute(text("DELETE FROM ai_document_chunks WHERE tenant_id=:t AND document_id=:d"),
