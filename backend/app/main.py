@@ -16,6 +16,7 @@ from app.core.security import (
     new_refresh_token, refresh_tenant, token_hash, verify_totp, encrypt_mfa_secret,
 )
 from app.core.audit import audit_event
+from app.core.audit_verify import verify_audit_rows
 from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
 from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn, RecoveryCodeRegenerateIn
 from app.ai.providers import provider
@@ -317,6 +318,17 @@ def decide_approval(approval_id: str, data: ApprovalDecision, user=Depends(requi
         audit_event("approval.decided", user["sub"], user["tenant"],
                     {"approval_id": approval_id, "decision": data.decision, "action_type": row["action_type"]}, db=db)
     return {"id": approval_id, "status": data.decision}
+
+@app.get(settings.api_prefix + "/audit/verify")
+def verify_audit_chain(user=Depends(require_permissions("audit.read"))):
+    """Verify the complete tenant audit chain without changing audit records."""
+    with db_session(user["tenant"]) as db:
+        rows = db.execute(text("""
+            SELECT id,tenant_id,actor,action,details,previous_hash,event_hash,request_id,created_at
+            FROM audit_events WHERE tenant_id=:tenant ORDER BY id ASC
+        """), {"tenant": user["tenant"]}).mappings().all()
+    return verify_audit_rows(rows)
+
 
 @app.get(settings.api_prefix + "/audit/events")
 def audit_events(limit: int = 100, user=Depends(require_permissions("audit.read"))):
