@@ -51,3 +51,6 @@ def test_audit_chain_verifier_detects_tampering_and_reports_legacy_prefix():
     result = verify_audit_rows([first, second, tampered])
     assert result["valid"] is False
     assert result["failure"]["reason"] == "event_hash_mismatch"
+    legacy_only = verify_audit_rows([first])
+    assert legacy_only["valid"] is None
+    assert legacy_only["status"] == "legacy_only"
