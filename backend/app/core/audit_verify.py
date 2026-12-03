@@ -1,5 +1,6 @@
 """Read-only verification for tenant-scoped append-only audit hash chains."""
 import hashlib
+import hmac
 import json
 
 
@@ -57,7 +58,7 @@ def verify_audit_rows(rows) -> dict:
             break
 
         expected = event_digest(row)
-        if not hashlib.compare_digest(str(event_hash), expected):
+        if not hmac.compare_digest(str(event_hash), expected):
             failure = {"event_id": row["id"], "reason": "event_hash_mismatch"}
             break
         previous = event_hash
