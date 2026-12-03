@@ -64,8 +64,10 @@ def verify_audit_rows(rows) -> dict:
         previous = event_hash
         checked += 1
 
+    status = "tampered" if failure else ("verified" if checked else ("legacy_only" if legacy_count else "empty"))
     return {
-        "valid": failure is None,
+        "valid": False if failure else (True if checked or not legacy_count else None),
+        "status": status,
         "events_checked": checked,
         "legacy_unhashed_events": legacy_count,
         "first_verified_event_id": first_verified_id,
