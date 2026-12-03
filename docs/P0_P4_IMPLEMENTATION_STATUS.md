@@ -9,9 +9,9 @@
 
 ### P0 — security foundation increments
 - Added shared PostgreSQL-backed login throttling state keyed by HMAC digests of normalized email and client IP. Five failures in a 15-minute window lock the key for 15 minutes. Successful authentication clears both keys. State is shared across API replicas (unlike in-process counters).
-- Added integration coverage for throttle, lockout and reset behavior.
+- Added integration coverage for throttle, lockout and reset behavior.\n- Added a read-only tenant audit-chain verification endpoint (`GET /api/v1/audit/verify`) with explicit reporting of legacy unhashed records and tamper detection. Access is gated by the existing `audit.read` permission.\n- Added MFA recovery codes: ten random one-time codes are returned once, only hashes are stored, successful use consumes a code, and regeneration invalidates prior codes.
 - Existing tenant RLS, RBAC, MFA, session revocation, maker-checker and append-only audit controls remain the baseline.
-- Still required: OIDC/SAML, secure account recovery and MFA recovery codes, MFA key rotation, independent audit-chain verification and immutable external audit export, full approval policy enforcement/expiry/multi-approver, security assessment.
+- Still required: OIDC/SAML, secure password/account recovery, MFA key rotation, external WORM/SIEM export and independently hosted audit verification, full approval policy enforcement/expiry/multi-approver, security assessment.
 
 ### P1 — AI platform and document lifecycle
 - Existing AI Core/Ollama, prompt versions, evaluation endpoint, private RAG, document ACL and async ingestion remain the base.
