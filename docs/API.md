@@ -28,3 +28,6 @@ Malware-positive uploads are encrypted with AES-256-GCM before storage. The defa
 The retention worker checks storage availability before marking records pending. It removes object bytes before deleting metadata; transient storage failures leave the pending row for retry. Legal-held evidence is excluded. A missing object is recorded in the audit event. Existing filesystem objects are not automatically migrated to S3: use a separately verified, idempotent migration procedure and retain the source volume until checksums and counts reconcile.
 
 S3 bucket versioning, replication, lifecycle policy, Object Lock/WORM and backup retention must be configured and tested at the storage-provider level. This application increment does not claim immutable storage, secure erasure, replicated backup, or a completed disaster-recovery certification.
+
+
+Operator-run filesystem migration, encrypted backup and isolated restore verification commands are documented in `docs/QUARANTINE_STORAGE.md`. These are maintenance utilities, not HTTP endpoints; they do not delete source evidence or change active database metadata.
