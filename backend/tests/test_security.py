@@ -206,3 +206,53 @@ def test_quarantine_retention_fails_closed_when_volume_is_missing(tmp_path):
 
     with pytest.raises(RuntimeError, match="volume is not mounted"):
         purge_expired_once(str(tmp_path / "missing-volume"))
+
+
+def test_mfa_versioned_keyring_encrypt_decrypt_and_legacy_compatibility(monkeypatch):
+    import base64
+    from app.core import security
+
+    old_key = b"o" * 32
+    new_key = b"n" * 32
+    monkeypatch.setattr(security.settings, "mfa_encryption_key", base64.b64encode(old_key).decode())
+    monkeypatch.setattr(security.settings, "mfa_encryption_keys", "")
+    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "")
+    legacy = base64.b64encode(
+        __import__("cryptography").hazmat.primitives.ciphers.aead.AESGCM(old_key).encrypt(
+            b"z" * 12, b"JBSWY3DPEHPK3PXP", b"sovereign-ai:mfa:v1"
+        )
+    ).decode()
+    assert security.decrypt_mfa_secret(legacy) == "JBSWY3DPEHPK3PXP"
+
+    monkeypatch.setattr(security.settings, "mfa_encryption_keys", __import__("json").dumps({
+        "old-2026": base64.b64encode(old_key).decode(),
+        "active-2027": base64.b64encode(new_key).decode(),
+    }))
+    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "active-2027")
+    encrypted = security.encrypt_mfa_secret("JBSWY3DPEHPK3PXP")
+    assert encrypted.startswith("SMA2.active-2027.")
+    assert security.decrypt_mfa_secret(encrypted) == "JBSWY3DPEHPK3PXP"
+
+    monkeypatch.setattr(security.settings, "mfa_encryption_keys", __import__("json").dumps({
+        "old-2026": base64.b64encode(old_key).decode(),
+    }))
+    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "old-2026")
+    import pytest
+    with pytest.raises(Exception):
+        security.decrypt_mfa_secret(encrypted)
+
+
+def test_mfa_keyring_rejects_invalid_active_key(monkeypatch):
+    import base64
+    import json
+    import pytest
+    from fastapi import HTTPException
+    from app.core import security
+
+    monkeypatch.setattr(security.settings, "mfa_encryption_keys", json.dumps({
+        "key-a": base64.b64encode(b"a" * 32).decode()
+    }))
+    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "missing")
+    with pytest.raises(HTTPException) as exc:
+        security.encrypt_mfa_secret("secret")
+    assert exc.value.status_code == 503
