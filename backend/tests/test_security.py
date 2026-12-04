@@ -54,3 +54,65 @@ def test_audit_chain_verifier_detects_tampering_and_reports_legacy_prefix():
     legacy_only = verify_audit_rows([first])
     assert legacy_only["valid"] is None
     assert legacy_only["status"] == "legacy_only"
+
+
+def test_clamav_scanner_accepts_clean_response_and_sends_stream(monkeypatch):
+    from app.core.malware import scan_bytes
+
+    class FakeSocket:
+        def __init__(self):
+            self.sent = bytearray()
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def settimeout(self, value):
+            self.timeout = value
+        def sendall(self, value):
+            self.sent.extend(value)
+        def recv(self, size):
+            return b"stream: OK\\0"
+
+    fake = FakeSocket()
+    monkeypatch.setattr("app.core.malware.socket.create_connection", lambda *a, **k: fake)
+    assert scan_bytes(b"harmless", "clamav", 3310) == "clean"
+    assert fake.sent.startswith(b"zINSTREAM\\0")
+    assert fake.sent.endswith(b"\\0\\0\\0\\0")
+
+
+def test_clamav_scanner_rejects_infected_content(monkeypatch):
+    import pytest
+    from app.core.malware import MalwareDetected, scan_bytes
+
+    class FakeSocket:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def settimeout(self, value):
+            pass
+        def sendall(self, value):
+            pass
+        def recv(self, size):
+            return b"stream: Eicar-Test-Signature FOUND\\0"
+
+    monkeypatch.setattr("app.core.malware.socket.create_connection", lambda *a, **k: FakeSocket())
+    with pytest.raises(MalwareDetected):
+        scan_bytes(b"test", "clamav", 3310)
+
+
+def test_clamav_scanner_fails_closed_when_unavailable(monkeypatch):
+    import pytest
+    from app.core.malware import ScannerUnavailable, scan_bytes
+
+    def unavailable(*args, **kwargs):
+        raise OSError("connection refused")
+
+    monkeypatch.setattr("app.core.malware.socket.create_connection", unavailable)
+    with pytest.raises(ScannerUnavailable):
+        scan_bytes(b"document", "clamav", 3310)
+
+
+def test_clamav_disabled_mode_is_explicit_not_clean():
+    from app.core.malware import scan_upload
+    assert scan_upload(b"document", False, "clamav", 3310) == "disabled"
