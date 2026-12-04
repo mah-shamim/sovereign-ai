@@ -37,6 +37,10 @@ class QuarantineReview(BaseModel):
     status: str = Field(pattern="^(confirmed_malicious|false_positive)$")
     note: str = Field(default="", max_length=2000)
 
+class QuarantineLegalHold(BaseModel):
+    enabled: bool
+    reason: str = Field(default="", max_length=2000)
+
 class EvaluationRequest(BaseModel):
     answer: str = Field(max_length=20000)
     expected_terms: list[str] = Field(default_factory=list, max_length=100)
@@ -199,6 +203,40 @@ def review_quarantine_evidence(evidence_id: str, data: QuarantineReview,
                     {"evidence_id": evidence_id, "status": data.status}, db=db)
     return {"id": evidence_id, "status": data.status,
             "notice": "Review does not release, restore, or execute quarantined content."}
+
+
+@router.patch("/documents/quarantine/{evidence_id}/legal-hold")
+def set_quarantine_legal_hold(evidence_id: str, data: QuarantineLegalHold,
+                              user=Depends(require_permissions("documents.quarantine.hold"))):
+    note = data.reason.strip()
+    if len(note) < 10:
+        raise HTTPException(422, "A legal hold reason or release note of at least 10 characters is required")
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("""SELECT id,legal_hold FROM document_quarantine_evidence
+          WHERE id=:id AND tenant_id=:tenant FOR UPDATE"""),
+          {"id": evidence_id, "tenant": user["tenant"]}).mappings().first()
+        if not row:
+            raise HTTPException(404, "Quarantine evidence not found")
+        if data.enabled and row["legal_hold"]:
+            raise HTTPException(409, "Evidence is already under legal hold")
+        if not data.enabled and not row["legal_hold"]:
+            raise HTTPException(409, "Evidence does not have an active legal hold")
+        if data.enabled:
+            db.execute(text("""UPDATE document_quarantine_evidence SET legal_hold=TRUE,
+              legal_hold_reason=:note,legal_hold_by=:actor,legal_hold_at=now()
+              WHERE id=:id AND tenant_id=:tenant"""),
+              {"note": note, "actor": user["sub"], "id": evidence_id, "tenant": user["tenant"]})
+            action = "documents.quarantine.legal_hold_placed"
+        else:
+            db.execute(text("""UPDATE document_quarantine_evidence SET legal_hold=FALSE,
+              legal_hold_released_by=:actor,legal_hold_released_at=now(),legal_hold_release_note=:note
+              WHERE id=:id AND tenant_id=:tenant"""),
+              {"note": note, "actor": user["sub"], "id": evidence_id, "tenant": user["tenant"]})
+            action = "documents.quarantine.legal_hold_released"
+        audit_event(action, user["sub"], user["tenant"],
+                    {"evidence_id": evidence_id, "reason": note}, db=db)
+    return {"id": evidence_id, "legal_hold": data.enabled,
+            "notice": "Legal hold controls retention only; evidence remains encrypted and is never downloadable."}
 
 
 @router.get("/documents")
