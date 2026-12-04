@@ -116,3 +116,43 @@ def test_clamav_scanner_fails_closed_when_unavailable(monkeypatch):
 def test_clamav_disabled_mode_is_explicit_not_clean():
     from app.core.malware import scan_upload
     assert scan_upload(b"document", False, "clamav", 3310) == "disabled"
+
+
+def test_bilingual_ocr_is_used_for_scanned_pdf(monkeypatch):
+    from app.ai import rag
+    from pypdf import PdfWriter
+    import io
+    writer = PdfWriter()
+    writer.add_blank_page(width=300, height=300)
+    payload = io.BytesIO()
+    writer.write(payload)
+    monkeypatch.setattr(rag, "_ocr_pdf_pages", lambda raw, indexes: {0: "বাংলা ব্যাংক স্টেটমেন্ট English bank statement"})
+    result = rag.extract_text("scan.pdf", "application/pdf", payload.getvalue())
+    assert "বাংলা" in result and "English" in result
+
+
+def test_image_ocr_validates_format_and_returns_text(monkeypatch):
+    from app.ai import rag
+    from PIL import Image
+    import io
+    buffer = io.BytesIO()
+    Image.new("RGB", (8, 8), "white").save(buffer, format="PNG")
+    monkeypatch.setattr(rag, "_ocr_image", lambda image: "বাংলা পরিচয় English identity")
+    result = rag.extract_text("scan.png", "image/png", buffer.getvalue())
+    assert "বাংলা" in result and "English" in result
+
+
+def test_ocr_page_limit_rejects_large_scanned_pdf(monkeypatch):
+    from app.ai import rag
+    from pypdf import PdfWriter
+    from fastapi import HTTPException
+    import io
+    import pytest
+    writer = PdfWriter()
+    writer.add_blank_page(width=300, height=300)
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    monkeypatch.setattr(rag, "MAX_OCR_PAGES", 0)
+    with pytest.raises(HTTPException) as exc:
+        rag.extract_text("scan.pdf", "application/pdf", buffer.getvalue())
+    assert exc.value.status_code == 422
