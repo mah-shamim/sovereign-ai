@@ -176,7 +176,8 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
 def list_quarantine_evidence(user=Depends(require_permissions("documents.quarantine.read"))):
     with db_session(user["tenant"]) as db:
         rows = db.execute(text("""SELECT id,sha256,size_bytes,original_filename,media_type,reason,
-          scanner,status,reviewed_by,reviewed_at,review_note,created_at,expires_at
+          scanner,status,purge_state,reviewed_by,reviewed_at,review_note,created_at,expires_at,
+          legal_hold,legal_hold_reason,legal_hold_by,legal_hold_at,legal_hold_released_by,legal_hold_released_at,legal_hold_release_note
           FROM document_quarantine_evidence WHERE tenant_id=:tenant
           ORDER BY created_at DESC LIMIT 100"""), {"tenant": user["tenant"]}).mappings().all()
         return {"items": [dict(row) for row in rows],
