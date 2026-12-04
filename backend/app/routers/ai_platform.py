@@ -187,11 +187,13 @@ def list_quarantine_evidence(user=Depends(require_permissions("documents.quarant
 def review_quarantine_evidence(evidence_id: str, data: QuarantineReview,
                                user=Depends(require_permissions("documents.quarantine.review"))):
     with db_session(user["tenant"]) as db:
-        row = db.execute(text("""SELECT id,status FROM document_quarantine_evidence
+        row = db.execute(text("""SELECT id,status,purge_state FROM document_quarantine_evidence
           WHERE id=:id AND tenant_id=:tenant FOR UPDATE"""),
           {"id": evidence_id, "tenant": user["tenant"]}).mappings().first()
         if not row:
             raise HTTPException(404, "Quarantine evidence not found")
+        if row["purge_state"] != "active":
+            raise HTTPException(409, "Evidence is already being purged")
         if row["status"] != "quarantined":
             raise HTTPException(409, "Quarantine evidence has already been reviewed")
         db.execute(text("""UPDATE document_quarantine_evidence
@@ -212,11 +214,13 @@ def set_quarantine_legal_hold(evidence_id: str, data: QuarantineLegalHold,
     if len(note) < 10:
         raise HTTPException(422, "A legal hold reason or release note of at least 10 characters is required")
     with db_session(user["tenant"]) as db:
-        row = db.execute(text("""SELECT id,legal_hold FROM document_quarantine_evidence
+        row = db.execute(text("""SELECT id,legal_hold,purge_state FROM document_quarantine_evidence
           WHERE id=:id AND tenant_id=:tenant FOR UPDATE"""),
           {"id": evidence_id, "tenant": user["tenant"]}).mappings().first()
         if not row:
             raise HTTPException(404, "Quarantine evidence not found")
+        if row["purge_state"] != "active":
+            raise HTTPException(409, "Evidence is already being purged and cannot be placed on legal hold")
         if data.enabled and row["legal_hold"]:
             raise HTTPException(409, "Evidence is already under legal hold")
         if not data.enabled and not row["legal_hold"]:
