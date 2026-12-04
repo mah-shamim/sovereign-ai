@@ -13,7 +13,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
-                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes"}
+                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -34,6 +34,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
         assert db.execute(text("SELECT id FROM document_acl")).scalars().all() == ["acl-a"]
     with db_session("rls-b") as db:
         assert db.execute(text("SELECT count(*) FROM document_acl")).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence")).scalar_one() == 0
         assert db.execute(text("SELECT count(*) FROM document_ingestion_jobs")).scalar_one() == 0
     with db_session() as db:
         assert db.execute(text("SELECT count(*) FROM ai_documents")).scalar_one() == 0
@@ -92,3 +93,16 @@ def test_mfa_recovery_code_is_tenant_scoped_and_single_use():
         assert again is None
     with db_session("rls-b") as db:
         assert db.execute(text("SELECT count(*) FROM mfa_recovery_codes WHERE id='recovery-a'")).scalar_one() == 0
+
+
+def test_quarantine_metadata_is_tenant_isolated_and_auditable():
+    with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO document_quarantine_evidence
+          (id,tenant_id,sha256,size_bytes,original_filename,media_type,reason,storage_key)
+          VALUES ('evidence-a','rls-a',:hash,12,'invoice.pdf','application/pdf','clamav_detected','evidence-a.sqa')
+          ON CONFLICT DO NOTHING"""), {"hash": "a" * 64})
+        assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence")).scalar_one() == 1
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence")).scalar_one() == 0
+    with db_session() as db:
+        assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence")).scalar_one() == 0
