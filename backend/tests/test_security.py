@@ -156,3 +156,45 @@ def test_ocr_page_limit_rejects_large_scanned_pdf(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         rag.extract_text("scan.pdf", "application/pdf", buffer.getvalue())
     assert exc.value.status_code == 422
+
+
+def test_quarantine_encrypts_evidence_and_authenticates_tenant(tmp_path):
+    import base64
+    import pytest
+    from app.core.quarantine import QuarantineUnavailable, store_evidence, _read_evidence
+
+    key = base64.b64encode(b"q" * 32).decode()
+    raw = b"malware-positive financial document bytes"
+    evidence_id, digest = store_evidence(raw, "tenant-a", str(tmp_path), key)
+    stored = (tmp_path / f"{evidence_id}.sqa").read_bytes()
+    assert raw not in stored
+    assert digest == __import__("hashlib").sha256(raw).hexdigest()
+    assert (tmp_path / f"{evidence_id}.sqa").stat().st_mode & 0o777 == 0o600
+    assert _read_evidence(evidence_id, "tenant-a", str(tmp_path), key) == raw
+    with pytest.raises(QuarantineUnavailable):
+        _read_evidence(evidence_id, "tenant-b", str(tmp_path), key)
+
+
+def test_quarantine_rejects_invalid_key_and_tampered_ciphertext(tmp_path):
+    import base64
+    import pytest
+    from app.core.quarantine import QuarantineUnavailable, store_evidence, _read_evidence
+
+    with pytest.raises(QuarantineUnavailable):
+        store_evidence(b"evidence", "tenant-a", str(tmp_path), "not-base64")
+    key = base64.b64encode(b"k" * 32).decode()
+    evidence_id, _ = store_evidence(b"evidence", "tenant-a", str(tmp_path), key)
+    path = tmp_path / f"{evidence_id}.sqa"
+    payload = bytearray(path.read_bytes())
+    payload[-1] ^= 1
+    path.write_bytes(payload)
+    with pytest.raises(QuarantineUnavailable):
+        _read_evidence(evidence_id, "tenant-a", str(tmp_path), key)
+
+
+def test_quarantine_rejects_path_like_evidence_ids(tmp_path):
+    import pytest
+    from app.core.quarantine import QuarantineUnavailable, _read_evidence
+
+    with pytest.raises(QuarantineUnavailable):
+        _read_evidence("../outside", "tenant-a", str(tmp_path), "invalid")
