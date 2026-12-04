@@ -122,7 +122,7 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
                 raw, user["tenant"], settings.quarantine_storage_dir,
                 settings.quarantine_encryption_key,
             )
-            filename = (file.filename or "upload").replace("\\\", "/").split("/")[-1]
+            filename = (file.filename or "upload").replace("\\", "/").split("/")[-1]
             filename = re.sub(r"[\\x00-\\x1f\\x7f]", "", filename)[:255] or "upload"
             with db_session(user["tenant"]) as db:
                 db.execute(text("""INSERT INTO document_quarantine_evidence
