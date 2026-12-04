@@ -71,13 +71,13 @@ def test_clamav_scanner_accepts_clean_response_and_sends_stream(monkeypatch):
         def sendall(self, value):
             self.sent.extend(value)
         def recv(self, size):
-            return b"stream: OK\\0"
+            return b"stream: OK\0"
 
     fake = FakeSocket()
     monkeypatch.setattr("app.core.malware.socket.create_connection", lambda *a, **k: fake)
     assert scan_bytes(b"harmless", "clamav", 3310) == "clean"
-    assert fake.sent.startswith(b"zINSTREAM\\0")
-    assert fake.sent.endswith(b"\\0\\0\\0\\0")
+    assert fake.sent.startswith(b"zINSTREAM\0")
+    assert fake.sent.endswith(b"\0\0\0\0")
 
 
 def test_clamav_scanner_rejects_infected_content(monkeypatch):
@@ -94,7 +94,7 @@ def test_clamav_scanner_rejects_infected_content(monkeypatch):
         def sendall(self, value):
             pass
         def recv(self, size):
-            return b"stream: Eicar-Test-Signature FOUND\\0"
+            return b"stream: Eicar-Test-Signature FOUND\0"
 
     monkeypatch.setattr("app.core.malware.socket.create_connection", lambda *a, **k: FakeSocket())
     with pytest.raises(MalwareDetected):
