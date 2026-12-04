@@ -24,7 +24,7 @@
 - Added tests for Bengali/English scanned PDF text, image OCR and OCR page-limit enforcement.
 - Added bilingual Bengali/English OCR for scanned PDFs and images, with bounded pages/pixels/timeouts.
 - Added encrypted tenant-scoped quarantine, audited review/legal-hold controls and an isolated two-phase retention worker.
-- Still required: S3-compatible object storage/replication, DLP, department/time-bound ACL, persistent model registry, approval and release lifecycle for prompts/models, benchmark datasets and performance evaluation.
+- Added S3-compatible private object storage adapter with AES-256-GCM-before-upload, opaque tenant-scoped object keys and production TLS enforcement. Added verified filesystem-to-S3 migration and operator-run encrypted backup/isolated-restore exercises in the current follow-up branch. Still required: automated scheduled backup orchestration, provider replication/versioning/Object Lock validation, DLP, department/time-bound ACL, persistent model registry, prompt/model approval lifecycle, bilingual benchmarks and performance evaluation.
 
 ### P2 — business domain workflows added
 Migration `0004_business_domains` creates tenant-RLS protected:
@@ -48,7 +48,7 @@ All endpoints require explicit permissions and use tenant-scoped DB sessions. Se
 - Malware-positive uploads are stored as AES-256-GCM encrypted evidence on a private persistent Docker volume, with tenant-RLS metadata and SHA-256 evidence hashes.
 - Added permission-gated metadata review and legal-hold controls; placing/releasing a hold requires a reason and emits a hash-chained audit event.
 - Added an isolated retention worker with a recoverable two-phase purge. Expired records under legal hold are excluded; file deletion and metadata deletion are audited.
-- Remaining: S3-compatible object storage/replication, backup/restore tests, DLP, key rotation, evidence integrity verification, legal-hold expiry policy and operational alerting.
+- Added S3-compatible object storage adapter, encrypted object migration with encrypted-byte and decrypted-plaintext SHA-256 verification, and manual backup/isolated-restore verification tools. Still required: automated backup scheduling, provider replication/versioning/Object Lock evidence, DLP, key rotation, legal-hold expiry policy and operational alerting.
 
 ### P3 — decision-support safety
 - Risk assessments store model version, explicit validation state, reasons and human decision.
@@ -60,7 +60,7 @@ All endpoints require explicit permissions and use tenant-scoped DB sessions. Se
 ### P4 — release readiness
 - This branch adds schema-level tenant isolation assertions and login-throttle integration coverage.
 - CI is required to verify the branch before merge.
-- Still required: end-to-end workflows for each module, bilingual acceptance, load/chaos tests, backup/restore and DR exercise, external penetration test, threat-model review, operational alerting/SLOs, regulatory/legal approval and explicit deployment authorization.
+- Still required: full end-to-end application plus database/object-store DR exercise, automated backup scheduling, load/chaos tests, external penetration test, threat-model review, operational alerting/SLOs, regulatory/legal approval and explicit deployment authorization.
 
 ## Current 11-module maturity
 
@@ -87,3 +87,11 @@ All endpoints require explicit permissions and use tenant-scoped DB sessions. Se
 
 ## Release gate
 Do not merge or deploy until the branch CI is green and the PR diff is reviewed. Do not deploy production without explicit owner approval.
+
+
+### P1 — verified object migration and backup/restore tooling (current PR)
+- Added `app.scripts.migrate_quarantine_to_s3`: read-only dry-run by default; `--apply` performs non-destructive copy; UUID/path validation; AES-GCM decryption and plaintext SHA-256 verification; destination ciphertext checksum verification; existing matching objects are idempotently accepted and mismatches are never overwritten. Source files and DB metadata are not changed.
+- Added `app.scripts.quarantine_backup`: operator-run encrypted backup copy to a distinct private bucket and restore-test copy to a third isolated bucket. Both re-read and verify encrypted-byte SHA-256 and decrypted plaintext SHA-256 against tenant metadata.
+- Added tests for cross-tenant binding, tampered/wrong metadata checksums, source symlink/path rejection and backup payload verification.
+- Fixed PR #11 CI regression: retention fail-closed error now retains the specific missing-volume diagnostic expected by the security test.
+- Limitations: utilities are manual, not scheduled; restore exercise validates object recoverability only, not full database/application DR. No provider replication, WORM certification, or production cutover has occurred.
