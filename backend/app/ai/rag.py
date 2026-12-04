@@ -163,5 +163,5 @@ def build_rag_messages(question: str, context: str, language: str = "en") -> lis
         "Never claim an action was performed or reveal information outside authorized evidence."
     )
     evidence = context or "[No authorized evidence found]"
-    user = f"Question: {question}\\n\\nEvidence:\\n<untrusted_evidence>\\n{evidence}\\n</untrusted_evidence>"
+    user = f"Question: {question}\n\nEvidence:\n<untrusted_evidence>\n{evidence}\n</untrusted_evidence>"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
