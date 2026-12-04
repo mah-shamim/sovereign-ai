@@ -210,14 +210,21 @@ def test_quarantine_retention_fails_closed_when_volume_is_missing(tmp_path):
 
 def test_mfa_versioned_keyring_encrypt_decrypt_and_legacy_compatibility(monkeypatch):
     import base64
+    import json
+    from types import SimpleNamespace
+    import pytest
     from app.core import security
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
     old_key = b"o" * 32
     new_key = b"n" * 32
-    monkeypatch.setattr(security.settings, "mfa_encryption_key", base64.b64encode(old_key).decode())
-    monkeypatch.setattr(security.settings, "mfa_encryption_keys", "")
-    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "")
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    old_encoded = base64.b64encode(old_key).decode()
+    new_encoded = base64.b64encode(new_key).decode()
+    monkeypatch.setattr(security, "settings", SimpleNamespace(
+        mfa_encryption_key=old_encoded,
+        mfa_encryption_keys="",
+        mfa_encryption_active_key_id="",
+    ))
     legacy = base64.b64encode(
         b"z" * 12 + AESGCM(old_key).encrypt(
             b"z" * 12, b"JBSWY3DPEHPK3PXP", b"sovereign-ai:mfa:v1"
@@ -225,20 +232,21 @@ def test_mfa_versioned_keyring_encrypt_decrypt_and_legacy_compatibility(monkeypa
     ).decode()
     assert security.decrypt_mfa_secret(legacy) == "JBSWY3DPEHPK3PXP"
 
-    monkeypatch.setattr(security.settings, "mfa_encryption_keys", __import__("json").dumps({
-        "old-2026": base64.b64encode(old_key).decode(),
-        "active-2027": base64.b64encode(new_key).decode(),
-    }))
-    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "active-2027")
+    security.settings.mfa_encryption_keys = json.dumps({
+        "old-2026": old_encoded, "active-2027": new_encoded,
+    })
+    security.settings.mfa_encryption_active_key_id = "active-2027"
     encrypted = security.encrypt_mfa_secret("JBSWY3DPEHPK3PXP")
     assert encrypted.startswith("SMA2.active-2027.")
     assert security.decrypt_mfa_secret(encrypted) == "JBSWY3DPEHPK3PXP"
 
-    monkeypatch.setattr(security.settings, "mfa_encryption_keys", __import__("json").dumps({
-        "old-2026": base64.b64encode(old_key).decode(),
-    }))
-    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "old-2026")
-    import pytest
+    # Retain the old key ID to decrypt data written before a key switch.
+    security.settings.mfa_encryption_active_key_id = "old-2026"
+    old_version = security.encrypt_mfa_secret("JBSWY3DPEHPK3PXP")
+    security.settings.mfa_encryption_active_key_id = "active-2027"
+    assert security.decrypt_mfa_secret(old_version) == "JBSWY3DPEHPK3PXP"
+
+    security.settings.mfa_encryption_keys = json.dumps({"old-2026": old_encoded})
     with pytest.raises(Exception):
         security.decrypt_mfa_secret(encrypted)
 
@@ -246,14 +254,16 @@ def test_mfa_versioned_keyring_encrypt_decrypt_and_legacy_compatibility(monkeypa
 def test_mfa_keyring_rejects_invalid_active_key(monkeypatch):
     import base64
     import json
+    from types import SimpleNamespace
     import pytest
     from fastapi import HTTPException
     from app.core import security
 
-    monkeypatch.setattr(security.settings, "mfa_encryption_keys", json.dumps({
-        "key-a": base64.b64encode(b"a" * 32).decode()
-    }))
-    monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "missing")
+    monkeypatch.setattr(security, "settings", SimpleNamespace(
+        mfa_encryption_key="",
+        mfa_encryption_keys=json.dumps({"key-a": base64.b64encode(b"a" * 32).decode()}),
+        mfa_encryption_active_key_id="missing",
+    ))
     with pytest.raises(HTTPException) as exc:
         security.encrypt_mfa_secret("secret")
     assert exc.value.status_code == 503
