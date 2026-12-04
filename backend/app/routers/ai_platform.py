@@ -11,6 +11,8 @@ from app.ai.evaluation import evaluate_case, aggregate
 from app.core.audit import audit_event
 from app.core.db import db_session
 from app.core.security import require_permissions
+from app.core.config import settings
+from app.core.malware import MalwareDetected, ScannerUnavailable, scan_upload
 
 router = APIRouter(prefix="/api/v1", tags=["AI Core / Document Intelligence / Private RAG"])
 
@@ -102,6 +104,16 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
     if not title.strip() or len(title) > 300:
         raise HTTPException(422, "Title must be 1-300 characters")
     raw = await file.read(12 * 1024 * 1024 + 1)
+    if len(raw) > 12 * 1024 * 1024:
+        raise HTTPException(413, "Document exceeds the 12 MiB upload limit")
+    try:
+        scan_status = scan_upload(raw, settings.clamav_enabled, settings.clamav_host,
+                                  settings.clamav_port, settings.clamav_timeout_seconds)
+    except MalwareDetected:
+        raise HTTPException(422, "Uploaded document failed malware scanning")
+    except ScannerUnavailable:
+        # Fail closed: never persist or index a file if the required scanner is unavailable.
+        raise HTTPException(503, "Document malware scanner is unavailable; upload was not accepted")
     content = extract_text(file.filename or "upload", file.content_type or "", raw)
     document_id, job_id = str(uuid4()), str(uuid4())
     with db_session(user["tenant"]) as db:
@@ -119,7 +131,7 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
           {"id": job_id, "tenant": user["tenant"], "doc": document_id,
            })
         audit_event("documents.ingestion_queued", user["sub"], user["tenant"],
-                    {"document_id": document_id, "job_id": job_id}, db=db)
+                    {"document_id": document_id, "job_id": job_id, "malware_scan": scan_status}, db=db)
     return {"status": "queued", "document_id": document_id, "job_id": job_id}
 
 @router.get("/documents")

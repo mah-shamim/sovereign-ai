@@ -5,6 +5,7 @@ class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=12, max_length=200)
     otp: str | None = Field(default=None, pattern=r"^\d{6}$")
+    recovery_code: str | None = Field(default=None, min_length=12, max_length=40)
 
 class RefreshIn(BaseModel):
     refresh_token: str = Field(min_length=30, max_length=500)
@@ -41,3 +42,7 @@ class ApprovalDecision(BaseModel):
 
 class MfaConfirmIn(BaseModel):
     otp: str = Field(pattern=r"^\d{6}$")
+
+
+class RecoveryCodeRegenerateIn(BaseModel):
+    password: str = Field(min_length=12, max_length=200)

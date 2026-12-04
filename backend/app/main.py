@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 import json
+import hashlib
+import secrets
 
 import pyotp
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -14,14 +16,18 @@ from app.core.security import (
     new_refresh_token, refresh_tenant, token_hash, verify_totp, encrypt_mfa_secret,
 )
 from app.core.audit import audit_event
-from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn
+from app.core.audit_verify import verify_audit_rows
+from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
+from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn, RecoveryCodeRegenerateIn
 from app.ai.providers import provider
 from app.ai.rag import retrieve_async, build_rag_messages
 from app.services.risk import score_transaction
 from app.routers.ai_platform import router as ai_platform_router
+from app.routers.business_domains import router as business_domains_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
 app.include_router(ai_platform_router)
+app.include_router(business_domains_router)
 app.add_middleware(
     CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
@@ -63,7 +69,11 @@ def _session_pair(db, user):
             "refresh_token": refresh, "token_type": "bearer", "expires_in": settings.access_token_minutes * 60}
 
 @app.post(settings.api_prefix + "/auth/login")
-def login(data: LoginIn):
+def login(data: LoginIn, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    with db_session() as guard_db:
+        if is_login_limited(guard_db, data.email, client_ip):
+            raise HTTPException(429, "Too many login attempts. Try again after the lockout window.")
     # Credential lookup is the sole narrowly scoped exception to user-table tenant RLS.
     with db_session(auth_lookup=True) as db:
         row = db.execute(text("""
@@ -71,9 +81,27 @@ def login(data: LoginIn):
             FROM users WHERE lower(email)=lower(:email)
         """), {"email": data.email}).mappings().first()
     if not row or not row["active"] or not verify_password(data.password, row["password_hash"]):
+        with db_session() as guard_db:
+            record_login_failure(guard_db, data.email, client_ip)
         raise HTTPException(401, "Invalid credentials")
     if row["mfa_enabled"] and not verify_totp(row["mfa_secret"], data.otp):
-        raise HTTPException(401, "Valid MFA code required")
+        recovery_ok = False
+        if data.recovery_code:
+            with db_session(row["tenant_id"]) as recovery_db:
+                code_hash = hashlib.sha256(data.recovery_code.strip().encode()).hexdigest()
+                consumed = recovery_db.execute(text("""DELETE FROM mfa_recovery_codes
+                  WHERE tenant_id=:tenant AND user_id=:user AND code_hash=:hash
+                    AND used_at IS NULL RETURNING id"""),
+                  {"tenant": row["tenant_id"], "user": row["id"], "hash": code_hash}).first()
+                recovery_ok = consumed is not None
+                if recovery_ok:
+                    audit_event("auth.mfa.recovery_code_used", row["id"], row["tenant_id"], {}, db=recovery_db)
+        if not recovery_ok:
+            with db_session() as guard_db:
+                record_login_failure(guard_db, data.email, client_ip)
+            raise HTTPException(401, "Invalid credentials")
+    with db_session() as guard_db:
+        clear_login_failures(guard_db, data.email, client_ip)
     with db_session(row["tenant_id"]) as db:
         pair = _session_pair(db, row)
         audit_event("auth.login", row["id"], row["tenant_id"], {"mfa": bool(row["mfa_enabled"])}, db=db)
@@ -130,6 +158,26 @@ def mfa_confirm(data: MfaConfirmIn, user=Depends(current_user)):
                    {"id": user["sub"]})
         audit_event("auth.mfa.enabled", user["sub"], user["tenant"], {}, db=db)
     return {"status": "mfa_enabled"}
+
+
+@app.post(settings.api_prefix + "/auth/mfa/recovery-codes")
+def regenerate_mfa_recovery_codes(data: RecoveryCodeRegenerateIn, user=Depends(current_user)):
+    codes = [secrets.token_urlsafe(12) for _ in range(10)]
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("SELECT password_hash,mfa_enabled FROM users WHERE id=:id AND tenant_id=:tenant"),
+                         {"id": user["sub"], "tenant": user["tenant"]}).mappings().first()
+        if not row or not row["mfa_enabled"] or not verify_password(data.password, row["password_hash"]):
+            raise HTTPException(403, "Valid password and enabled MFA are required")
+        db.execute(text("DELETE FROM mfa_recovery_codes WHERE user_id=:user AND tenant_id=:tenant"),
+                   {"user": user["sub"], "tenant": user["tenant"]})
+        for code in codes:
+            db.execute(text("""INSERT INTO mfa_recovery_codes(id,tenant_id,user_id,code_hash)
+              VALUES (:id,:tenant,:user,:hash)"""),
+              {"id": str(uuid4()), "tenant": user["tenant"], "user": user["sub"],
+               "hash": hashlib.sha256(code.encode()).hexdigest()})
+        audit_event("auth.mfa.recovery_codes_regenerated", user["sub"], user["tenant"],
+                    {"count": len(codes)}, db=db)
+    return {"codes": codes, "warning": "Shown once. Store offline; regenerating invalidates all previous codes."}
 
 @app.get(settings.api_prefix + "/me")
 def me(user=Depends(current_user)):
@@ -270,6 +318,17 @@ def decide_approval(approval_id: str, data: ApprovalDecision, user=Depends(requi
         audit_event("approval.decided", user["sub"], user["tenant"],
                     {"approval_id": approval_id, "decision": data.decision, "action_type": row["action_type"]}, db=db)
     return {"id": approval_id, "status": data.decision}
+
+@app.get(settings.api_prefix + "/audit/verify")
+def verify_audit_chain(user=Depends(require_permissions("audit.read"))):
+    """Verify the complete tenant audit chain without changing audit records."""
+    with db_session(user["tenant"]) as db:
+        rows = db.execute(text("""
+            SELECT id,tenant_id,actor,action,details,previous_hash,event_hash,request_id,created_at
+            FROM audit_events WHERE tenant_id=:tenant ORDER BY id ASC
+        """), {"tenant": user["tenant"]}).mappings().all()
+    return verify_audit_rows(rows)
+
 
 @app.get(settings.api_prefix + "/audit/events")
 def audit_events(limit: int = 100, user=Depends(require_permissions("audit.read"))):

@@ -12,7 +12,8 @@ def test_alembic_schema_and_rls_tenant_isolation():
     expected = {"tenants", "users", "ai_documents", "financial_alerts", "audit_events",
                 "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
-                "ai_document_chunks", "document_acl", "document_ingestion_jobs"}
+                "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
+                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -45,3 +46,49 @@ def test_alembic_schema_and_rls_tenant_isolation():
     with pytest.raises(Exception):
         with db_session("rls-a") as db:
             db.execute(text("UPDATE audit_events SET action='tampered' WHERE tenant_id='rls-a'"))
+
+
+def test_business_domain_tables_enforce_tenant_rls():
+    inspector = inspect(engine)
+    for table in ("banking_accounts", "banking_transactions", "compliance_cases",
+                  "support_tickets", "risk_assessments", "fraud_cases"):
+        assert inspector.has_table(table)
+    with db_session("rls-a") as db:
+        assert db.execute(text("SELECT count(*) FROM banking_accounts WHERE tenant_id='rls-b'")).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM compliance_cases WHERE tenant_id='rls-b'")).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM support_tickets WHERE tenant_id='rls-b'")).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM risk_assessments WHERE tenant_id='rls-b'")).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM fraud_cases WHERE tenant_id='rls-b'")).scalar_one() == 0
+
+
+def test_database_login_throttle_is_shared_and_cleared():
+    from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
+    email = "red-team-throttle@integration.test"
+    ip = "198.51.100.42"
+    with db_session() as db:
+        clear_login_failures(db, email, ip)
+        assert not is_login_limited(db, email, ip)
+        for _ in range(5):
+            record_login_failure(db, email, ip)
+        assert is_login_limited(db, email, ip)
+        clear_login_failures(db, email, ip)
+        assert not is_login_limited(db, email, ip)
+
+
+def test_mfa_recovery_code_is_tenant_scoped_and_single_use():
+    import hashlib
+    raw_code = "single-use-recovery-code-98765"
+    digest = hashlib.sha256(raw_code.encode()).hexdigest()
+    with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO mfa_recovery_codes(id,tenant_id,user_id,code_hash)
+          VALUES ('recovery-a','rls-a','user-a',:hash) ON CONFLICT DO NOTHING"""), {"hash": digest})
+        consumed = db.execute(text("""DELETE FROM mfa_recovery_codes
+          WHERE tenant_id='rls-a' AND user_id='user-a' AND code_hash=:hash
+          AND used_at IS NULL RETURNING id"""), {"hash": digest}).first()
+        assert consumed is not None
+        again = db.execute(text("""DELETE FROM mfa_recovery_codes
+          WHERE tenant_id='rls-a' AND user_id='user-a' AND code_hash=:hash
+          AND used_at IS NULL RETURNING id"""), {"hash": digest}).first()
+        assert again is None
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM mfa_recovery_codes WHERE id='recovery-a'")).scalar_one() == 0
