@@ -1,5 +1,7 @@
 """P1 API: AI Core, async documents, granular ACL and private RAG."""
 import hashlib
+import re
+import os
 import time
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -13,6 +15,7 @@ from app.core.db import db_session
 from app.core.security import require_permissions
 from app.core.config import settings
 from app.core.malware import MalwareDetected, ScannerUnavailable, scan_upload
+from app.core.quarantine import QuarantineUnavailable, store_evidence
 
 router = APIRouter(prefix="/api/v1", tags=["AI Core / Document Intelligence / Private RAG"])
 
@@ -30,6 +33,10 @@ class ACLGrant(BaseModel):
     principal_type: str = Field(pattern="^(user|role)$")
     principal_id: str = Field(min_length=1, max_length=64)
     permission: str = Field(pattern="^(read|write|admin)$")
+
+class QuarantineReview(BaseModel):
+    status: str = Field(pattern=\"^(confirmed_malicious|false_positive)$\")
+    note: str = Field(default=\"\", max_length=2000)
 
 class EvaluationRequest(BaseModel):
     answer: str = Field(max_length=20000)
@@ -110,7 +117,35 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
         scan_status = scan_upload(raw, settings.clamav_enabled, settings.clamav_host,
                                   settings.clamav_port, settings.clamav_timeout_seconds)
     except MalwareDetected:
-        raise HTTPException(422, "Uploaded document failed malware scanning")
+        evidence_id = None
+        try:
+            evidence_id, digest = store_evidence(
+                raw, user["tenant"], settings.quarantine_storage_dir,
+                settings.quarantine_encryption_key,
+            )
+            filename = (file.filename or "upload").replace("\\\\", "/").split("/")[-1]
+            filename = re.sub(r"[\\x00-\\x1f\\x7f]", "", filename)[:255] or "upload"
+            with db_session(user["tenant"]) as db:
+                db.execute(text("""INSERT INTO document_quarantine_evidence
+                  (id,tenant_id,sha256,size_bytes,original_filename,media_type,reason,scanner,storage_key)
+                  VALUES (:id,:tenant,:sha,:size,:name,:media,'clamav_detected','clamav',:key)"""),
+                  {"id": evidence_id, "tenant": user["tenant"], "sha": digest,
+                   "size": len(raw), "name": filename, "media": (file.content_type or "application/octet-stream")[:120],
+                   "key": evidence_id + ".sqa"})
+                audit_event("documents.quarantine.created", user["sub"], user["tenant"],
+                            {"evidence_id": evidence_id, "sha256": digest, "size_bytes": len(raw)}, db=db)
+        except QuarantineUnavailable:
+            raise HTTPException(503, "Malware was detected but encrypted quarantine storage is unavailable; upload was rejected")
+        except Exception:
+            if evidence_id:
+                try:
+                    from pathlib import Path
+                    (Path(settings.quarantine_storage_dir) / (evidence_id + ".sqa")).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise HTTPException(503, "Malware was detected; quarantine evidence could not be safely recorded")
+        raise HTTPException(422, {"message": "Uploaded document was quarantined after malware detection",
+                                  "evidence_id": evidence_id})
     except ScannerUnavailable:
         # Fail closed: never persist or index a file if the required scanner is unavailable.
         raise HTTPException(503, "Document malware scanner is unavailable; upload was not accepted")
@@ -133,6 +168,39 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
         audit_event("documents.ingestion_queued", user["sub"], user["tenant"],
                     {"document_id": document_id, "job_id": job_id, "malware_scan": scan_status}, db=db)
     return {"status": "queued", "document_id": document_id, "job_id": job_id}
+
+@router.get("/documents/quarantine")
+def list_quarantine_evidence(user=Depends(require_permissions("documents.quarantine.read"))):
+    with db_session(user["tenant"]) as db:
+        rows = db.execute(text("""SELECT id,sha256,size_bytes,original_filename,media_type,reason,
+          scanner,status,reviewed_by,reviewed_at,review_note,created_at,expires_at
+          FROM document_quarantine_evidence WHERE tenant_id=:tenant
+          ORDER BY created_at DESC LIMIT 100"""), {"tenant": user["tenant"]}).mappings().all()
+        return {"items": [dict(row) for row in rows],
+                "notice": "Metadata only. Quarantined file bytes are encrypted and are never downloadable through this API."}
+
+
+@router.patch("/documents/quarantine/{evidence_id}/review")
+def review_quarantine_evidence(evidence_id: str, data: QuarantineReview,
+                               user=Depends(require_permissions("documents.quarantine.review"))):
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("""SELECT id,status FROM document_quarantine_evidence
+          WHERE id=:id AND tenant_id=:tenant FOR UPDATE"""),
+          {"id": evidence_id, "tenant": user["tenant"]}).mappings().first()
+        if not row:
+            raise HTTPException(404, "Quarantine evidence not found")
+        if row["status"] != "quarantined":
+            raise HTTPException(409, "Quarantine evidence has already been reviewed")
+        db.execute(text("""UPDATE document_quarantine_evidence
+          SET status=:status,reviewed_by=:actor,reviewed_at=now(),review_note=:note
+          WHERE id=:id AND tenant_id=:tenant"""),
+          {"status": data.status, "actor": user["sub"], "note": data.note,
+           "id": evidence_id, "tenant": user["tenant"]})
+        audit_event("documents.quarantine.reviewed", user["sub"], user["tenant"],
+                    {"evidence_id": evidence_id, "status": data.status}, db=db)
+    return {"id": evidence_id, "status": data.status,
+            "notice": "Review does not release, restore, or execute quarantined content."}
+
 
 @router.get("/documents")
 def list_documents(user=Depends(require_permissions("documents.read"))):
