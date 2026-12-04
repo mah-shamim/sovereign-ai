@@ -1,7 +1,6 @@
 """P1 API: AI Core, async documents, granular ACL and private RAG."""
 import hashlib
 import re
-import os
 import time
 from uuid import uuid4
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
