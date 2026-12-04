@@ -34,6 +34,9 @@ def purge_expired_once(storage_dir: str | None = None) -> dict:
     filesystem unlink and the database commit. Legal holds are excluded.
     """
     storage_dir = storage_dir or settings.quarantine_storage_dir
+    root = Path(storage_dir)
+    if not root.exists() or not root.is_dir():
+        raise RuntimeError("Quarantine storage volume is not mounted; refusing retention deletion")
     with db_session() as db:
         tenant_ids = [row[0] for row in db.execute(text("SELECT id FROM tenants ORDER BY id")).all()]
 
