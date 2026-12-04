@@ -217,8 +217,9 @@ def test_mfa_versioned_keyring_encrypt_decrypt_and_legacy_compatibility(monkeypa
     monkeypatch.setattr(security.settings, "mfa_encryption_key", base64.b64encode(old_key).decode())
     monkeypatch.setattr(security.settings, "mfa_encryption_keys", "")
     monkeypatch.setattr(security.settings, "mfa_encryption_active_key_id", "")
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     legacy = base64.b64encode(
-        __import__("cryptography").hazmat.primitives.ciphers.aead.AESGCM(old_key).encrypt(
+        b"z" * 12 + AESGCM(old_key).encrypt(
             b"z" * 12, b"JBSWY3DPEHPK3PXP", b"sovereign-ai:mfa:v1"
         )
     ).decode()
