@@ -42,6 +42,21 @@ services:
     ports: ["3000:3000"]
     depends_on: [api]
     restart: unless-stopped
+
+  quarantine-retention-worker:
+    build: ./backend
+    command: ["python", "-m", "app.core.quarantine_retention"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
+      QUARANTINE_STORAGE_DIR: /var/lib/sovereign/quarantine
+      QUARANTINE_ENCRYPTION_KEY: ${QUARANTINE_ENCRYPTION_KEY}
+      QUARANTINE_RETENTION_POLL_SECONDS: ${QUARANTINE_RETENTION_POLL_SECONDS:-3600}
+    volumes: [quarantine_data:/var/lib/sovereign/quarantine]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:pg16
     environment:
@@ -69,3 +84,4 @@ volumes:
   pgdata:
   ollama:
   clamavdb:
+  quarantine_data:

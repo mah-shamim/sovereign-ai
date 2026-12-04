@@ -55,6 +55,25 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  quarantine-retention-worker:
+    image: ghcr.io/mah-shamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    env_file: .env.production
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
+      MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      QUARANTINE_STORAGE_DIR: /var/lib/sovereign/quarantine
+      QUARANTINE_ENCRYPTION_KEY: ${QUARANTINE_ENCRYPTION_KEY}
+      QUARANTINE_RETENTION_POLL_SECONDS: ${QUARANTINE_RETENTION_POLL_SECONDS:-3600}
+    command: ["python", "-m", "app.core.quarantine_retention"]
+    volumes:
+      - quarantine_data:/var/lib/sovereign/quarantine
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
   db:
     image: pgvector/pgvector:pg16
     environment:

@@ -106,3 +106,51 @@ def test_quarantine_metadata_is_tenant_isolated_and_auditable():
         assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence")).scalar_one() == 0
     with db_session() as db:
         assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence")).scalar_one() == 0
+
+
+
+def test_quarantine_retention_purges_expired_but_preserves_legal_hold(tmp_path):
+    from uuid import uuid4
+    from app.core.quarantine_retention import purge_expired_once
+
+    expired_id = str(uuid4())
+    held_id = str(uuid4())
+    expired_file = tmp_path / (expired_id + ".sqa")
+    held_file = tmp_path / (held_id + ".sqa")
+    expired_file.write_bytes(b"encrypted-expired-evidence")
+    held_file.write_bytes(b"encrypted-held-evidence")
+    with db_session("rls-a") as db:
+        for evidence_id, held in ((expired_id, False), (held_id, True)):
+            db.execute(text("""INSERT INTO document_quarantine_evidence
+              (id,tenant_id,sha256,size_bytes,original_filename,media_type,reason,storage_key,
+               expires_at,legal_hold,legal_hold_reason)
+              VALUES (:id,'rls-a',:hash,20,'evidence.pdf','application/pdf','clamav_detected',
+                      :key,now()-interval '1 day',:held,:reason)"""),
+              {"id": evidence_id, "hash": "b" * 64, "key": evidence_id + ".sqa",
+               "held": held, "reason": "Litigation preservation requirement" if held else None})
+
+    result = purge_expired_once(str(tmp_path))
+    assert result["marked"] >= 1
+    assert result["deleted"] >= 1
+    assert not expired_file.exists()
+    assert held_file.exists()
+    with db_session("rls-a") as db:
+        assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence WHERE id=:id"),
+                          {"id": expired_id}).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM document_quarantine_evidence WHERE id=:id AND legal_hold=TRUE"),
+                          {"id": held_id}).scalar_one() == 1
+        assert db.execute(text("""SELECT count(*) FROM audit_events
+          WHERE tenant_id='rls-a' AND action='documents.quarantine.purged'
+            AND details->>'evidence_id'=:id"""), {"id": expired_id}).scalar_one() == 1
+
+
+def test_quarantine_retention_rejects_untrusted_storage_keys(tmp_path):
+    import pytest
+    from app.core.quarantine_retention import _evidence_path
+    from uuid import uuid4
+
+    evidence_id = str(uuid4())
+    with pytest.raises(ValueError):
+        _evidence_path("../outside.sqa", evidence_id, str(tmp_path))
+    with pytest.raises(ValueError):
+        _evidence_path("other.sqa", evidence_id, str(tmp_path))

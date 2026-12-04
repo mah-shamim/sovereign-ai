@@ -198,3 +198,11 @@ def test_quarantine_rejects_path_like_evidence_ids(tmp_path):
 
     with pytest.raises(QuarantineUnavailable):
         _read_evidence("../outside", "tenant-a", str(tmp_path), "invalid")
+
+
+def test_quarantine_retention_fails_closed_when_volume_is_missing(tmp_path):
+    import pytest
+    from app.core.quarantine_retention import purge_expired_once
+
+    with pytest.raises(RuntimeError, match="volume is not mounted"):
+        purge_expired_once(str(tmp_path / "missing-volume"))
