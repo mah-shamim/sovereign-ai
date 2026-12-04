@@ -14,7 +14,7 @@ from app.core.db import db_session
 from app.core.security import require_permissions
 from app.core.config import settings
 from app.core.malware import MalwareDetected, ScannerUnavailable, scan_upload
-from app.core.quarantine import QuarantineUnavailable, store_evidence
+from app.core.quarantine import QuarantineUnavailable, store_evidence, delete_evidence
 
 router = APIRouter(prefix="/api/v1", tags=["AI Core / Document Intelligence / Private RAG"])
 
@@ -142,9 +142,9 @@ async def upload_document(title: str = Form(...), file: UploadFile = File(...),
         except Exception:
             if evidence_id:
                 try:
-                    from pathlib import Path
-                    (Path(settings.quarantine_storage_dir) / (evidence_id + ".sqa")).unlink(missing_ok=True)
-                except OSError:
+                    delete_evidence(evidence_id, user["tenant"], settings.quarantine_storage_dir)
+                except Exception:
+                    # Keep the original failure; orphan cleanup can be retried by operations.
                     pass
             raise HTTPException(503, "Malware was detected; quarantine evidence could not be safely recorded")
         raise HTTPException(422, {"message": "Uploaded document was quarantined after malware detection",

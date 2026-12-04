@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.core.audit import audit_event
 from app.core.config import settings
 from app.core.db import db_session
+from app.core.object_storage import get_quarantine_store, ObjectStorageUnavailable
 
 log = logging.getLogger("sovereign.quarantine_retention")
 POLL_SECONDS = max(300, int(os.getenv("QUARANTINE_RETENTION_POLL_SECONDS", "3600")))
@@ -17,6 +18,7 @@ BATCH_SIZE = 100
 
 
 def _evidence_path(storage_key: str, evidence_id: str, storage_dir: str) -> Path:
+    """Compatibility validator for legacy filesystem evidence keys."""
     canonical_id = str(UUID(evidence_id))
     if storage_key != canonical_id + ".sqa":
         raise ValueError("Unexpected quarantine storage key")
@@ -27,16 +29,19 @@ def _evidence_path(storage_key: str, evidence_id: str, storage_dir: str) -> Path
     return path
 
 
-def purge_expired_once(storage_dir: str | None = None) -> dict:
-    """Mark eligible evidence pending, then unlink and delete metadata.
+def purge_expired_once(storage_dir: str | None = None, store=None) -> dict:
+    """Mark eligible evidence pending, then delete bytes and metadata.
 
-    The pending state makes deletion recoverable if the worker stops between
-    filesystem unlink and the database commit. Legal holds are excluded.
+    The pending state allows a later pass to resume after interruption between
+    object deletion and database commit. Legal holds are always excluded.
+    Storage availability is checked before any metadata is marked for purge.
     """
-    storage_dir = storage_dir or settings.quarantine_storage_dir
-    root = Path(storage_dir)
-    if not root.exists() or not root.is_dir():
-        raise RuntimeError("Quarantine storage volume is not mounted; refusing retention deletion")
+    store = store or get_quarantine_store(storage_dir or settings.quarantine_storage_dir)
+    try:
+        store.ensure_ready()
+    except ObjectStorageUnavailable as exc:
+        raise RuntimeError("Quarantine object storage is unavailable; refusing retention deletion") from exc
+
     with db_session() as db:
         tenant_ids = [row[0] for row in db.execute(text("SELECT id FROM tenants ORDER BY id")).all()]
 
@@ -66,17 +71,18 @@ def purge_expired_once(storage_dir: str | None = None) -> dict:
                 """), {"tenant": tenant_id}).mappings().first()
                 if not row:
                     break
-                path = _evidence_path(row["storage_key"], row["id"], storage_dir)
-                storage_missing = not path.exists()
-                if path.exists():
-                    if not path.is_file():
-                        raise RuntimeError("Quarantine evidence path is not a regular file")
-                    path.unlink()
-                if storage_missing:
+                try:
+                    storage_exists = store.exists(tenant_id, row["storage_key"])
+                    if storage_exists:
+                        store.delete(tenant_id, row["storage_key"])
+                except ObjectStorageUnavailable:
+                    # Keep the pending row for retry; never drop metadata if storage fails.
+                    raise
+                if not storage_exists:
                     missing += 1
                 audit_event("documents.quarantine.purged", "system:retention", tenant_id,
                             {"evidence_id": row["id"], "sha256": row["sha256"],
-                             "storage_missing": storage_missing}, db=db)
+                             "storage_missing": not storage_exists}, db=db)
                 db.execute(text("""DELETE FROM document_quarantine_evidence
                   WHERE id=:id AND tenant_id=:tenant AND purge_state='pending' AND legal_hold=FALSE"""),
                   {"id": row["id"], "tenant": tenant_id})
