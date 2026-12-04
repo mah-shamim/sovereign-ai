@@ -10,9 +10,12 @@ services:
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
       CLAMAV_TIMEOUT_SECONDS: ${CLAMAV_TIMEOUT_SECONDS:-8}
+      QUARANTINE_STORAGE_DIR: /var/lib/sovereign/quarantine
+      QUARANTINE_ENCRYPTION_KEY: ${QUARANTINE_ENCRYPTION_KEY}
       OLLAMA_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+    volumes: [quarantine_data:/var/lib/sovereign/quarantine]
     ports: ["8000:8000"]
     depends_on:
       db: {condition: service_healthy}

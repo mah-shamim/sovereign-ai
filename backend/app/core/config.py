@@ -20,6 +20,8 @@ class Settings:
     clamav_host: str = os.getenv("CLAMAV_HOST", "clamav")
     clamav_port: int = int(os.getenv("CLAMAV_PORT", "3310"))
     clamav_timeout_seconds: float = float(os.getenv("CLAMAV_TIMEOUT_SECONDS", "8"))
+    quarantine_storage_dir: str = os.getenv("QUARANTINE_STORAGE_DIR", "/var/lib/sovereign/quarantine")
+    quarantine_encryption_key: str = os.getenv("QUARANTINE_ENCRYPTION_KEY", "")
     ollama_url: str = os.getenv("OLLAMA_URL", "http://ollama:11434")
     ollama_model: str = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
     cors_origins: tuple = tuple(x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if x.strip())
@@ -42,3 +44,8 @@ if settings.environment == "production":
             raise ValueError()
     except Exception:
         raise RuntimeError("Production requires MFA_ENCRYPTION_KEY (base64-encoded 32-byte key).")
+    try:
+        if len(base64.b64decode(settings.quarantine_encryption_key, validate=True)) != 32:
+            raise ValueError()
+    except Exception:
+        raise RuntimeError("Production requires QUARANTINE_ENCRYPTION_KEY (base64-encoded 32-byte key).")

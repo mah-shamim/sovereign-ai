@@ -7,7 +7,11 @@ services:
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
+      QUARANTINE_STORAGE_DIR: /var/lib/sovereign/quarantine
+      QUARANTINE_ENCRYPTION_KEY: ${QUARANTINE_ENCRYPTION_KEY}
       OLLAMA_URL: http://ollama:11434
+    volumes:
+      - quarantine_data:/var/lib/sovereign/quarantine
     ports:
       - "8000:8000"
     depends_on:
@@ -77,3 +81,4 @@ services:
 volumes:
   pgdata:
   ollama:
+  quarantine_data:

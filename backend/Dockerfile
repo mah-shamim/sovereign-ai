@@ -12,7 +12,9 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt \
     && groupadd --system app \
-    && useradd --system --gid app --home-dir /app --no-create-home app
+    && useradd --system --gid app --home-dir /app --no-create-home app \
+    && mkdir -p /var/lib/sovereign/quarantine \
+    && chown -R app:app /var/lib/sovereign
 
 COPY --chown=app:app app ./app
 COPY --chown=app:app migrations ./migrations
