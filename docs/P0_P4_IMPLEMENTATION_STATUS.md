@@ -20,7 +20,9 @@
 - Updated worker claim logic to reclaim jobs with stale running leases older than five minutes.
 - Added ClamAV INSTREAM scanning before document text extraction or database persistence. Scanner errors fail closed (503), detected malware is rejected (422), oversized uploads are rejected (413), and production configuration refuses to start unless scanning is enabled. Docker Compose includes an internal-only ClamAV service with a persistent signature database volume.
 - Scanner tests cover clean, infected, unavailable and explicitly disabled outcomes.
-- Still required: durable quarantine/evidence handling, OCR, object storage, DLP, retention automation, department/time-bound ACL, persistent model registry, approval and release lifecycle for prompts/models, benchmark datasets and performance evaluation.
+- Added local bilingual OCR for scanned PDF pages and PNG/JPEG/TIFF images using Tesseract with English and Bengali language data. Native PDF text is preserved; only pages with insufficient text are OCRed. Scanned PDFs are bounded to 30 pages; images are bounded to 40 million pixels; each OCR operation has a 15-second timeout. The existing 12 MiB upload cap remains in force. Documents are not sent to external OCR services.
+- Added tests for Bengali/English scanned PDF text, image OCR and OCR page-limit enforcement.
+- Still required: durable quarantine/evidence handling, object storage, DLP, retention automation, department/time-bound ACL, persistent model registry, approval and release lifecycle for prompts/models, benchmark datasets and performance evaluation.
 
 ### P2 — business domain workflows added
 Migration `0004_business_domains` creates tenant-RLS protected:
