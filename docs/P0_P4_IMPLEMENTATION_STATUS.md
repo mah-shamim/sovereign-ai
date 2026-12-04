@@ -16,7 +16,9 @@
 ### P1 — AI platform and document lifecycle
 - Existing AI Core/Ollama, prompt versions, evaluation endpoint, private RAG, document ACL and async ingestion remain the base.
 - Updated worker claim logic to reclaim jobs with stale running leases older than five minutes.
-- Still required: antivirus/quarantine, OCR, object storage, DLP, retention automation, department/time-bound ACL, persistent model registry, approval and release lifecycle for prompts/models, benchmark datasets and performance evaluation.
+- Added ClamAV INSTREAM scanning before document text extraction or database persistence. Scanner errors fail closed (503), detected malware is rejected (422), oversized uploads are rejected (413), and production configuration refuses to start unless scanning is enabled. Docker Compose includes an internal-only ClamAV service with a persistent signature database volume.
+- Scanner tests cover clean, infected, unavailable and explicitly disabled outcomes.
+- Still required: durable quarantine/evidence handling, OCR, object storage, DLP, retention automation, department/time-bound ACL, persistent model registry, approval and release lifecycle for prompts/models, benchmark datasets and performance evaluation.
 
 ### P2 — business domain workflows added
 Migration `0004_business_domains` creates tenant-RLS protected:
@@ -58,7 +60,7 @@ All endpoints require explicit permissions and use tenant-scoped DB sessions. Se
 | Fraud Detection AI | Case workflow added; model prototype | streaming features, validated model, investigator evidence, drift/false-positive control |
 | Risk Assessment AI | Assessment workflow added; unvalidated | validated/calibrated models, backtesting, governance and independent review |
 | Compliance AI | Case workflow added | KYC/AML/sanctions/PEP provider integrations, screening, monitoring rules and regulatory reports |
-| Document Intelligence | Partial | malware scan, OCR, object storage, DLP, retention, versioning |
+| Document Intelligence | Partial | durable quarantine/evidence handling, OCR, object storage, DLP, retention, versioning |
 | Knowledge Management | Partial | connectors, curation lifecycle, hybrid search, freshness and bilingual benchmark |
 | Customer Support AI | Ticket workflow added | channel integration, identity-safe context, agent handoff, SLA and quality monitoring |
 | AI Administration | Partial | institution/user/role console, policy/model controls, quotas, key lifecycle |
