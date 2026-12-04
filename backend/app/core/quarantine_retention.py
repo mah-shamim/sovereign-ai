@@ -28,12 +28,12 @@ def _evidence_path(storage_key: str, evidence_id: str, storage_dir: str) -> Path
 
 
 def purge_expired_once(storage_dir: str | None = None) -> dict:
-    storage_dir = storage_dir or settings.quarantine_storage_dir
     """Mark eligible evidence pending, then unlink and delete metadata.
 
     The pending state makes deletion recoverable if the worker stops between
     filesystem unlink and the database commit. Legal holds are excluded.
     """
+    storage_dir = storage_dir or settings.quarantine_storage_dir
     with db_session() as db:
         tenant_ids = [row[0] for row in db.execute(text("SELECT id FROM tenants ORDER BY id")).all()]
 
@@ -44,8 +44,7 @@ def purge_expired_once(storage_dir: str | None = None) -> dict:
               SELECT id,sha256,storage_key FROM document_quarantine_evidence
               WHERE tenant_id=:tenant AND purge_state='active'
                 AND legal_hold=FALSE AND expires_at <= now()
-              ORDER BY expires_at,id
-              FOR UPDATE SKIP LOCKED LIMIT :limit
+              ORDER BY expires_at,id LIMIT :limit FOR UPDATE SKIP LOCKED
             """), {"tenant": tenant_id, "limit": BATCH_SIZE}).mappings().all()
             for row in rows:
                 db.execute(text("""UPDATE document_quarantine_evidence
