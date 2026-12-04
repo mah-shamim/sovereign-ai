@@ -61,3 +61,14 @@ def test_migration_source_path_rejects_symlink_and_wrong_storage_key(tmp_path):
     link.symlink_to(outside)
     with pytest.raises(ValueError):
         _source_file(tmp_path, link.stem, link.name)
+
+def test_backup_rejects_cross_tenant_authenticated_payload():
+    raw = b"tenant-bound evidence"
+    key = b"c" *  32
+    encoded = base64.b64encode(key).decode()
+    evidence_id = str(uuid4())
+    payload = encrypted_payload(raw, "tenant-a", evidence_id, key)
+    digest = hashlib.sha256(raw).hexdigest()
+
+    with pytest.raises(QuarantineUnavailable, match="authentication failed"):
+        _verify(payload, "tenant-b", evidence_id, digest, encoded)
