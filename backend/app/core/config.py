@@ -16,6 +16,8 @@ class Settings:
     access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "15"))
     refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
     mfa_encryption_key: str = os.getenv("MFA_ENCRYPTION_KEY", "")
+    mfa_encryption_keys: str = os.getenv("MFA_ENCRYPTION_KEYS", "")
+    mfa_encryption_active_key_id: str = os.getenv("MFA_ENCRYPTION_ACTIVE_KEY_ID", "")
     clamav_enabled: bool = os.getenv("CLAMAV_ENABLED", "false").lower() in {"1", "true", "yes"}
     clamav_host: str = os.getenv("CLAMAV_HOST", "clamav")
     clamav_port: int = int(os.getenv("CLAMAV_PORT", "3310"))
@@ -40,10 +42,20 @@ if settings.environment == "production":
     if not settings.clamav_enabled:
         raise RuntimeError("Production requires CLAMAV_ENABLED=true; document uploads must be scanned.")
     try:
-        if len(base64.b64decode(settings.mfa_encryption_key, validate=True)) != 32:
+        if settings.mfa_encryption_keys:
+            import json
+            keyring = json.loads(settings.mfa_encryption_keys)
+            if not isinstance(keyring, dict) or not keyring:
+                raise ValueError()
+            for encoded_key in keyring.values():
+                if len(base64.b64decode(encoded_key, validate=True)) != 32:
+                    raise ValueError()
+            if not settings.mfa_encryption_active_key_id or settings.mfa_encryption_active_key_id not in keyring:
+                raise ValueError()
+        elif len(base64.b64decode(settings.mfa_encryption_key, validate=True)) != 32:
             raise ValueError()
     except Exception:
-        raise RuntimeError("Production requires MFA_ENCRYPTION_KEY (base64-encoded 32-byte key).")
+        raise RuntimeError("Production requires a valid MFA key ring (MFA_ENCRYPTION_KEYS and MFA_ENCRYPTION_ACTIVE_KEY_ID) or legacy MFA_ENCRYPTION_KEY.")
     try:
         if len(base64.b64decode(settings.quarantine_encryption_key, validate=True)) != 32:
             raise ValueError()
