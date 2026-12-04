@@ -40,8 +40,7 @@ def test_quarantine_encrypts_before_s3_upload_and_binds_tenant(monkeypatch):
     assert raw not in encrypted_payload
     assert digest == __import__("hashlib").sha256(raw).hexdigest()
     assert _read_evidence(evidence_id, "tenant-a", "/unused", key) == raw
-    try:
+    import pytest
+    from app.core.quarantine import QuarantineUnavailable
+    with pytest.raises(QuarantineUnavailable):
         _read_evidence(evidence_id, "tenant-b", "/unused", key)
-        assert False, "tenant binding must reject a cross-tenant read"
-    except Exception:
-        pass
