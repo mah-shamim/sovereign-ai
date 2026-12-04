@@ -42,6 +42,12 @@ New endpoints are registered under `/api/v1`:
 
 All endpoints require explicit permissions and use tenant-scoped DB sessions. Sensitive create/update actions append audit events. These are domain workflow foundations, not production core-banking connectors, AML screening integrations or customer channel integrations.
 
+### P1 — quarantine retention and legal hold
+- Malware-positive uploads are stored as AES-256-GCM encrypted evidence on a private persistent Docker volume, with tenant-RLS metadata and SHA-256 evidence hashes.
+- Added permission-gated metadata review and legal-hold controls; placing/releasing a hold requires a reason and emits a hash-chained audit event.
+- Added an isolated retention worker with a recoverable two-phase purge. Expired records under legal hold are excluded; file deletion and metadata deletion are audited.
+- Remaining: S3-compatible object storage/replication, backup/restore tests, DLP, key rotation, evidence integrity verification, legal-hold expiry policy and operational alerting.
+
 ### P3 — decision-support safety
 - Risk assessments store model version, explicit validation state, reasons and human decision.
 - New assessments default to `unvalidated` and `pending`; API explicitly says decision automation is not allowed.
@@ -64,11 +70,11 @@ All endpoints require explicit permissions and use tenant-scoped DB sessions. Se
 | Fraud Detection AI | Case workflow added; model prototype | streaming features, validated model, investigator evidence, drift/false-positive control |
 | Risk Assessment AI | Assessment workflow added; unvalidated | validated/calibrated models, backtesting, governance and independent review |
 | Compliance AI | Case workflow added | KYC/AML/sanctions/PEP provider integrations, screening, monitoring rules and regulatory reports |
-| Document Intelligence | Partial | durable quarantine/evidence handling, OCR, object storage, DLP, retention, versioning |
+| Document Intelligence | Partial | object storage/replication, DLP, automated document versioning |
 | Knowledge Management | Partial | connectors, curation lifecycle, hybrid search, freshness and bilingual benchmark |
 | Customer Support AI | Ticket workflow added | channel integration, identity-safe context, agent handoff, SLA and quality monitoring |
 | AI Administration | Partial | institution/user/role console, policy/model controls, quotas, key lifecycle |
-| Audit & Governance | Partial | external WORM/SIEM, independent verifier, retention/legal hold, model governance and evidence export |
+| Audit & Governance | Partial | external WORM/SIEM, independent verifier, legal hold policy, model governance and evidence export |
 
 ## Data and safety boundaries
 - Tenant RLS is not a substitute for per-resource authorization; both are required.
