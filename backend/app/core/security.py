@@ -68,24 +68,70 @@ def refresh_tenant(token: str) -> str:
 def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
-def encrypt_mfa_secret(secret: str) -> str:
+def _mfa_keyring() -> tuple[dict[str, bytes], str]:
+    """Load a versioned key ring. Keep old keys until every ciphertext is rotated."""
+    import json
+
+    keys: dict[str, bytes] = {}
     try:
-        key = base64.b64decode(settings.mfa_encryption_key, validate=True)
-        if len(key) != 32:
-            raise ValueError()
-    except Exception:
-        raise HTTPException(status_code=503, detail="MFA encryption key is not configured")
+        if settings.mfa_encryption_keys:
+            parsed = json.loads(settings.mfa_encryption_keys)
+            if not isinstance(parsed, dict) or not parsed:
+                raise ValueError("key ring must be a non-empty JSON object")
+            for key_id, encoded_key in parsed.items():
+                if not isinstance(key_id, str) or not key_id or len(key_id) > 64:
+                    raise ValueError("invalid key id")
+                decoded = base64.b64decode(encoded_key, validate=True)
+                if len(decoded) != 32:
+                    raise ValueError("keys must decode to 32 bytes")
+                keys[key_id] = decoded
+        elif settings.mfa_encryption_key:
+            decoded = base64.b64decode(settings.mfa_encryption_key, validate=True)
+            if len(decoded) != 32:
+                raise ValueError("legacy key must decode to 32 bytes")
+            keys["legacy-v1"] = decoded
+        active = settings.mfa_encryption_active_key_id or ("legacy-v1" if "legacy-v1" in keys else "")
+        if not active or active not in keys:
+            raise ValueError("active key id is missing from key ring")
+        return keys, active
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="MFA encryption key ring is not configured correctly") from exc
+
+
+def encrypt_mfa_secret(secret: str) -> str:
+    keys, active = _mfa_keyring()
     nonce = secrets.token_bytes(12)
-    ciphertext = AESGCM(key).encrypt(nonce, secret.encode(), b"sovereign-ai:mfa:v1")
-    return base64.b64encode(nonce + ciphertext).decode()
+    aad = f"sovereign-ai:mfa:v2:{active}".encode()
+    ciphertext = AESGCM(keys[active]).encrypt(nonce, secret.encode(), aad)
+    return f"SMA2.{active}." + base64.b64encode(nonce + ciphertext).decode()
+
 
 def decrypt_mfa_secret(encoded: str) -> str:
     try:
+        if encoded.startswith("SMA2."):
+            _prefix, key_id, payload = encoded.split(".", 2)
+            keys, _active = _mfa_keyring()
+            key = keys.get(key_id)
+            if key is None:
+                raise ValueError("key id is not present in configured key ring")
+            raw = base64.b64decode(payload, validate=True)
+            if len(raw) < 12 + 16:
+                raise ValueError("encrypted MFA payload is truncated")
+            return AESGCM(key).decrypt(
+                raw[:12], raw[12:], f"sovereign-ai:mfa:v2:{key_id}".encode()
+            ).decode()
+
+        # Backward compatibility for existing v1 ciphertexts. Do not remove
+        # this path until the rotation report confirms zero legacy rows.
+        if not settings.mfa_encryption_key:
+            raise ValueError("legacy MFA key is not configured")
         key = base64.b64decode(settings.mfa_encryption_key, validate=True)
         raw = base64.b64decode(encoded, validate=True)
+        if len(key) != 32 or len(raw) < 12 + 16:
+            raise ValueError("legacy MFA payload is invalid")
         return AESGCM(key).decrypt(raw[:12], raw[12:], b"sovereign-ai:mfa:v1").decode()
-    except Exception:
-        raise HTTPException(status_code=503, detail="Unable to decrypt MFA secret; verify key configuration")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Unable to decrypt MFA secret; verify key ring and legacy key configuration") from exc
 
 def verify_totp(encrypted_secret: str | None, otp: str | None) -> bool:
     if not encrypted_secret or not otp:
