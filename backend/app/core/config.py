@@ -16,6 +16,8 @@ class Settings:
     access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "15"))
     refresh_token_days: int = int(os.getenv("REFRESH_TOKEN_DAYS", "7"))
     mfa_encryption_key: str = os.getenv("MFA_ENCRYPTION_KEY", "")
+    mfa_encryption_keys: str = os.getenv("MFA_ENCRYPTION_KEYS", "")
+    mfa_encryption_active_key_id: str = os.getenv("MFA_ENCRYPTION_ACTIVE_KEY_ID", "")
     clamav_enabled: bool = os.getenv("CLAMAV_ENABLED", "false").lower() in {"1", "true", "yes"}
     clamav_host: str = os.getenv("CLAMAV_HOST", "clamav")
     clamav_port: int = int(os.getenv("CLAMAV_PORT", "3310"))
