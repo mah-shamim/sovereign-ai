@@ -82,7 +82,8 @@ def extract_text(filename: str, content_type: str, raw: bytes) -> str:
             if missing:
                 if len(reader.pages) > MAX_OCR_PAGES:
                     raise HTTPException(422, f"PDF containing scanned pages is limited to {MAX_OCR_PAGES} pages for OCR")
-                page_text.update(_ocr_pdf_pages(raw, missing))
+                for index, extracted in _ocr_pdf_pages(raw, missing).items():
+                    page_text[index] = extracted
             content = "\n\n".join(page_text)
         except HTTPException:
             raise
