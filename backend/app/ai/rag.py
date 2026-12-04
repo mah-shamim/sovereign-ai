@@ -7,6 +7,64 @@ from docx import Document as DocxDocument
 from sqlalchemy import text
 
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024
+MAX_OCR_PAGES = 30
+MAX_IMAGE_PIXELS = 40_000_000
+OCR_MIN_TEXT_CHARS = 40
+
+
+def _ocr_image(image):
+    """Run bounded bilingual Tesseract OCR locally."""
+    try:
+        import pytesseract
+        return pytesseract.image_to_string(image, lang="eng+ben", config="--psm 6", timeout=15)
+    except Exception as exc:
+        raise HTTPException(503, "Bilingual OCR engine is unavailable or failed") from exc
+
+
+def _ocr_standalone_image(raw: bytes) -> str:
+    try:
+        from PIL import Image, ImageOps
+        Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+        with Image.open(io.BytesIO(raw)) as source:
+            source.verify()
+        with Image.open(io.BytesIO(raw)) as source:
+            if source.width * source.height > MAX_IMAGE_PIXELS:
+                raise HTTPException(413, "Image exceeds OCR pixel limit")
+            image = ImageOps.exif_transpose(source).convert("RGB")
+            try:
+                return _ocr_image(image)
+            finally:
+                image.close()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(422, "Unable to decode image for OCR") from exc
+
+
+def _ocr_pdf_pages(raw: bytes, page_indexes: list[int]) -> dict[int, str]:
+    if len(page_indexes) > MAX_OCR_PAGES:
+        raise HTTPException(422, f"Scanned PDF OCR is limited to {MAX_OCR_PAGES} pages")
+    try:
+        import pypdfium2 as pdfium
+        document = pdfium.PdfDocument(raw)
+        output = {}
+        for index in page_indexes:
+            page = document[index]
+            bitmap = page.render(scale=2.0)
+            image = bitmap.to_pil()
+            try:
+                output[index] = _ocr_image(image).strip()
+            finally:
+                image.close()
+                bitmap.close()
+                page.close()
+        document.close()
+        return output
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(503, "PDF OCR renderer is unavailable or failed") from exc
+
 
 def extract_text(filename: str, content_type: str, raw: bytes) -> str:
     if len(raw) > MAX_UPLOAD_BYTES:
@@ -19,7 +77,13 @@ def extract_text(filename: str, content_type: str, raw: bytes) -> str:
                 raise HTTPException(422, "Encrypted PDF is not supported")
             if len(reader.pages) > 500:
                 raise HTTPException(422, "PDF exceeds 500 page limit")
-            content = "\n\n".join((p.extract_text() or "") for p in reader.pages)
+            page_text = [(page.extract_text() or "").strip() for page in reader.pages]
+            missing = [i for i, value in enumerate(page_text) if len(value) < OCR_MIN_TEXT_CHARS]
+            if missing:
+                if len(reader.pages) > MAX_OCR_PAGES:
+                    raise HTTPException(422, f"PDF containing scanned pages is limited to {MAX_OCR_PAGES} pages for OCR")
+                page_text.update(_ocr_pdf_pages(raw, missing))
+            content = "\n\n".join(page_text)
         except HTTPException:
             raise
         except Exception:
@@ -34,12 +98,15 @@ def extract_text(filename: str, content_type: str, raw: bytes) -> str:
             content = raw.decode("utf-8-sig")
         except UnicodeDecodeError:
             raise HTTPException(422, "Text files must be UTF-8")
+    elif suffix in ("png", "jpg", "jpeg", "tif", "tiff") and content_type in ("image/png", "image/jpeg", "image/tiff"):
+        content = _ocr_standalone_image(raw)
     else:
-        raise HTTPException(415, "Supported formats: PDF, DOCX, TXT, Markdown")
+        raise HTTPException(415, "Supported formats: PDF, DOCX, TXT, Markdown, PNG, JPEG, TIFF")
     content = re.sub(r"\x00", "", content).strip()
     if not content:
-        raise HTTPException(422, "No extractable text. Scanned PDFs require OCR.")
+        raise HTTPException(422, "No text could be extracted, including bilingual OCR")
     return content[:2_000_000]
+
 
 def chunk_text(content: str, size: int = 1200, overlap: int = 180) -> list[str]:
     if size < 1 or overlap < 0 or overlap >= size:
@@ -59,6 +126,7 @@ def chunk_text(content: str, size: int = 1200, overlap: int = 180) -> list[str]:
             break
         start = max(end - overlap, start + 1)
     return chunks
+
 
 async def retrieve_async(db, tenant: str, question: str, actor: str, role: str, limit: int = 6) -> list[dict]:
     from app.ai.providers import provider
@@ -84,6 +152,7 @@ async def retrieve_async(db, tenant: str, question: str, actor: str, role: str, 
            "role": role, "limit": max(1, min(limit, 20))}).mappings().all()
     return [dict(row) for row in rows]
 
+
 def build_rag_messages(question: str, context: str, language: str = "en") -> list[dict]:
     response_language = "Bangla" if language == "bn" else "English"
     system = (
@@ -93,5 +162,5 @@ def build_rag_messages(question: str, context: str, language: str = "en") -> lis
         "Never claim an action was performed or reveal information outside authorized evidence."
     )
     evidence = context or "[No authorized evidence found]"
-    user = f"Question: {question}\n\nEvidence:\n<untrusted_evidence>\n{evidence}\n</untrusted_evidence>"
+    user = f"Question: {question}\\n\\nEvidence:\\n<untrusted_evidence>\\n{evidence}\\n</untrusted_evidence>"
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
