@@ -1,16 +1,17 @@
-"""Encrypted, private filesystem quarantine for malware-positive uploads.
+"""Encrypted, private quarantine for malware-positive uploads.
 
-Evidence is encrypted at rest with AES-256-GCM. The API exposes metadata only;
-there is intentionally no download or automatic release endpoint.
+Evidence is encrypted at rest with AES-256-GCM before being passed to the
+configured filesystem or S3-compatible storage adapter. The API exposes
+metadata only; there is intentionally no download or automatic release route.
 """
 import base64
+import hashlib
 import os
-import re
-import tempfile
-from pathlib import Path
 from uuid import UUID, uuid4
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+from app.core.object_storage import get_quarantine_store, ObjectStorageUnavailable
 
 
 class QuarantineUnavailable(Exception):
@@ -35,47 +36,37 @@ def _safe_id(value: str) -> str:
 
 
 def store_evidence(raw: bytes, tenant_id: str, storage_dir: str, key_b64: str) -> tuple[str, str]:
-    """Persist encrypted evidence atomically; return (evidence_id, sha256)."""
-    import hashlib
-
+    """Encrypt and persist evidence; return (evidence_id, plaintext_sha256)."""
     if not raw:
         raise QuarantineUnavailable("Refusing to quarantine an empty upload")
     key = _key(key_b64)
     evidence_id = str(uuid4())
+    storage_key = evidence_id + ".sqa"
     nonce = os.urandom(12)
     aad = f"sovereign-quarantine:v1:{tenant_id}:{evidence_id}".encode()
     encrypted = b"SQA1" + nonce + AESGCM(key).encrypt(nonce, raw, aad)
-    root = Path(storage_dir)
     try:
-        root.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(root, 0o700)
-        target = root / f"{evidence_id}.sqa"
-        fd, temporary = tempfile.mkstemp(prefix=".pending-", dir=root)
-        try:
-            os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(encrypted)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temporary, target)
-            os.chmod(target, 0o600)
-        except Exception:
-            try:
-                os.unlink(temporary)
-            except OSError:
-                pass
-            raise
-    except OSError as exc:
+        get_quarantine_store(storage_dir).put(tenant_id, storage_key, encrypted)
+    except ObjectStorageUnavailable as exc:
+        raise QuarantineUnavailable(str(exc)) from exc
+    except Exception as exc:
         raise QuarantineUnavailable("Encrypted quarantine storage is unavailable") from exc
     return evidence_id, hashlib.sha256(raw).hexdigest()
 
 
-def _read_evidence(evidence_id: str, tenant_id: str, storage_dir: str, key_b64: str) -> bytes:
-    """Internal verification helper; deliberately not exposed as an HTTP download."""
+def delete_evidence(evidence_id: str, tenant_id: str, storage_dir: str) -> bool:
     safe_id = _safe_id(evidence_id)
-    path = Path(storage_dir) / f"{safe_id}.sqa"
     try:
-        payload = path.read_bytes()
+        return get_quarantine_store(storage_dir).delete(tenant_id, safe_id + ".sqa")
+    except ObjectStorageUnavailable as exc:
+        raise QuarantineUnavailable(str(exc)) from exc
+
+
+def _read_evidence(evidence_id: str, tenant_id: str, storage_dir: str, key_b64: str) -> bytes:
+    """Internal integrity-verification helper; not exposed as an HTTP download."""
+    safe_id = _safe_id(evidence_id)
+    try:
+        payload = get_quarantine_store(storage_dir).get(tenant_id, safe_id + ".sqa")
         if len(payload) < 4 + 12 + 16 or payload[:4] != b"SQA1":
             raise QuarantineUnavailable("Quarantine evidence envelope is invalid")
         nonce, ciphertext = payload[4:16], payload[16:]
