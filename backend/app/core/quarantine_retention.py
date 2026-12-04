@@ -16,18 +16,19 @@ POLL_SECONDS = max(300, int(os.getenv("QUARANTINE_RETENTION_POLL_SECONDS", "3600
 BATCH_SIZE = 100
 
 
-def _evidence_path(storage_key: str, evidence_id: str) -> Path:
+def _evidence_path(storage_key: str, evidence_id: str, storage_dir: str) -> Path:
     canonical_id = str(UUID(evidence_id))
     if storage_key != canonical_id + ".sqa":
         raise ValueError("Unexpected quarantine storage key")
-    root = Path(settings.quarantine_storage_dir).resolve()
+    root = Path(storage_dir).resolve()
     path = root / storage_key
     if path.parent != root or path.is_symlink():
         raise ValueError("Unsafe quarantine storage path")
     return path
 
 
-def purge_expired_once() -> dict:
+def purge_expired_once(storage_dir: str | None = None) -> dict:
+    storage_dir = storage_dir or settings.quarantine_storage_dir
     """Mark eligible evidence pending, then unlink and delete metadata.
 
     The pending state makes deletion recoverable if the worker stops between
@@ -59,11 +60,11 @@ def purge_expired_once() -> dict:
                 row = db.execute(text("""
                   SELECT id,sha256,storage_key FROM document_quarantine_evidence
                   WHERE tenant_id=:tenant AND purge_state='pending' AND legal_hold=FALSE
-                  ORDER BY expires_at,id FOR UPDATE SKIP LOCKED LIMIT 1
+                  ORDER BY expires_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """), {"tenant": tenant_id}).mappings().first()
                 if not row:
                     break
-                path = _evidence_path(row["storage_key"], row["id"])
+                path = _evidence_path(row["storage_key"], row["id"], storage_dir)
                 storage_missing = not path.exists()
                 if path.exists():
                     if not path.is_file():
