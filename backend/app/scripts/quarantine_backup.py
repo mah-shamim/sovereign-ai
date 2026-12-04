@@ -9,6 +9,7 @@ import os
 
 from sqlalchemy import text
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
 
 from app.core.config import settings
 from app.core.db import db_session
@@ -22,7 +23,10 @@ def _verify(payload: bytes, tenant_id: str, evidence_id: str,
         raise QuarantineUnavailable("Invalid encrypted quarantine envelope")
     nonce, ciphertext = payload[4:16], payload[16:]
     aad = f"sovereign-quarantine:v1:{tenant_id}:{evidence_id}".encode()
-    plaintext = AESGCM(_key(key_b64)).decrypt(nonce, ciphertext, aad)
+    try:
+        plaintext = AESGCM(_key(key_b64)).decrypt(nonce, ciphertext, aad)
+    except InvalidTag as exc:
+        raise QuarantineUnavailable("Backup evidence authentication failed") from exc
     digest = hashlib.sha256(plaintext).hexdigest()
     if digest != expected_sha256:
         raise QuarantineUnavailable("Backup plaintext checksum does not match metadata")
