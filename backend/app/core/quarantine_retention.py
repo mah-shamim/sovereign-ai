@@ -40,7 +40,10 @@ def purge_expired_once(storage_dir: str | None = None, store=None) -> dict:
     try:
         store.ensure_ready()
     except ObjectStorageUnavailable as exc:
-        raise RuntimeError("Quarantine object storage is unavailable; refusing retention deletion") from exc
+        # Keep the actionable filesystem diagnostic for existing fail-closed tests/runbooks.
+        raise RuntimeError(
+            f"Quarantine object storage is unavailable ({exc}); refusing retention deletion"
+        ) from exc
 
     with db_session() as db:
         tenant_ids = [row[0] for row in db.execute(text("SELECT id FROM tenants ORDER BY id")).all()]
@@ -76,7 +79,6 @@ def purge_expired_once(storage_dir: str | None = None, store=None) -> dict:
                     if storage_exists:
                         store.delete(tenant_id, row["storage_key"])
                 except ObjectStorageUnavailable:
-                    # Keep the pending row for retry; never drop metadata if storage fails.
                     raise
                 if not storage_exists:
                     missing += 1
