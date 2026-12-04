@@ -44,3 +44,65 @@ S3 Object Lock/WORM is not enabled by this application. If required, configure i
 - The database metadata and object store are not a distributed transaction. Monitor pending purge rows and reconcile storage objects against metadata.
 - Filesystem unlink and S3 delete markers are not proof of secure erasure from snapshots, versions, backups or provider replicas.
 - The feature does not provide disaster-recovery certification, key rotation, DLP or production regulatory approval.
+
+
+## Verified filesystem-to-S3 migration
+
+Run from `backend/` with database access, the current filesystem volume mounted read-only, `QUARANTINE_STORAGE_BACKEND=s3`, and the S3 service credentials injected securely. The script scans active, unexpired or legal-held metadata rows only. It verifies the source AES-GCM envelope and plaintext SHA-256 before copying. Destination objects are re-read and checked against both encrypted-byte SHA-256 and decrypted metadata SHA-256. Existing destination objects are accepted only when their bytes match exactly; mismatches stop the run and are never overwritten.
+
+First run a read-only dry run:
+
+```bash
+python -m app.scripts.migrate_quarantine_to_s3 --source-dir /var/lib/sovereign/quarantine
+```
+
+Pilot a small copy, then repeat with `--apply`:
+
+```bash
+python -m app.scripts.migrate_quarantine_to_s3 --source-dir /var/lib/sovereign/quarantine --limit 10 --apply
+```
+
+After reconciling the pilot, run the complete copy:
+
+```bash
+python -m app.scripts.migrate_quarantine_to_s3 --source-dir /var/lib/sovereign/quarantine --apply
+```
+
+The tool never deletes source files and never changes database metadata. It is idempotent. Keep the source volume and filesystem configuration until a full run reports all expected rows scanned and copied/already-present verified, and the restore exercise below succeeds. Do not switch the running API/retention worker backend during migration; schedule a controlled write freeze/cutover window so uploads and purges cannot race the copy. Reconcile counts again immediately before and after cutover.
+
+## Operator-run backup and isolated restore exercise
+
+Create two private, separate buckets and set `QUARANTINE_S3_BACKUP_BUCKET` and `QUARANTINE_S3_RESTORE_TEST_BUCKET`. The same service identity must have only the required object read/copy/write permissions on these buckets. Do not point either variable at the active bucket or at each other.
+
+Read-only backup preflight:
+
+```bash
+python -m app.scripts.quarantine_backup --backup
+```
+
+Copy and verify encrypted evidence to the backup bucket:
+
+```bash
+python -m app.scripts.quarantine_backup --backup --apply
+```
+
+Read-only restore preflight, then copy the backup into an isolated restore-test bucket and verify it:
+
+```bash
+python -m app.scripts.quarantine_backup --restore-test
+python -m app.scripts.quarantine_backup --restore-test --apply
+```
+
+Both operations verify the encrypted object checksum and decrypt each payload in memory to compare its plaintext SHA-256 with tenant metadata. They do not change the active bucket or database. The restore test proves object recoverability and cryptographic integrity, not a complete application/database disaster-recovery test. Keep database backups and object backups under coordinated retention and test a full isolated database-plus-object restore before production readiness.
+
+## Cutover gates
+
+- Stop or pause new quarantine writes and retention purge workers for the cutover window.
+- Complete full migration and verify zero missing/mismatched destination objects.
+- Run backup and isolated restore-test successfully.
+- Confirm legal-hold rows are present in the destination and remain excluded from retention.
+- Switch API, document worker (if storage access is used), and retention worker together to S3.
+- Verify metadata listing, controlled internal integrity checks, upload quarantine flow, and retention worker health.
+- Keep the original volume as a rollback copy until a separately approved retention period expires. Never automatically delete it.
+
+The scripts are operator-run utilities, not scheduled backup orchestration. Provider versioning, replication, lifecycle and Object Lock/WORM remain provider-side configuration and need independent evidence.
