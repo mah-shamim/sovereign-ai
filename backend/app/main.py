@@ -24,7 +24,7 @@ from app.core.password_reset import (
     request_keys, completion_key, record_attempts,
     REQUEST_LIMIT, COMPLETE_LIMIT,
 )
-from app.services.email_outbox import encrypt_email_payload
+from app.services.email_outbox import encrypt_email_payload, is_configured
 from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn, RecoveryCodeRegenerateIn, PasswordResetRequestIn, PasswordResetCompleteIn
 from app.ai.providers import provider
 from app.ai.rag import retrieve_async, build_rag_messages
