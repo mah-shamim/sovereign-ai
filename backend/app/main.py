@@ -191,10 +191,10 @@ def request_password_reset(data: PasswordResetRequestIn, request: Request):
             """), {"id": str(uuid4()), "tenant": row["tenant_id"], "user": row["id"],
                    "hash": token_hash(raw_token), "expires": expires_at})
             db.execute(text("""
-                INSERT INTO email_outbox(id,tenant_id,user_id,payload_ciphertext)
-                VALUES (:id,:tenant,:user,:payload)
+                INSERT INTO email_outbox(id,tenant_id,user_id,payload_ciphertext,expires_at)
+                VALUES (:id,:tenant,:user,:payload,:expires)
             """), {"id": outbox_id, "tenant": row["tenant_id"],
-                   "user": row["id"], "payload": encrypted_payload})
+                   "user": row["id"], "payload": encrypted_payload, "expires": expires_at})
             audit_event("auth.password_reset.requested", row["id"], row["tenant_id"],
                         {"expires_in_minutes": settings.password_reset_minutes,
                          "email_outbox_id": outbox_id}, db=db)
