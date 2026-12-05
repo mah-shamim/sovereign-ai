@@ -62,6 +62,7 @@ def test_email_worker_marks_success_and_clears_sensitive_ciphertext(monkeypatch)
 
     monkeypatch.setattr(email_worker, "db_session", fake_session)
     monkeypatch.setattr(email_worker, "is_reset_token_active", lambda *args: True)
+    monkeypatch.setattr(email_worker, "is_reset_token_active", lambda *args: True)
     monkeypatch.setattr(email_worker, "send_password_reset_email",
                         lambda recipient, url: sent.append((recipient, url)))
     monkeypatch.setattr(email_worker, "audit_event",
@@ -90,6 +91,7 @@ def test_email_worker_retries_with_sanitized_error(monkeypatch):
         yield db
 
     monkeypatch.setattr(email_worker, "db_session", fake_session)
+    monkeypatch.setattr(email_worker, "is_reset_token_active", lambda *args: True)
     monkeypatch.setattr(email_worker, "decrypt_email_payload",
                         lambda *args: {"recipient": "private@example.test", "reset_url": "https://example.test"})
     def fail(*args):
@@ -121,6 +123,7 @@ def test_email_worker_does_not_send_expired_reset_links(monkeypatch):
         yield db
 
     monkeypatch.setattr(email_worker, "db_session", fake_session)
+    monkeypatch.setattr(email_worker, "is_reset_token_active", lambda *args: True)
     monkeypatch.setattr(email_worker, "send_password_reset_email",
                         lambda *args: sent.append(args))
     monkeypatch.setattr(email_worker, "audit_event",
@@ -147,6 +150,7 @@ def test_email_worker_clears_ciphertext_after_terminal_failure(monkeypatch):
         yield db
 
     monkeypatch.setattr(email_worker, "db_session", fake_session)
+    monkeypatch.setattr(email_worker, "is_reset_token_active", lambda *args: True)
     monkeypatch.setattr(email_worker, "decrypt_email_payload", lambda *args: {
         "recipient": "private@example.test", "reset_url": "https://example.test"
     })
