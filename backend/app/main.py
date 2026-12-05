@@ -418,16 +418,18 @@ def create_approval(data: ApprovalCreate, user=Depends(require_permissions("appr
 def list_approvals(user=Depends(require_permissions("approval.read"))):
     with db_session(user["tenant"]) as db:
         rows = db.execute(text("""
-            SELECT id,requester_id,action_type,resource_type,resource_id,reason,status,created_at,decided_at
+            SELECT id,requester_id,action_type,resource_type,resource_id,reason,status,
+                   created_at,expires_at,decided_at
             FROM approval_requests WHERE tenant_id=:tenant ORDER BY created_at DESC LIMIT 200
         """), {"tenant": user["tenant"]}).mappings().all()
     return {"items": [dict(row) for row in rows]}
 
 @app.post(settings.api_prefix + "/approvals/{approval_id}/decision")
 def decide_approval(approval_id: str, data: ApprovalDecision, user=Depends(require_permissions("approval.review"))):
+    expired = False
     with db_session(user["tenant"]) as db:
         row = db.execute(text("""
-            SELECT id,requester_id,status,action_type FROM approval_requests
+            SELECT id,requester_id,status,action_type,expires_at FROM approval_requests
             WHERE id=:id AND tenant_id=:tenant FOR UPDATE
         """), {"id": approval_id, "tenant": user["tenant"]}).mappings().first()
         if not row:
@@ -436,15 +438,24 @@ def decide_approval(approval_id: str, data: ApprovalDecision, user=Depends(requi
             raise HTTPException(403, "Maker-checker rule: requester cannot approve or reject their own request")
         if row["status"] != "pending":
             raise HTTPException(409, "Approval request is no longer pending")
-        db.execute(text("""
-            INSERT INTO approval_decisions(id,tenant_id,approval_id,reviewer_id,decision,comments)
-            VALUES (:id,:tenant,:approval,:reviewer,:decision,:comments)
-        """), {"id": str(uuid4()), "tenant": user["tenant"], "approval": approval_id,
-              "reviewer": user["sub"], "decision": data.decision, "comments": data.comments})
-        db.execute(text("UPDATE approval_requests SET status=:status,decided_at=now(),decided_by=:reviewer WHERE id=:id"),
-                   {"status": data.decision, "reviewer": user["sub"], "id": approval_id})
-        audit_event("approval.decided", user["sub"], user["tenant"],
-                    {"approval_id": approval_id, "decision": data.decision, "action_type": row["action_type"]}, db=db)
+        if row["expires_at"] <= datetime.now(timezone.utc):
+            db.execute(text("UPDATE approval_requests SET status='expired' WHERE id=:id AND tenant_id=:tenant AND status='pending'"),
+                       {"id": approval_id, "tenant": user["tenant"]})
+            audit_event("approval.expired", user["sub"], user["tenant"],
+                        {"approval_id": approval_id, "action_type": row["action_type"]}, db=db)
+            expired = True
+        else:
+            db.execute(text("""
+                INSERT INTO approval_decisions(id,tenant_id,approval_id,reviewer_id,decision,comments)
+                VALUES (:id,:tenant,:approval,:reviewer,:decision,:comments)
+            """), {"id": str(uuid4()), "tenant": user["tenant"], "approval": approval_id,
+                  "reviewer": user["sub"], "decision": data.decision, "comments": data.comments})
+            db.execute(text("UPDATE approval_requests SET status=:status,decided_at=now(),decided_by=:reviewer WHERE id=:id"),
+                       {"status": data.decision, "reviewer": user["sub"], "id": approval_id})
+            audit_event("approval.decided", user["sub"], user["tenant"],
+                        {"approval_id": approval_id, "decision": data.decision, "action_type": row["action_type"]}, db=db)
+    if expired:
+        raise HTTPException(409, "Approval request has expired and can no longer be decided")
     return {"id": approval_id, "status": data.decision}
 
 @app.get(settings.api_prefix + "/audit/verify")
