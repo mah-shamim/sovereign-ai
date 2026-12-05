@@ -13,6 +13,7 @@ def upgrade():
       id VARCHAR(64) PRIMARY KEY,
       tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id),
       user_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reset_token_id VARCHAR(64) NOT NULL REFERENCES password_reset_tokens(id) ON DELETE CASCADE,
       payload_ciphertext BYTEA NOT NULL,
       expires_at TIMESTAMPTZ NOT NULL,
       status VARCHAR(16) NOT NULL DEFAULT 'queued'
