@@ -1,6 +1,6 @@
 services:
   api:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     env_file: .env
     environment:
@@ -24,7 +24,7 @@ services:
       clamav: {condition: service_started}
     restart: unless-stopped
   document-worker:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.ai.worker"]
     env_file: .env
@@ -38,7 +38,7 @@ services:
       ollama: {condition: service_started}
     restart: unless-stopped
   email-worker:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.services.email_worker"]
     env_file: .env
@@ -49,7 +49,7 @@ services:
       db: {condition: service_healthy}
     restart: unless-stopped
   frontend:
-    image: ${WEB_IMAGE:-docker.io/mahshamim/sovereign-ai-web:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}}
+    image: ${WEB_IMAGE:-docker.io/mahshamim/sovereign-ai-web}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./frontend
     environment:
       NUXT_PUBLIC_API_BASE: http://localhost:8000/api/v1
@@ -58,7 +58,7 @@ services:
     restart: unless-stopped
 
   quarantine-retention-worker:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.core.quarantine_retention"]
     env_file: .env
