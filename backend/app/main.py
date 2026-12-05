@@ -18,6 +18,7 @@ from app.core.security import (
 )
 from app.core.audit import audit_event
 from app.core.audit_verify import verify_audit_rows
+from app.core.audit_export_signature import sign_audit_export
 from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
 from app.core.password_reset import (
     request_keys, completion_key, record_attempts,
@@ -509,7 +510,7 @@ def export_audit_events(after_id: int = 0, limit: int = 250,
         item = dict(row)
         item["created_at"] = item["created_at"].isoformat() if item["created_at"] else None
         events.append(item)
-    return {
+    payload = {
         "format": "sovereign-ai-audit-export-v1",
         "tenant_id": user["tenant"],
         "after_id": after_id,
@@ -518,3 +519,12 @@ def export_audit_events(after_id: int = 0, limit: int = 250,
         "has_more": has_more,
         "next_after_id": events[-1]["id"] if has_more and events else None,
     }
+    if settings.audit_export_signing_private_key and settings.audit_export_signing_key_id:
+        try:
+            return sign_audit_export(
+                payload, settings.audit_export_signing_private_key,
+                settings.audit_export_signing_key_id,
+            )
+        except (ValueError, TypeError):
+            raise HTTPException(503, "Audit export signing is misconfigured")
+    return payload
