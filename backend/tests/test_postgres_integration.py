@@ -329,3 +329,29 @@ def test_banking_transaction_ingestion_is_idempotent_and_rejects_reference_reuse
     with db_session("rls-a") as db:
         assert db.execute(text("""SELECT count(*) FROM banking_transactions
           WHERE tenant_id='rls-a' AND external_ref=:ref"""), {"ref": external_ref}).scalar_one() == 1
+
+
+def test_approval_requests_expire_and_remain_tenant_scoped():
+    from uuid import uuid4
+    approval_id = str(uuid4())
+    with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO approval_requests
+          (id,tenant_id,requester_id,action_type,resource_type,resource_id,reason,expires_at)
+          VALUES (:id,'rls-a','user-a','test.action','test','resource-1','integration test',
+                  now()-interval '1 second')"""), {"id": approval_id})
+        row = db.execute(text("""SELECT status,expires_at FROM approval_requests
+          WHERE id=:id AND tenant_id='rls-a'"""), {"id": approval_id}).one()
+        assert row.status == "pending" and row.expires_at is not None
+        expired = db.execute(text("""UPDATE approval_requests SET status='expired'
+          WHERE id=:id AND tenant_id='rls-a' AND status='pending' AND expires_at<=now()
+          RETURNING id"""), {"id": approval_id}).first()
+        assert expired is not None
+        assert db.execute(text("SELECT status FROM approval_requests WHERE id=:id"),
+                          {"id": approval_id}).scalar_one() == "expired"
+        late_decision = db.execute(text("""UPDATE approval_requests SET status='approved'
+          WHERE id=:id AND tenant_id='rls-a' AND status='pending' AND expires_at>now()
+          RETURNING id"""), {"id": approval_id}).first()
+        assert late_decision is None
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM approval_requests WHERE id=:id"),
+                          {"id": approval_id}).scalar_one() == 0
