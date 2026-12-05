@@ -269,6 +269,7 @@ def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)
     temp = output.with_suffix(output.suffix + ".download")
+    snapshot_temp = output.with_suffix(output.suffix + ".snapshot.tmp")
     digest = hashlib.sha256()
     total = 0
     try:
@@ -290,10 +291,12 @@ def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
             raise OfficialSanctionsSourceError("publisher_file_empty")
         snapshot = parser(str(temp))
         snapshot["metadata"]["payload_sha256"] = digest.hexdigest()
-        temp.replace(output)
-        output.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+        snapshot_temp.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+        snapshot_temp.replace(output)
+        temp.unlink(missing_ok=True)
     except Exception:
         temp.unlink(missing_ok=True)
+        snapshot_temp.unlink(missing_ok=True)
         raise
     return {"source_id": source_id, "entry_count": snapshot["entry_count"],
             "payload_sha256": digest.hexdigest(), "output": str(output),
