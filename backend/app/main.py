@@ -527,5 +527,4 @@ def export_audit_events(after_id: int = 0, limit: int = 250,
             )
         except (ValueError, TypeError):
             raise HTTPException(503, "Audit export signing is misconfigured")
-    payload["signature"] = {"status": "unsigned", "reason": "signing_not_configured"}
     return payload
