@@ -22,6 +22,13 @@ def _key() -> bytes:
     return key
 
 
+def is_configured() -> bool:
+    try:
+        return len(_key()) == 32
+    except RuntimeError:
+        return False
+
+
 def encrypt_email_payload(message_id: str, tenant_id: str, payload: dict) -> bytes:
     nonce = os.urandom(12)
     aad = f"sovereign-ai:email-outbox:v1:{tenant_id}:{message_id}".encode()
