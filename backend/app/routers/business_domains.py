@@ -114,17 +114,34 @@ def create_transaction(data: TransactionCreate, user=Depends(require_permissions
             raise HTTPException(409, "Transactions cannot be recorded against an inactive account")
         if account["currency"] != data.currency:
             raise HTTPException(422, "Transaction currency must match the account currency")
-        db.execute(text("""INSERT INTO banking_transactions
+        inserted = db.execute(text("""INSERT INTO banking_transactions
           (id,tenant_id,account_id,external_ref,amount,currency,direction,occurred_at,channel,counterparty_ref,metadata,created_by)
-          VALUES (:id,:tenant,:account,:ref,:amount,:currency,:direction,:occurred,:channel,:counterparty,CAST(:metadata AS jsonb),:actor)"""),
+          VALUES (:id,:tenant,:account,:ref,:amount,:currency,:direction,:occurred,:channel,:counterparty,CAST(:metadata AS jsonb),:actor)
+          ON CONFLICT (tenant_id,external_ref) DO NOTHING
+          RETURNING id"""),
           {"id": tx_id, "tenant": user["tenant"], "account": data.account_id,
            "ref": data.external_ref, "amount": data.amount, "currency": data.currency,
            "direction": data.direction, "occurred": data.occurred_at,
            "channel": data.channel, "counterparty": data.counterparty_ref,
-           "metadata": __import__("json").dumps(data.metadata), "actor": user["sub"]})
+           "metadata": __import__("json").dumps(data.metadata), "actor": user["sub"]}).scalar_one_or_none()
+        if inserted is None:
+            replay_id = db.execute(text("""SELECT id FROM banking_transactions
+              WHERE tenant_id=:tenant AND external_ref=:ref
+                AND account_id=:account AND amount=:amount AND currency=:currency
+                AND direction=:direction AND occurred_at=:occurred AND channel=:channel
+                AND counterparty_ref IS NOT DISTINCT FROM :counterparty
+                AND metadata=CAST(:metadata AS jsonb)"""),
+              {"tenant": user["tenant"], "ref": data.external_ref, "account": data.account_id,
+               "amount": data.amount, "currency": data.currency, "direction": data.direction,
+               "occurred": data.occurred_at, "channel": data.channel,
+               "counterparty": data.counterparty_ref,
+               "metadata": __import__("json").dumps(data.metadata)}).scalar_one_or_none()
+            if replay_id is not None:
+                return {"id": replay_id, "status": "recorded", "idempotent_replay": True}
+            raise HTTPException(409, "External transaction reference already exists with different transaction data")
         audit_event("banking.transaction.recorded", user["sub"], user["tenant"],
                     {"transaction_id": tx_id, "account_id": data.account_id, "direction": data.direction}, db=db)
-    return {"id": tx_id, "status": "recorded"}
+    return {"id": tx_id, "status": "recorded", "idempotent_replay": False}
 
 @router.get("/banking/transactions")
 def list_transactions(limit: int = Query(default=100, ge=1, le=500),
