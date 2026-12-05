@@ -194,6 +194,7 @@ def test_password_reset_tokens_are_tenant_scoped_one_time_and_revoke_sessions():
         """), {"hash": digest}).mappings().first()
         assert row and row["tenant_id"] == tenant_id
         db.execute(text("SELECT set_config('app.tenant_id',:tenant,true)"), {"tenant": tenant_id})
+        db.execute(text("SELECT set_config('app.auth_lookup','false',true)"))
         consumed = db.execute(text("""
           UPDATE password_reset_tokens SET used_at=now()
           WHERE id=:id AND tenant_id=:tenant AND used_at IS NULL AND expires_at > now()
