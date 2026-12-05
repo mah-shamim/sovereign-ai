@@ -73,10 +73,13 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
             clauses.append(f"(primary_name ILIKE :{key} OR names::text ILIKE :{key})")
     for index, identifier in enumerate(identifiers):
         key = f"identifier_{index}"
+        type_key = f"identifier_type_{index}"
         params[key] = identifier["value"]
+        params[type_key] = identifier["type"]
         clauses.append(f"""EXISTS (
           SELECT 1 FROM jsonb_array_elements(identifiers) ident
           WHERE upper(ident->>'value')=upper(:{key})
+            AND (:{type_key}='unknown' OR upper(ident->>'type')=upper(:{type_key}))
         )""")
     params["limit"] = 300
     with db_session(user["tenant"]) as db:
@@ -90,19 +93,32 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
         """), params).mappings().all()
 
         candidates = []
-        requested_identifiers = {item["value"].casefold() for item in identifiers}
+        requested_identifiers = {(item["type"].casefold(), item["value"].casefold()) for item in identifiers}
         for row in rows:
-            name_values = [row["primary_name"]]
-            name_values.extend(item.get("value", "") for item in (row["names"] or []) if isinstance(item, dict))
-            exact_identifier = any(
-                str(item.get("value", "")).casefold() in requested_identifiers
-                for item in (row["identifiers"] or []) if isinstance(item, dict)
+            name_values = [(row["primary_name"], False)]
+            name_values.extend(
+                (item.get("value", ""), bool(item.get("is_low_quality", False)))
+                for item in (row["names"] or []) if isinstance(item, dict)
             )
-            best_name_score = max((name_similarity(query_name, candidate) for candidate in name_values), default=0.0) if query_name else 0.0
-            exact_name = query_name and any(normalize_name(query_name) == normalize_name(candidate) for candidate in name_values)
+            exact_identifier = any(
+                str(item.get("value", "")).casefold() == requested_value
+                and (requested_type == "unknown" or str(item.get("type", "unknown")).casefold() == requested_type)
+                for item in (row["identifiers"] or []) if isinstance(item, dict)
+                for requested_type, requested_value in requested_identifiers
+            )
+            scored_names = [
+                (name_similarity(query_name, candidate) * (0.70 if low_quality else 1.0), candidate, low_quality)
+                for candidate, low_quality in name_values if query_name and candidate
+            ]
+            best_name_score, matched_name, matched_low_quality = max(scored_names, default=(0.0, "", False))
+            exact_name = query_name and any(
+                not low_quality and normalize_name(query_name) == normalize_name(candidate)
+                for candidate, low_quality in name_values
+            )
             if not exact_identifier and not exact_name and best_name_score < 0.55:
                 continue
-            match_type = "exact_identifier" if exact_identifier else "exact_name" if exact_name else "possible_name"
+            match_type = ("exact_identifier" if exact_identifier else "exact_name" if exact_name
+                          else "low_quality_alias_candidate" if matched_low_quality else "possible_name")
             candidates.append({
                 "source_id": row["source_id"], "source_record_id": row["source_record_id"],
                 "entity_type": row["entity_type"], "primary_name": row["primary_name"],
@@ -112,7 +128,9 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
                 "legal_basis": row["legal_basis"], "effective_from": row["effective_from"],
                 "effective_to": row["effective_to"], "source_url": row["source_url"],
                 "source_updated_at": row["source_updated_at"],
-                "match_type": match_type, "name_similarity": round(best_name_score, 4),
+                "match_type": match_type, "matched_name": matched_name,
+                "matched_name_quality": "low" if matched_low_quality else "normal",
+                "name_similarity": round(best_name_score, 4),
             })
         candidates.sort(key=lambda item: (item["match_type"] != "exact_identifier",
                                           item["match_type"] != "exact_name",
@@ -121,7 +139,7 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
         outcome = "possible_match" if candidates else "no_match"
         digest = hashlib.sha256(json.dumps({
             "name": normalize_name(query_name),
-            "identifiers": sorted(value.casefold() for value in requested_identifiers),
+            "identifiers": sorted([list(item) for item in requested_identifiers]),
         }, sort_keys=True).encode()).hexdigest()
         db.execute(text("""
           INSERT INTO sanctions_screening_queries
