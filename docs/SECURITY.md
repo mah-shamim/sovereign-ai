@@ -58,8 +58,19 @@ Reset tokens are generated with a cryptographically secure random source; only S
 
 Requests are throttled in shared PostgreSQL state: 3 requests per email/IP key per hour and 10 completion attempts per source IP per hour. Only HMAC digests of normalized email/IP keys are stored. The application uses the ASGI client address; deployments behind proxies must configure trusted proxy handling at the edge and must not trust arbitrary client-supplied forwarding headers.
 
-Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `PASSWORD_RESET_URL` and optional paired `SMTP_USERNAME`/`SMTP_PASSWORD` using deployment secrets. SMTP uses STARTTLS by default; set `SMTP_USE_SSL=true` for implicit TLS. Production startup requires an HTTPS reset URL and SMTP host/from address. Never put credentials in source control. Delivery runs as a background task; failures are logged without token/address values and recorded as audit events where possible.
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `PASSWORD_RESET_URL` and optional paired `SMTP_USERNAME`/`SMTP_PASSWORD` using deployment secrets. SMTP uses STARTTLS by default; set `SMTP_USE_SSL=true` for implicit TLS. Production startup requires an HTTPS reset URL and SMTP host/from address. Never put credentials in source control. Password-reset messages are durably queued in the encrypted PostgreSQL outbox and delivered by the dedicated worker; see the Durable password-reset email outbox section below.
 
 The API does not reveal whether an email exists. A reset link is sent only for an active account and only when mail delivery is configured. The Nuxt console includes the reset form and reads the token from the configured frontend URL query string; no password-reset token is returned by the API. The app sets `Referrer-Policy: no-referrer`. Keep third-party analytics and assets off the reset screen, and serve the frontend from a trusted HTTPS origin.
 
 This flow does not replace breached-password screening, phishing-resistant MFA, independent security review, or production SMTP deliverability monitoring.
+
+
+## Durable password-reset email outbox
+
+Password-reset messages are written to the PostgreSQL `email_outbox` table in the same tenant-scoped transaction as the one-time reset token and audit event. The outbox stores only AES-256-GCM ciphertext for the recipient and reset URL; the dedicated `EMAIL_OUTBOX_ENCRYPTION_KEY` must be a base64-encoded 32-byte key and must not be reused for MFA or quarantine encryption. The table uses FORCE RLS and contains delivery state, retry metadata and expiry, not plaintext email addresses or bearer tokens.
+
+The `email-worker` Compose service claims work using `FOR UPDATE SKIP LOCKED`, retries transient SMTP failures with bounded exponential backoff (up to 8 attempts), reclaims stale worker leases, and stops delivery once the reset link expires. On sent, terminal-failed or expired messages, ciphertext is cleared. Error records store exception class names only; worker logs do not include recipient addresses, message bodies, tokens, or exception text.
+
+Delivery is **at-least-once**, not exactly-once: a worker crash after SMTP accepts a message but before the database marks it sent can result in a duplicate email. The reset token remains single-use. Monitor queued/failed counts and SMTP delivery externally; no email provider delivery guarantee is implied.
+
+Generate a dedicated key with `python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"`. Set `EMAIL_OUTBOX_ENCRYPTION_KEY` in `.env` / `.env.production` through a secrets manager, and set `EMAIL_OUTBOX_POLL_SECONDS` as desired. Alembic migration `0010_email_outbox` creates the table. Compose starts the worker independently from the API. Back up the key securely: losing it makes queued message payloads undecryptable; rotating it requires a planned versioned-key migration before removing the old key.

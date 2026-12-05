@@ -35,6 +35,16 @@ services:
       db: {condition: service_healthy}
       ollama: {condition: service_started}
     restart: unless-stopped
+  email-worker:
+    build: ./backend
+    command: ["python", "-m", "app.services.email_worker"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
+      EMAIL_OUTBOX_POLL_SECONDS: ${EMAIL_OUTBOX_POLL_SECONDS:-2}
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
   frontend:
     build: ./frontend
     environment:

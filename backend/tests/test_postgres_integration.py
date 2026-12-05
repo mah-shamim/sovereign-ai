@@ -14,7 +14,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
                 "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence",
-                "password_reset_tokens", "password_reset_attempts"}
+                "password_reset_tokens", "password_reset_attempts", "email_outbox"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -155,6 +155,33 @@ def test_quarantine_retention_rejects_untrusted_storage_keys(tmp_path):
         _evidence_path("../outside.sqa", evidence_id, str(tmp_path))
     with pytest.raises(ValueError):
         _evidence_path("other.sqa", evidence_id, str(tmp_path))
+
+
+def test_email_outbox_is_tenant_scoped_and_ciphertext_only():
+    from uuid import uuid4
+    message_id = str(uuid4())
+    token_id = str(uuid4())
+    ciphertext = bytes([1]) * 64
+    with db_session("rls-a") as db:
+        db.execute(text("""
+          INSERT INTO password_reset_tokens(id,tenant_id,user_id,token_hash,expires_at)
+          VALUES (:token,'rls-a','user-a',:hash,now()+interval '10 minutes')
+        """), {"token": token_id, "hash": "a" * 64})
+        db.execute(text("""
+          INSERT INTO email_outbox(id,tenant_id,user_id,reset_token_id,payload_ciphertext,expires_at)
+          VALUES (:id,'rls-a','user-a',:token,:payload,now()+interval '10 minutes')
+        """), {"id": message_id, "token": token_id, "payload": ciphertext})
+        row = db.execute(text("""
+          SELECT payload_ciphertext,status FROM email_outbox WHERE id=:id
+        """), {"id": message_id}).one()
+        assert bytes(row.payload_ciphertext) == ciphertext
+        assert row.status == "queued"
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM email_outbox WHERE id=:id"),
+                          {"id": message_id}).scalar_one() == 0
+    with db_session() as db:
+        assert db.execute(text("SELECT count(*) FROM email_outbox WHERE id=:id"),
+                          {"id": message_id}).scalar_one() == 0
 
 
 def test_password_reset_tokens_are_tenant_scoped_one_time_and_revoke_sessions():
