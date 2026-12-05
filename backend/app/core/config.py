@@ -18,6 +18,14 @@ class Settings:
     mfa_encryption_key: str = os.getenv("MFA_ENCRYPTION_KEY", "")
     mfa_encryption_keys: str = os.getenv("MFA_ENCRYPTION_KEYS", "")
     mfa_encryption_active_key_id: str = os.getenv("MFA_ENCRYPTION_ACTIVE_KEY_ID", "")
+    smtp_host: str = os.getenv("SMTP_HOST", "")
+    smtp_port: int = int(os.getenv("SMTP_PORT", "587"))
+    smtp_username: str = os.getenv("SMTP_USERNAME", "")
+    smtp_password: str = os.getenv("SMTP_PASSWORD", "")
+    smtp_from: str = os.getenv("SMTP_FROM", "")
+    smtp_use_ssl: bool = os.getenv("SMTP_USE_SSL", "false").lower() in {"1", "true", "yes"}
+    password_reset_url: str = os.getenv("PASSWORD_RESET_URL", "")
+    password_reset_minutes: int = int(os.getenv("PASSWORD_RESET_MINUTES", "30"))
     clamav_enabled: bool = os.getenv("CLAMAV_ENABLED", "false").lower() in {"1", "true", "yes"}
     clamav_host: str = os.getenv("CLAMAV_HOST", "clamav")
     clamav_port: int = int(os.getenv("CLAMAV_PORT", "3310"))
@@ -41,6 +49,12 @@ if settings.environment == "production":
         raise RuntimeError("Production requires POSTGRES_APP_PASSWORD (24+ characters).")
     if not settings.clamav_enabled:
         raise RuntimeError("Production requires CLAMAV_ENABLED=true; document uploads must be scanned.")
+    if not settings.smtp_host or not settings.smtp_from or not settings.password_reset_url.startswith("https://"):
+        raise RuntimeError("Production requires SMTP_HOST, SMTP_FROM and an HTTPS PASSWORD_RESET_URL.")
+    if bool(settings.smtp_username) != bool(settings.smtp_password):
+        raise RuntimeError("SMTP_USERNAME and SMTP_PASSWORD must be configured together.")
+    if not 5 <= settings.password_reset_minutes <= 60:
+        raise RuntimeError("PASSWORD_RESET_MINUTES must be between 5 and 60.")
     try:
         if settings.mfa_encryption_keys:
             import json

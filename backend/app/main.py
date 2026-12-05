@@ -3,9 +3,11 @@ from uuid import uuid4
 import json
 import hashlib
 import secrets
+import logging
+from urllib.parse import urlencode
 
 import pyotp
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -18,7 +20,12 @@ from app.core.security import (
 from app.core.audit import audit_event
 from app.core.audit_verify import verify_audit_rows
 from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
-from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn, RecoveryCodeRegenerateIn
+from app.core.password_reset import (
+    request_keys, completion_key, record_attempts,
+    REQUEST_LIMIT, COMPLETE_LIMIT,
+)
+from app.services.mailer import send_password_reset_email
+from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn, RecoveryCodeRegenerateIn, PasswordResetRequestIn, PasswordResetCompleteIn
 from app.ai.providers import provider
 from app.ai.rag import retrieve_async, build_rag_messages
 from app.services.risk import score_transaction
@@ -26,6 +33,7 @@ from app.routers.ai_platform import router as ai_platform_router
 from app.routers.business_domains import router as business_domains_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
+logger = logging.getLogger(__name__)
 app.include_router(ai_platform_router)
 app.include_router(business_domains_router)
 app.add_middleware(
@@ -67,6 +75,23 @@ def _session_pair(db, user):
            "hash": token_hash(refresh), "expires": expires})
     return {"access_token": issue_token(user["id"], user["role"], user["tenant_id"], session_id),
             "refresh_token": refresh, "token_type": "bearer", "expires_in": settings.access_token_minutes * 60}
+
+
+def _deliver_password_reset_email(email: str, token: str, user_id: str, tenant_id: str):
+    separator = "&" if "?" in settings.password_reset_url else "?"
+    reset_url = settings.password_reset_url + separator + urlencode({"token": token})
+    try:
+        send_password_reset_email(email, reset_url)
+    except Exception:
+        # Never log the address or bearer token. Delivery failure is auditable.
+        logger.warning("Password reset email delivery failed")
+        try:
+            with db_session(tenant_id) as db:
+                audit_event("auth.password_reset.email_delivery_failed", user_id, tenant_id,
+                            {"delivery": "failed"}, db=db)
+        except Exception:
+            logger.error("Could not record password reset delivery failure")
+
 
 @app.post(settings.api_prefix + "/auth/login")
 def login(data: LoginIn, request: Request):
@@ -135,6 +160,109 @@ def logout(user=Depends(current_user)):
                    {"id": user["sid"], "tenant": user["tenant"]})
         audit_event("auth.logout", user["sub"], user["tenant"], {}, db=db)
     return {"status": "logged_out"}
+
+
+@app.post(settings.api_prefix + "/auth/password/forgot", status_code=202)
+def request_password_reset(data: PasswordResetRequestIn, background_tasks: BackgroundTasks, request: Request):
+    """Always return the same response; account existence is never disclosed."""
+    client_ip = request.client.host if request.client else "unknown"
+    keys = request_keys(str(data.email), client_ip)
+    with db_session() as guard_db:
+        if record_attempts(guard_db, list(keys), REQUEST_LIMIT):
+            return {"message": "If the account exists, password reset instructions will be sent."}
+
+    # This is a narrowly scoped pre-auth lookup, analogous to login credential lookup.
+    with db_session(auth_lookup=True) as lookup_db:
+        row = lookup_db.execute(text("""
+            SELECT id,email,tenant_id,active FROM users
+            WHERE lower(email)=lower(:email)
+        """), {"email": str(data.email)}).mappings().first()
+
+    delivery_ready = bool(
+        settings.smtp_host and settings.smtp_from and settings.password_reset_url
+    )
+    if row and row["active"] and delivery_ready:
+        raw_token = secrets.token_urlsafe(32)
+        expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.password_reset_minutes)
+        with db_session(row["tenant_id"]) as db:
+            db.execute(text("""
+                UPDATE password_reset_tokens SET used_at=now()
+                WHERE tenant_id=:tenant AND user_id=:user AND used_at IS NULL
+            """), {"tenant": row["tenant_id"], "user": row["id"]})
+            db.execute(text("""
+                DELETE FROM password_reset_tokens
+                WHERE tenant_id=:tenant AND expires_at < now() - interval '1 day'
+            """), {"tenant": row["tenant_id"]})
+            db.execute(text("""
+                INSERT INTO password_reset_tokens
+                  (id,tenant_id,user_id,token_hash,expires_at)
+                VALUES (:id,:tenant,:user,:hash,:expires)
+            """), {"id": str(uuid4()), "tenant": row["tenant_id"], "user": row["id"],
+                   "hash": token_hash(raw_token), "expires": expires_at})
+            audit_event("auth.password_reset.requested", row["id"], row["tenant_id"],
+                        {"expires_in_minutes": settings.password_reset_minutes}, db=db)
+        background_tasks.add_task(
+            _deliver_password_reset_email, row["email"], raw_token, row["id"], row["tenant_id"]
+        )
+
+    return {"message": "If the account exists, password reset instructions will be sent."}
+
+
+@app.post(settings.api_prefix + "/auth/password/reset")
+def complete_password_reset(data: PasswordResetCompleteIn, request: Request):
+    client_ip = request.client.host if request.client else "unknown"
+    key = completion_key(client_ip)
+    with db_session() as guard_db:
+        if record_attempts(guard_db, [key], COMPLETE_LIMIT):
+            raise HTTPException(429, "Too many password reset attempts. Try again later.")
+
+    # auth_lookup permits token-hash lookup before the tenant is known. Tenant
+    # context is set immediately after resolving the one-time token.
+    with db_session(auth_lookup=True) as db:
+        row = db.execute(text("""
+            SELECT id,tenant_id,user_id FROM password_reset_tokens
+            WHERE token_hash=:hash AND used_at IS NULL AND expires_at > now()
+            FOR UPDATE
+        """), {"hash": token_hash(data.token)}).mappings().first()
+        if not row:
+            raise HTTPException(400, "Password reset link is invalid or expired.")
+
+        db.execute(text("SELECT set_config('app.tenant_id', :tenant, true)"),
+                   {"tenant": row["tenant_id"]})
+        # End the cross-tenant pre-auth lookup exception before any tenant writes.
+        db.execute(text("SELECT set_config('app.auth_lookup', 'false', true)"))
+        user = db.execute(text("""
+            SELECT id,active FROM users
+            WHERE id=:user AND tenant_id=:tenant FOR UPDATE
+        """), {"user": row["user_id"], "tenant": row["tenant_id"]}).mappings().first()
+        if not user or not user["active"]:
+            raise HTTPException(400, "Password reset link is invalid or expired.")
+
+        consumed = db.execute(text("""
+            UPDATE password_reset_tokens SET used_at=now()
+            WHERE id=:id AND tenant_id=:tenant AND used_at IS NULL AND expires_at > now()
+            RETURNING id
+        """), {"id": row["id"], "tenant": row["tenant_id"]}).first()
+        if not consumed:
+            raise HTTPException(400, "Password reset link is invalid or expired.")
+
+        db.execute(text("""
+            UPDATE users SET password_hash=:password
+            WHERE id=:user AND tenant_id=:tenant
+        """), {"password": hash_password(data.password), "user": row["user_id"],
+               "tenant": row["tenant_id"]})
+        db.execute(text("""
+            UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+            WHERE user_id=:user AND tenant_id=:tenant
+        """), {"user": row["user_id"], "tenant": row["tenant_id"]})
+        db.execute(text("""
+            UPDATE password_reset_tokens SET used_at=COALESCE(used_at,now())
+            WHERE user_id=:user AND tenant_id=:tenant AND used_at IS NULL
+        """), {"user": row["user_id"], "tenant": row["tenant_id"]})
+        audit_event("auth.password_reset.completed", row["user_id"], row["tenant_id"],
+                    {"sessions_revoked": True}, db=db)
+
+    return {"status": "password_reset", "message": "Password updated. Please sign in again."}
 
 @app.post(settings.api_prefix + "/auth/mfa/enroll")
 def mfa_enroll(user=Depends(current_user)):
