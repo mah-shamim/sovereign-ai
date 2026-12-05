@@ -84,8 +84,9 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
     params["limit"] = 300
     with db_session(user["tenant"]) as db:
         active_sources = db.execute(text("""
-          SELECT DISTINCT source_id FROM sanctions_source_snapshots
-          WHERE status='active' AND record_count>0 ORDER BY source_id
+          SELECT DISTINCT s.source_id FROM sanctions_source_snapshots s
+          JOIN sanctions_records r ON r.snapshot_id=s.id AND r.active=true
+          WHERE s.status='active' AND s.record_count>0 ORDER BY s.source_id
         """)).scalars().all()
         rows = db.execute(text("""
           SELECT id,source_id,source_record_id,entity_type,primary_name,names,identifiers,
