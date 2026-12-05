@@ -14,6 +14,9 @@ class FakeResult:
     def all(self):
         return self._rows
 
+    def first(self):
+        return self._rows[0] if self._rows else None
+
 
 class FakeDB:
     def __init__(self, rows=None):
@@ -25,7 +28,7 @@ class FakeDB:
         return FakeResult(self.rows)
 
 
-def test_password_reset_rate_limit_uses_hmac_keys_and_checks_window(monkeypatch):
+def test_password_reset_rate_limit_uses_hmac_keys_and_atomic_lockout(monkeypatch):
     from app.core import password_reset
 
     monkeypatch.setattr(password_reset, "settings", SimpleNamespace(jwt_secret="x" * 40))
@@ -40,19 +43,20 @@ def test_password_reset_rate_limit_uses_hmac_keys_and_checks_window(monkeypatch)
         "window_started_at": now - timedelta(minutes=5),
         "locked_until": now + timedelta(minutes=55),
     }])
-    assert password_reset.is_limited(db, [email_key], password_reset.REQUEST_LIMIT, now=now)
+    assert password_reset.record_attempts(db, [email_key], password_reset.REQUEST_LIMIT, now=now)
 
 
-def test_password_reset_attempts_are_upserted_with_bound_parameters(monkeypatch):
+def test_password_reset_attempts_are_atomically_upserted_with_bound_parameters(monkeypatch):
     from app.core import password_reset
 
     monkeypatch.setattr(password_reset, "settings", SimpleNamespace(jwt_secret="y" * 40))
     keys = password_reset.request_keys("user@example.test", "198.51.100.7")
     db = FakeDB()
-    password_reset.record_attempts(db, list(keys), password_reset.REQUEST_LIMIT)
+    assert not password_reset.record_attempts(db, list(keys), password_reset.REQUEST_LIMIT)
     assert len(db.calls) == 3
     upserts = [call for call in db.calls if "ON CONFLICT" in call[0]]
     assert len(upserts) == 2
+    assert all("RETURNING attempts,locked_until" in call[0] for call in upserts)
     assert {call[1]["key"] for call in upserts} == set(keys)
 
 
