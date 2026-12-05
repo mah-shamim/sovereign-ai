@@ -54,6 +54,9 @@ def _safe_url(value):
     if p.scheme != "https" or not p.hostname or p.username or p.password or p.port not in (None, 443):
         raise HTTPException(400, "OIDC endpoints must use HTTPS on port 443")
     host = p.hostname.rstrip(".").lower()
+    allowed_hosts = getattr(settings, "oidc_allowed_hosts", ())
+    if settings.environment == "production" and host not in allowed_hosts:
+        raise HTTPException(400, "OIDC host is not in the configured production allowlist")
     if host in {"localhost", "metadata.google.internal"} or host.endswith((".localhost", ".local", ".internal")):
         raise HTTPException(400, "Private OIDC hosts are forbidden")
     try:
