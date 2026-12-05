@@ -168,6 +168,7 @@ def request_password_reset(data: PasswordResetRequestIn, request: Request):
         raw_token = secrets.token_urlsafe(32)
         expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.password_reset_minutes)
         outbox_id = str(uuid4())
+        reset_token_id = str(uuid4())
         separator = "&" if "?" in settings.password_reset_url else "?"
         reset_url = settings.password_reset_url + separator + urlencode({"token": raw_token})
         encrypted_payload = encrypt_email_payload(
@@ -187,13 +188,15 @@ def request_password_reset(data: PasswordResetRequestIn, request: Request):
                 INSERT INTO password_reset_tokens
                   (id,tenant_id,user_id,token_hash,expires_at)
                 VALUES (:id,:tenant,:user,:hash,:expires)
-            """), {"id": str(uuid4()), "tenant": row["tenant_id"], "user": row["id"],
+            """), {"id": reset_token_id, "tenant": row["tenant_id"], "user": row["id"],
                    "hash": token_hash(raw_token), "expires": expires_at})
             db.execute(text("""
-                INSERT INTO email_outbox(id,tenant_id,user_id,payload_ciphertext,expires_at)
-                VALUES (:id,:tenant,:user,:payload,:expires)
+                INSERT INTO email_outbox
+                  (id,tenant_id,user_id,reset_token_id,payload_ciphertext,expires_at)
+                VALUES (:id,:tenant,:user,:token_id,:payload,:expires)
             """), {"id": outbox_id, "tenant": row["tenant_id"],
-                   "user": row["id"], "payload": encrypted_payload, "expires": expires_at})
+                   "user": row["id"], "token_id": reset_token_id,
+                   "payload": encrypted_payload, "expires": expires_at})
             audit_event("auth.password_reset.requested", row["id"], row["tenant_id"],
                         {"expires_in_minutes": settings.password_reset_minutes,
                          "email_outbox_id": outbox_id}, db=db)
