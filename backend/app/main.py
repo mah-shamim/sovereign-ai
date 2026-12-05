@@ -7,7 +7,7 @@ import logging
 from urllib.parse import urlencode
 
 import pyotp
-from fastapi import FastAPI, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
@@ -24,7 +24,7 @@ from app.core.password_reset import (
     request_keys, completion_key, record_attempts,
     REQUEST_LIMIT, COMPLETE_LIMIT,
 )
-from app.services.mailer import send_password_reset_email
+from app.services.email_outbox import encrypt_email_payload
 from app.models import LoginIn, RefreshIn, ChatIn, DocumentIn, TransactionIn, AlertDecision, ApprovalCreate, ApprovalDecision, MfaConfirmIn, RecoveryCodeRegenerateIn, PasswordResetRequestIn, PasswordResetCompleteIn
 from app.ai.providers import provider
 from app.ai.rag import retrieve_async, build_rag_messages
@@ -75,22 +75,6 @@ def _session_pair(db, user):
            "hash": token_hash(refresh), "expires": expires})
     return {"access_token": issue_token(user["id"], user["role"], user["tenant_id"], session_id),
             "refresh_token": refresh, "token_type": "bearer", "expires_in": settings.access_token_minutes * 60}
-
-
-def _deliver_password_reset_email(email: str, token: str, user_id: str, tenant_id: str):
-    separator = "&" if "?" in settings.password_reset_url else "?"
-    reset_url = settings.password_reset_url + separator + urlencode({"token": token})
-    try:
-        send_password_reset_email(email, reset_url)
-    except Exception:
-        # Never log the address or bearer token. Delivery failure is auditable.
-        logger.warning("Password reset email delivery failed")
-        try:
-            with db_session(tenant_id) as db:
-                audit_event("auth.password_reset.email_delivery_failed", user_id, tenant_id,
-                            {"delivery": "failed"}, db=db)
-        except Exception:
-            logger.error("Could not record password reset delivery failure")
 
 
 @app.post(settings.api_prefix + "/auth/login")
@@ -163,7 +147,7 @@ def logout(user=Depends(current_user)):
 
 
 @app.post(settings.api_prefix + "/auth/password/forgot", status_code=202)
-def request_password_reset(data: PasswordResetRequestIn, background_tasks: BackgroundTasks, request: Request):
+def request_password_reset(data: PasswordResetRequestIn, request: Request):
     """Always return the same response; account existence is never disclosed."""
     client_ip = request.client.host if request.client else "unknown"
     keys = request_keys(str(data.email), client_ip)
@@ -184,6 +168,13 @@ def request_password_reset(data: PasswordResetRequestIn, background_tasks: Backg
     if row and row["active"] and delivery_ready:
         raw_token = secrets.token_urlsafe(32)
         expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.password_reset_minutes)
+        outbox_id = str(uuid4())
+        separator = "&" if "?" in settings.password_reset_url else "?"
+        reset_url = settings.password_reset_url + separator + urlencode({"token": raw_token})
+        encrypted_payload = encrypt_email_payload(
+            outbox_id, str(row["tenant_id"]),
+            {"recipient": row["email"], "reset_url": reset_url},
+        )
         with db_session(row["tenant_id"]) as db:
             db.execute(text("""
                 UPDATE password_reset_tokens SET used_at=now()
@@ -199,11 +190,14 @@ def request_password_reset(data: PasswordResetRequestIn, background_tasks: Backg
                 VALUES (:id,:tenant,:user,:hash,:expires)
             """), {"id": str(uuid4()), "tenant": row["tenant_id"], "user": row["id"],
                    "hash": token_hash(raw_token), "expires": expires_at})
+            db.execute(text("""
+                INSERT INTO email_outbox(id,tenant_id,user_id,payload_ciphertext)
+                VALUES (:id,:tenant,:user,:payload)
+            """), {"id": outbox_id, "tenant": row["tenant_id"],
+                   "user": row["id"], "payload": encrypted_payload})
             audit_event("auth.password_reset.requested", row["id"], row["tenant_id"],
-                        {"expires_in_minutes": settings.password_reset_minutes}, db=db)
-        background_tasks.add_task(
-            _deliver_password_reset_email, row["email"], raw_token, row["id"], row["tenant_id"]
-        )
+                        {"expires_in_minutes": settings.password_reset_minutes,
+                         "email_outbox_id": outbox_id}, db=db)
 
     return {"message": "If the account exists, password reset instructions will be sent."}
 
