@@ -206,6 +206,10 @@ jobs:
     needs: [backend-tests, postgres-integration, frontend-build, frontend-browser-tests, security-scan]
     steps:
       - uses: actions/checkout@v7
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
       - name: Build backend image
         run: docker build --pull -t sovereign-ai-api:ci ./backend
       - name: Build frontend production image
