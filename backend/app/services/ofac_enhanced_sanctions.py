@@ -103,17 +103,25 @@ def _text(element) -> str:
 
 
 def _flatten(element, prefix: str = "") -> dict[str, list[str]]:
+    """Flatten leaf values with their complete parent path and preserve attributes."""
     fields: dict[str, list[str]] = {}
-    for child in element.iter():
-        if child is element:
-            continue
-        value = _text(child)
-        if not value:
-            continue
-        key = f"{prefix}.{_local(child)}" if prefix else _local(child)
-        fields.setdefault(key, []).append(value)
-        for attr, attr_value in child.attrib.items():
-            fields.setdefault(f"{key}.@{_local_attr(attr)}", []).append(attr_value)
+
+    def visit(node, parent_path: str = "") -> None:
+        path = f"{parent_path}.{_local(node)}" if parent_path else _local(node)
+        children = [child for child in node if isinstance(child.tag, str)]
+        if children:
+            for child in children:
+                visit(child, path)
+        else:
+            value = _text(node)
+            if value:
+                fields.setdefault(path, []).append(value)
+        for attr, attr_value in node.attrib.items():
+            fields.setdefault(f"{path}.@{_local_attr(attr)}", []).append(attr_value)
+
+    for child in element:
+        if isinstance(child.tag, str):
+            visit(child, prefix)
     return fields
 
 
