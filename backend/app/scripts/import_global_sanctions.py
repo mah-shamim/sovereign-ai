@@ -52,6 +52,7 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     ids = [item["source_record_id"] for item in normalized]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate_source_record_id")
+    metadata["importer_version"] = PARSER_VERSION
     snapshot_id = str(uuid4())
     source_updated = metadata.get("source_updated_at") or validation.get("data_as_of")
     if source_updated:
@@ -67,7 +68,7 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
               (id,source_id,status,source_updated_at,payload_sha256,record_count,parser_version,metadata)
               VALUES (:id,:source,'loading',:updated,:sha,:count,:parser,CAST(:metadata AS jsonb))
             """), {"id": snapshot_id, "source": source_id, "updated": source_updated,
-                   "sha": publisher_digest.lower(), "count": len(normalized), "parser": PARSER_VERSION,
+                   "sha": publisher_digest.lower(), "count": len(normalized), "parser": schema_version,
                    "metadata": json.dumps(metadata)})
             for item in normalized:
                 payload = item["payload"]
