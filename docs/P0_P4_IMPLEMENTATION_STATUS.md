@@ -117,3 +117,13 @@ Do not merge or deploy until the branch CI is green and the PR diff is reviewed.
 - Example: `python -m app.scripts.verify_audit_export export.json --public-key-base64 "$AUDIT_EXPORT_VERIFY_PUBLIC_KEY"`. Legacy unsigned exports require the explicit `--allow-unsigned` flag.
 - Keep the private key in a dedicated secret manager/KMS and distribute the public key through an independently authenticated channel. Rotate keys with overlapping trusted public keys and retain old public keys for historical exports.
 - This is signed export integrity, not external SIEM/WORM delivery, timestamp authority, key custody certification, or proof of immutable retention. Signing is optional until deployment operators configure the dedicated key.
+
+
+### P0 — durable external audit delivery outbox (PR workstream)
+- Every audit append now inserts a tenant-scoped delivery row in the same database transaction as the hash-chained audit event. A rollback therefore rolls back both records.
+- A dedicated Compose worker claims rows with PostgreSQL `FOR UPDATE SKIP LOCKED`, recovers stale leases, signs each event with the configured Ed25519 key, and sends JSON to an operator-configured HTTPS SIEM/WORM gateway.
+- Delivery requests include a stable `Idempotency-Key` derived from tenant and audit event. The gateway must deduplicate retries using this key.
+- Non-2xx/network failures use exponential backoff (capped at one hour); after 12 attempts the row becomes `dead`. Error storage/logging records exception classes/status only, not response bodies or event contents.
+- Configure `AUDIT_SIEM_WEBHOOK_URL`, `AUDIT_EXPORT_SIGNING_PRIVATE_KEY` and `AUDIT_EXPORT_SIGNING_KEY_ID` through deployment secrets. With no endpoint or signing key, the worker remains idle and rows accumulate for later delivery.
+- This is at-least-once delivery: a gateway may receive duplicates if the remote side accepted a request but the worker did not record the response. The receiver must verify Ed25519 signatures and deduplicate idempotency keys.
+- No vendor-specific SIEM adapter, receiver implementation, WORM retention policy, delivery SLA, alerting integration, or proof of immutable storage is included. Operators must monitor queued/dead row counts and protect signing keys.
