@@ -12,7 +12,7 @@ from app.core.audit import audit_event
 from app.core.db import db_session
 from app.core.security import require_permissions
 from app.services.global_sanctions_registry import list_sources
-from app.services.sanctions_screening import name_similarity, normalize_name
+from app.services.sanctions_screening import entity_type_matches, name_similarity, normalize_name
 
 router = APIRouter(prefix="/api/v1/sanctions", tags=["Global Sanctions"])
 
@@ -81,6 +81,7 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
           WHERE upper(ident->>'value')=upper(:{key})
             AND (:{type_key}='unknown' OR upper(ident->>'type')=upper(:{type_key}))
         )""")
+    params["subject_type"] = data.subject_type
     params["limit"] = 300
     with db_session(user["tenant"]) as db:
         active_sources = db.execute(text("""
@@ -93,13 +94,15 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
                  jurisdiction,list_id,programme,measures,legal_basis,effective_from,effective_to,
                  source_url,source_updated_at,snapshot_id
           FROM sanctions_records
-          WHERE active=true AND (""" + " OR ".join(clauses) + """)
+          WHERE active=true AND entity_type=:subject_type AND (""" + " OR ".join(clauses) + """)
           ORDER BY source_id,primary_name LIMIT :limit
         """), params).mappings().all()
 
         candidates = []
         requested_identifiers = {(item["type"].casefold(), item["value"].casefold()) for item in identifiers}
         for row in rows:
+            if not entity_type_matches(data.subject_type, row["entity_type"]):
+                continue
             name_values = [(row["primary_name"], False)]
             name_values.extend(
                 (item.get("value", ""), bool(item.get("is_low_quality", False)))
