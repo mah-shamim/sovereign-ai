@@ -15,9 +15,10 @@ def canonical_export_bytes(payload: dict) -> bytes:
 def sign_audit_export(payload: dict, private_key_b64: str, key_id: str) -> dict:
     if not key_id or len(key_id) > 128:
         raise ValueError("A non-empty signing key id (max 128 chars) is required")
-    key = Ed25519PrivateKey.from_private_bytes(base64.b64decode(private_key_b64, validate=True))
-    if len(base64.b64decode(private_key_b64, validate=True)) != 32:
+    raw_key = base64.b64decode(private_key_b64, validate=True)
+    if len(raw_key) != 32:
         raise ValueError("Ed25519 private key must decode to exactly 32 bytes")
+    key = Ed25519PrivateKey.from_private_bytes(raw_key)
     message = canonical_export_bytes(payload)
     signed = dict(payload)
     signed["signature"] = {
