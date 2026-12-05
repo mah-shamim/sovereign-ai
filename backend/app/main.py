@@ -3,7 +3,6 @@ from uuid import uuid4
 import json
 import hashlib
 import secrets
-import logging
 from urllib.parse import urlencode
 
 import pyotp
@@ -33,7 +32,6 @@ from app.routers.ai_platform import router as ai_platform_router
 from app.routers.business_domains import router as business_domains_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
-logger = logging.getLogger(__name__)
 app.include_router(ai_platform_router)
 app.include_router(business_domains_router)
 app.add_middleware(
