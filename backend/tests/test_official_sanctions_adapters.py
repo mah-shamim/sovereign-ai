@@ -1,0 +1,82 @@
+import csv
+
+import pytest
+
+from app.services.official_sanctions_adapters import (
+    OfficialSanctionsSourceError, parse_uk_sanctions_csv, parse_un_consolidated_xml,
+)
+
+
+def test_un_xml_parser_preserves_reference_regime_alias_quality_and_document_id(tmp_path):
+    xml = tmp_path / "un.xml"
+    xml.write_text("""<?xml version="1.0"?>
+    <CONSOLIDATED_LIST dateGenerated="2026-12-01">
+      <INDIVIDUALS><INDIVIDUAL>
+        <DATAID>42</DATAID><FIRST_NAME>Jane</FIRST_NAME><SECOND_NAME>Example</SECOND_NAME>
+        <UN_LIST_TYPE>Al-Qaida</UN_LIST_TYPE><REFERENCE_NUMBER>QDi.001</REFERENCE_NUMBER>
+        <LISTED_ON>2020-01-01</LISTED_ON>
+        <INDIVIDUAL_ALIAS><QUALITY>Good</QUALITY><ALIAS_NAME>Jane E</ALIAS_NAME></INDIVIDUAL_ALIAS>
+        <INDIVIDUAL_ALIAS><QUALITY>Low</QUALITY><ALIAS_NAME>J E</ALIAS_NAME></INDIVIDUAL_ALIAS>
+        <INDIVIDUAL_DOCUMENT><TYPE>Passport</TYPE><NUMBER>P-123</NUMBER><ISSUING_COUNTRY>BD</ISSUING_COUNTRY></INDIVIDUAL_DOCUMENT>
+      </INDIVIDUAL></INDIVIDUALS>
+      <ENTITIES><ENTITY><FIRST_NAME>Example Group</FIRST_NAME><REFERENCE_NUMBER>QDe.002</REFERENCE_NUMBER>
+        <UN_LIST_TYPE>Al-Qaida</UN_LIST_TYPE></ENTITY></ENTITIES>
+    </CONSOLIDATED_LIST>""", encoding="utf-8")
+    snapshot = parse_un_consolidated_xml(str(xml))
+    assert snapshot["entry_count"] == 2
+    person = snapshot["entries"][0]
+    assert person["source_id"] == "QDi.001"
+    assert person["programme"] == "Al-Qaida"
+    assert person["identifiers"][0]["value"] == "P-123"
+    assert any(name["is_low_quality"] for name in person["names"])
+
+
+def test_un_xml_parser_rejects_doctype(tmp_path):
+    xml = tmp_path / "xxe.xml"
+    xml.write_text("""<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]>
+    <CONSOLIDATED_LIST><INDIVIDUALS><INDIVIDUAL><FIRST_NAME>&e;</FIRST_NAME>
+    <REFERENCE_NUMBER>QDi.1</REFERENCE_NUMBER></INDIVIDUAL></INDIVIDUALS></CONSOLIDATED_LIST>""",
+    encoding="utf-8")
+    with pytest.raises(OfficialSanctionsSourceError):
+        parse_un_consolidated_xml(str(xml))
+
+
+def test_uk_csv_parser_groups_unique_id_and_preserves_alias_quality_identifiers(tmp_path):
+    path = tmp_path / "uk.csv"
+    headers = [
+        "Unique ID", "Name 6", "Name 1", "Name 2", "Name 3", "Name 4", "Name 5",
+        "Name type", "Alias strength", "Name non-latin script", "Regime Name",
+        "Individual, Entity, Ship", "Sanctions Imposed", "Last Updated",
+        "Date Designated", "D.O.B", "Nationality(/ies)", "National Identifier number",
+        "Passport number", "IMO number", "UN Reference Number", "Address Line 1",
+        "Other Information", "UK Statement of Reasons",
+    ]
+    rows = [
+        {"Unique ID": "JJS0001", "Name 6": "Example", "Name 1": "Jane", "Name type": "Primary Name",
+         "Individual, Entity, Ship": "Individual", "Regime Name": "Global Human Rights",
+         "Sanctions Imposed": "Asset freeze", "Last Updated": "2026-12-01",
+         "Date Designated": "01/01/2024", "D.O.B": "01/02/1980",
+         "Passport number": "P123", "Name non-latin script": "জেন"},
+        {"Unique ID": "JJS0001", "Name 6": "Alias Example", "Name type": "Alias",
+         "Alias strength": "Low quality", "Individual, Entity, Ship": "Individual",
+         "Regime Name": "Global Human Rights", "Last Updated": "2026-12-01"},
+    ]
+    with path.open("w", encoding="utf-8-sig", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=headers)
+        writer.writeheader()
+        writer.writerows(rows)
+    snapshot = parse_uk_sanctions_csv(str(path))
+    assert snapshot["entry_count"] == 1
+    entry = snapshot["entries"][0]
+    assert entry["source_id"] == "JJS0001"
+    assert entry["primary_name"] == "Jane Example"
+    assert entry["identifiers"][0]["type"] == "passport"
+    assert any(item["is_low_quality"] for item in entry["names"])
+    assert entry["effective_from"] == "2024-01-01"
+
+
+def test_uk_csv_parser_rejects_unexpected_header(tmp_path):
+    path = tmp_path / "bad.csv"
+    path.write_text("id,name\n1,test\n", encoding="utf-8")
+    with pytest.raises(OfficialSanctionsSourceError, match="uk_csv_required_columns_missing"):
+        parse_uk_sanctions_csv(str(path))
