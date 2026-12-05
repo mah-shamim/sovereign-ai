@@ -46,3 +46,12 @@ class MfaConfirmIn(BaseModel):
 
 class RecoveryCodeRegenerateIn(BaseModel):
     password: str = Field(min_length=12, max_length=200)
+
+
+class PasswordResetRequestIn(BaseModel):
+    email: EmailStr
+
+
+class PasswordResetCompleteIn(BaseModel):
+    token: str = Field(min_length=32, max_length=500)
+    password: str = Field(min_length=12, max_length=200)
