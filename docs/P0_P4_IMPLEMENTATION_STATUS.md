@@ -109,3 +109,11 @@ Do not merge or deploy until the branch CI is green and the PR diff is reviewed.
 - Added a portable verifier and CLI (`python -m app.scripts.verify_audit_export export.json`) that checks event digests and chain continuity without database access.
 - Legacy unhashed prefixes are reported as `legacy_only`; tampered payloads and chain breaks fail verification.
 - This provides a portable export and independent offline integrity check, but does **not** itself deliver records to an external SIEM/WORM destination, digitally sign exports, or prove immutable retention. Operators must securely transfer exports and preserve a trusted chain anchor outside this database.
+
+
+### P0 — signed portable audit export manifests (PR workstream)
+- The audit export endpoint now optionally signs the complete canonical export page with Ed25519 when `AUDIT_EXPORT_SIGNING_PRIVATE_KEY` (base64-encoded 32-byte raw private key) and `AUDIT_EXPORT_SIGNING_KEY_ID` are configured.
+- The export carries algorithm, key id, SHA-256 payload digest and detached Ed25519 signature. The offline verifier checks both the existing event hash chain and the manifest signature when given the trusted base64 public key.
+- Example: `python -m app.scripts.verify_audit_export export.json --public-key-base64 "$AUDIT_EXPORT_VERIFY_PUBLIC_KEY"`. Legacy unsigned exports require the explicit `--allow-unsigned` flag.
+- Keep the private key in a dedicated secret manager/KMS and distribute the public key through an independently authenticated channel. Rotate keys with overlapping trusted public keys and retain old public keys for historical exports.
+- This is signed export integrity, not external SIEM/WORM delivery, timestamp authority, key custody certification, or proof of immutable retention. Signing is optional until deployment operators configure the dedicated key.
