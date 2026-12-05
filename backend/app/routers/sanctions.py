@@ -94,7 +94,7 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
                  jurisdiction,list_id,programme,measures,legal_basis,effective_from,effective_to,
                  source_url,source_updated_at,snapshot_id
           FROM sanctions_records
-          WHERE active=true AND entity_type=:subject_type AND (""" + " OR ".join(clauses) + """)
+          WHERE active=true AND (entity_type=:subject_type OR (:subject_type='other' AND entity_type='unknown')) AND (""" + " OR ".join(clauses) + """)
           ORDER BY source_id,primary_name LIMIT :limit
         """), params).mappings().all()
 
