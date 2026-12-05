@@ -140,6 +140,15 @@ def _entry_name_candidates(element) -> list[dict]:
         if not value:
             continue
         attrs = {_local_attr(k): v for k, v in node.attrib.items()}
+        # Enhanced XML may put isLowQuality on a containing <name>/<alias>
+        # element while the actual text is nested in <namePart>.
+        if tag == "namepart" and "isLowQuality" not in attrs:
+            for ancestor in node.iterancestors():
+                if _local(ancestor).lower() in {"name", "alias"}:
+                    ancestor_attrs = {_local_attr(k): v for k, v in ancestor.attrib.items()}
+                    if "isLowQuality" in ancestor_attrs:
+                        attrs["isLowQuality"] = ancestor_attrs["isLowQuality"]
+                    break
         names.append({
             "value": value,
             "element": _local(node),
