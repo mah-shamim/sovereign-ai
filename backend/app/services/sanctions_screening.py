@@ -47,7 +47,19 @@ def normalize_import_entry(source_id: str, entry: dict, source_url: str = "") ->
         raise ValueError("primary_name_required")
     if not any(n["value"] == primary for n in names):
         names.insert(0, {"value": primary, "type": "primary", "is_low_quality": False})
-    identifiers = entry.get("identifiers") or []
+    identifiers = entry.get("identifiers")
+    if identifiers is None:
+        identifiers = []
+        # OFAC Enhanced XML parser exposes typed features as parallel path arrays.
+        fields = entry.get("fields") if isinstance(entry.get("fields"), dict) else {}
+        feature_types = fields.get("feature.@featureTypeId", [])
+        feature_values = fields.get("feature.value", [])
+        if isinstance(feature_types, list) and isinstance(feature_values, list):
+            identifiers = [
+                {"type": feature_type, "value": feature_value}
+                for feature_type, feature_value in zip(feature_types, feature_values)
+                if feature_type and feature_value
+            ]
     if not isinstance(identifiers, list):
         raise ValueError("identifiers_must_be_list")
     clean_identifiers = []
@@ -67,8 +79,10 @@ def normalize_import_entry(source_id: str, entry: dict, source_url: str = "") ->
         "identifiers": clean_identifiers,
         "entity_type": str(entry.get("entity_type") or "unknown")[:40],
         "jurisdiction": str(entry.get("jurisdiction") or "")[:16],
-        "list_id": str(entry.get("list_id") or entry.get("sanctions_list") or "")[:160],
-        "programme": str(entry.get("programme") or entry.get("program") or entry.get("sanctions_type") or "")[:2000],
+        "list_id": str(entry.get("list_id") or entry.get("sanctions_list")
+                       or "; ".join(str(value) for value in entry.get("sanctions_lists", []) if value))[:160],
+        "programme": str(entry.get("programme") or entry.get("program") or entry.get("sanctions_type")
+                         or "; ".join(str(value) for value in entry.get("sanctions_types", []) if value))[:2000],
         "measures": entry.get("measures") if isinstance(entry.get("measures"), list) else [],
         "legal_basis": entry.get("legal_basis") if isinstance(entry.get("legal_basis"), list) else [],
         "effective_from": entry.get("effective_from"),
