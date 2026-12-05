@@ -110,10 +110,15 @@ def main():
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
     poll = max(1.0, float(os.getenv("EMAIL_OUTBOX_POLL_SECONDS", "2")))
     while True:
-        job = claim_email()
-        if job:
-            process_email(job)
-        else:
+        try:
+            job = claim_email()
+            if job:
+                process_email(job)
+            else:
+                time.sleep(poll)
+        except Exception as exc:
+            # Keep the service alive during database restarts/migrations.
+            log.warning("Email outbox poll failed: error_type=%s", type(exc).__name__)
             time.sleep(poll)
 
 
