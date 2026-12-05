@@ -231,7 +231,7 @@ def parse_uk_sanctions_csv(path: str) -> dict:
         if not primary_name:
             continue
         entries.append({
-            "source_id": unique_id, "entity_type": entity_type, "names": names,
+            "source_id": unique_id, "primary_name": primary_name, "entity_type": entity_type, "names": names,
             "identifiers": identifiers, "jurisdiction": "UK", "list_id": unique_id,
             "programme": "; ".join(dict.fromkeys(regimes)),
             "measures": list(dict.fromkeys(measures)),
