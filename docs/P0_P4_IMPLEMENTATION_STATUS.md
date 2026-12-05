@@ -102,3 +102,10 @@ Do not merge or deploy until the branch CI is green and the PR diff is reviewed.
 - Decision processing locks the tenant-scoped request, enforces maker-checker, and refuses decisions after expiry. The first attempted late decision transitions the request to `expired` and appends an audit event.
 - Expiry is surfaced in approval list responses and indexed for pending-request operational queries.
 - This is single-reviewer maker-checker with expiry, not multi-approver quorum, configurable action-specific policy, or automated background expiry scheduling.
+
+
+### P0 — portable audit export and offline verification (PR workstream)
+- Added a permission-gated, tenant-scoped paginated audit export endpoint. Pages are bounded to 500 events and include a chain anchor for continuation verification.
+- Added a portable verifier and CLI (`python -m app.scripts.verify_audit_export export.json`) that checks event digests and chain continuity without database access.
+- Legacy unhashed prefixes are reported as `legacy_only`; tampered payloads and chain breaks fail verification.
+- This provides a portable export and independent offline integrity check, but does **not** itself deliver records to an external SIEM/WORM destination, digitally sign exports, or prove immutable retention. Operators must securely transfer exports and preserve a trusted chain anchor outside this database.
