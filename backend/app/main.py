@@ -479,3 +479,42 @@ def audit_events(limit: int = 100, user=Depends(require_permissions("audit.read"
             FROM audit_events WHERE tenant_id=:tenant ORDER BY id DESC LIMIT :limit
         """), {"tenant": user["tenant"], "limit": limit}).mappings().all()
     return {"items": [dict(row) for row in rows]}
+
+@app.get(settings.api_prefix + "/audit/export")
+def export_audit_events(after_id: int = 0, limit: int = 250,
+                        user=Depends(require_permissions("audit.read"))):
+    """Export a bounded, tenant-scoped page with a verifiable chain anchor."""
+    if after_id < 0:
+        raise HTTPException(422, "after_id must be zero or greater")
+    if limit < 1 or limit > 500:
+        raise HTTPException(422, "limit must be between 1 and 500")
+    with db_session(user["tenant"]) as db:
+        anchor = None
+        if after_id:
+            anchor = db.execute(text("""
+                SELECT event_hash FROM audit_events
+                WHERE tenant_id=:tenant AND id<=:after_id
+                ORDER BY id DESC LIMIT 1
+            """), {"tenant": user["tenant"], "after_id": after_id}).scalar()
+        rows = db.execute(text("""
+            SELECT id,tenant_id,actor,action,details,previous_hash,event_hash,request_id,created_at
+            FROM audit_events WHERE tenant_id=:tenant AND id>:after_id
+            ORDER BY id ASC LIMIT :fetch_limit
+        """), {"tenant": user["tenant"], "after_id": after_id,
+               "fetch_limit": limit + 1}).mappings().all()
+    has_more = len(rows) > limit
+    page = rows[:limit]
+    events = []
+    for row in page:
+        item = dict(row)
+        item["created_at"] = item["created_at"].isoformat() if item["created_at"] else None
+        events.append(item)
+    return {
+        "format": "sovereign-ai-audit-export-v1",
+        "tenant_id": user["tenant"],
+        "after_id": after_id,
+        "chain_anchor": anchor,
+        "events": events,
+        "has_more": has_more,
+        "next_after_id": events[-1]["id"] if has_more and events else None,
+    }
