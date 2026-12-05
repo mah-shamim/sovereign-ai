@@ -54,7 +54,8 @@ def record_attempts(db, key_hashes: list[str], limit: int, now=None) -> bool:
               THEN :now + interval '1 hour'
               ELSE NULL END,
             updated_at=:now
-        """).returning(text("attempts"), text("locked_until")), {"key": key_hash, "now": now, "limit": limit}).mappings().first()
+          RETURNING attempts,locked_until
+        """), {"key": key_hash, "now": now, "limit": limit}).mappings().first()
         if row and (row["attempts"] > limit or (row["locked_until"] and row["locked_until"] > now)):
             limited = True
     return limited
