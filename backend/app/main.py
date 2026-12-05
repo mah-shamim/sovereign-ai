@@ -191,6 +191,10 @@ def request_password_reset(data: PasswordResetRequestIn, background_tasks: Backg
                 WHERE tenant_id=:tenant AND user_id=:user AND used_at IS NULL
             """), {"tenant": row["tenant_id"], "user": row["id"]})
             db.execute(text("""
+                DELETE FROM password_reset_tokens
+                WHERE tenant_id=:tenant AND expires_at < now() - interval '1 day'
+            """), {"tenant": row["tenant_id"]})
+            db.execute(text("""
                 INSERT INTO password_reset_tokens
                   (id,tenant_id,user_id,token_hash,expires_at)
                 VALUES (:id,:tenant,:user,:hash,:expires)
