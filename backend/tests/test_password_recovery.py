@@ -50,9 +50,10 @@ def test_password_reset_attempts_are_upserted_with_bound_parameters(monkeypatch)
     keys = password_reset.request_keys("user@example.test", "198.51.100.7")
     db = FakeDB()
     password_reset.record_attempts(db, list(keys), password_reset.REQUEST_LIMIT)
-    assert len(db.calls) == 2
-    assert all("ON CONFLICT" in call[0] for call in db.calls)
-    assert {call[1]["key"] for call in db.calls} == set(keys)
+    assert len(db.calls) == 3
+    upserts = [call for call in db.calls if "ON CONFLICT" in call[0]]
+    assert len(upserts) == 2
+    assert {call[1]["key"] for call in upserts} == set(keys)
 
 
 def test_password_reset_email_uses_starttls_and_never_returns_token(monkeypatch):
