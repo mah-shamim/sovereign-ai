@@ -160,12 +160,17 @@ def test_quarantine_retention_rejects_untrusted_storage_keys(tmp_path):
 def test_email_outbox_is_tenant_scoped_and_ciphertext_only():
     from uuid import uuid4
     message_id = str(uuid4())
+    token_id = str(uuid4())
     ciphertext = bytes([1]) * 64
     with db_session("rls-a") as db:
         db.execute(text("""
-          INSERT INTO email_outbox(id,tenant_id,user_id,payload_ciphertext,expires_at)
-          VALUES (:id,'rls-a','user-a',:payload,now()+interval '10 minutes')
-        """), {"id": message_id, "payload": ciphertext})
+          INSERT INTO password_reset_tokens(id,tenant_id,user_id,token_hash,expires_at)
+          VALUES (:token,'rls-a','user-a',:hash,now()+interval '10 minutes')
+        """), {"token": token_id, "hash": "a" * 64})
+        db.execute(text("""
+          INSERT INTO email_outbox(id,tenant_id,user_id,reset_token_id,payload_ciphertext,expires_at)
+          VALUES (:id,'rls-a','user-a',:token,:payload,now()+interval '10 minutes')
+        """), {"id": message_id, "token": token_id, "payload": ciphertext})
         row = db.execute(text("""
           SELECT payload_ciphertext,status FROM email_outbox WHERE id=:id
         """), {"id": message_id}).one()
