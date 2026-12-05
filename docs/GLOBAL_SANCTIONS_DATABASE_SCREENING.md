@@ -17,6 +17,7 @@ Example:
 ```json
 {
   "source": "UN_SC_CONSOLIDATED",
+  "schema_version": "un-consolidated-xml-v1",
   "validation": {"valid": true},
   "entry_count": 1,
   "entries": [{
