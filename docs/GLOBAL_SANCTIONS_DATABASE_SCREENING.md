@@ -38,8 +38,11 @@ export SANCTIONS_IMPORT_DATABASE_URL='postgresql+psycopg://<dedicated-import-rol
 python -m app.scripts.import_global_sanctions --source UN_SC_CONSOLIDATED --snapshot /secure/path/normalized-un.json
 ```
 
-Provision a dedicated importer database role outside the app, with only the required DML privileges:
+Provision a dedicated importer database role outside the app, with only the required DML privileges. The two sanctions reference tables are shared public-reference data (not tenant-owned), so their protection is table-level least privilege: the API runtime role receives SELECT only and the importer role receives SELECT/INSERT/UPDATE only.
 ```sql
+CREATE ROLE sanctions_importer LOGIN PASSWORD '<managed-secret>';
+GRANT CONNECT ON DATABASE <database_name> TO sanctions_importer;
+GRANT USAGE ON SCHEMA public TO sanctions_importer;
 GRANT SELECT, INSERT, UPDATE ON sanctions_source_snapshots, sanctions_records TO sanctions_importer;
 ```
 Do not use `sovereign_app`, a superuser, or migration credentials for routine ingestion. Keep the import credential out of source control and CI logs. The importer is deliberately separated from public HTTP endpoints.
