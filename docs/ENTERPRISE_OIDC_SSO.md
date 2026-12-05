@@ -28,3 +28,11 @@ Set OIDC_ENCRYPTION_KEY and OIDC_CALLBACK_URL in the API environment. Never reus
 
 ## Limitations
 No SAML, JIT provisioning, IdP-initiated flow, group/role mapping or automatic MFA enrollment. Users must be provisioned and have local TOTP MFA enabled. The API callback returns JSON for the frontend to consume; never place bearer tokens in URLs or logs. Public-IP checks reduce SSRF exposure; production egress controls and DNS-pinning defenses remain recommended. Apply migration only through reviewed deployment.
+
+
+## MFA replay hardening (migration 0012)
+- Every OIDC MFA challenge is stored by hash, tenant/user-bound, expires after five minutes, and can be consumed once.
+- Each challenge permits at most five failed attempts; the fifth failure locks the challenge.
+- TOTP acceptance atomically advances users.mfa_last_totp_counter, preventing reuse of a valid time-step code in a later SSO challenge.
+- Recovery codes remain single-use through atomic delete/returning.
+- The application now requires a production OIDC_ALLOWED_HOSTS exact hostname allowlist whenever OIDC is configured. This reduces SSRF surface but is not a substitute for network egress filtering and DNS-pinning protections at the infrastructure layer.

@@ -38,3 +38,41 @@ def test_oidc_discovery_requires_exact_issuer(monkeypatch):
       "token_endpoint":"https://idp.example.test/token","jwks_uri":"https://idp.example.test/jwks",
       "response_types_supported":["code"]})
     with pytest.raises(Exception): sso._discovery("https://idp.example.test")
+
+from datetime import datetime, timezone
+import pyotp
+
+
+def test_totp_counter_identifies_current_code_and_rejects_invalid():
+    from app.routers import sso
+    now = datetime(2026, 12, 6, 12, 0, 0, tzinfo=timezone.utc)
+    secret = pyotp.random_base32()
+    totp = pyotp.TOTP(secret)
+    counter = totp.timecode(now)
+    code = totp.generate_otp(counter)
+    assert sso._totp_counter(secret, code, now) == counter
+    assert sso._totp_counter(secret, "000000", now) is None
+
+
+def test_totp_counter_rejects_codes_outside_valid_window():
+    from app.routers import sso
+    now = datetime(2026, 12, 6, 12, 0, 0, tzinfo=timezone.utc)
+    secret = pyotp.random_base32()
+    totp = pyotp.TOTP(secret)
+    old_counter = totp.timecode(now) - 2
+    assert sso._totp_counter(secret, totp.generate_otp(old_counter), now) is None
+
+
+def test_mfa_request_accepts_single_factor_field():
+    from app.routers.sso import MfaIn
+    assert MfaIn(challenge="x" * 24, otp="123456")
+    assert MfaIn(challenge="x" * 24, recovery_code="recovery-code-123")
+
+
+def test_mfa_request_rejects_missing_or_multiple_methods():
+    from app.routers.sso import MfaIn
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        MfaIn(challenge="x" * 24)
+    with pytest.raises(ValidationError):
+        MfaIn(challenge="x" * 24, otp="123456", recovery_code="recovery-code-123")
