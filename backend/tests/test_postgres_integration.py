@@ -14,7 +14,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
                 "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence",
-                "password_reset_tokens", "password_reset_attempts", "email_outbox"}
+                "password_reset_tokens", "password_reset_attempts", "email_outbox", "oidc_mfa_challenges"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -248,3 +248,43 @@ def test_password_reset_tokens_are_tenant_scoped_one_time_and_revoke_sessions():
                        {"id": user_id}).scalar_one())
         assert db.execute(text("SELECT revoked_at FROM user_sessions WHERE id=:id"),
                           {"id": session_id}).scalar_one() is not None
+
+
+def test_oidc_mfa_challenge_is_tenant_scoped_limited_and_single_use():
+    import hashlib
+    from uuid import uuid4
+    challenge_id = str(uuid4())
+    challenge = "opaque-oidc-mfa-challenge-" + str(uuid4())
+    digest = hashlib.sha256(challenge.encode()).hexdigest()
+    with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO oidc_mfa_challenges
+          (id,tenant_id,user_id,challenge_hash,expires_at)
+          VALUES (:id,'rls-a','user-a',:hash,now()+interval '5 minutes')"""),
+          {"id":challenge_id,"hash":digest})
+        db.execute(text("""UPDATE oidc_mfa_challenges SET attempts=attempts+1,
+          used_at=CASE WHEN attempts+1>=5 THEN now() ELSE used_at END
+          WHERE id=:id"""),{"id":challenge_id})
+        row=db.execute(text("""SELECT attempts,used_at FROM oidc_mfa_challenges
+          WHERE id=:id AND used_at IS NULL"""),{"id":challenge_id}).one()
+        assert row.attempts == 1 and row.used_at is None
+        db.execute(text("UPDATE oidc_mfa_challenges SET used_at=now() WHERE id=:id"),{"id":challenge_id})
+        assert db.execute(text("""SELECT count(*) FROM oidc_mfa_challenges
+          WHERE id=:id AND used_at IS NULL"""),{"id":challenge_id}).scalar_one() == 0
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM oidc_mfa_challenges WHERE id=:id"),
+                          {"id":challenge_id}).scalar_one() == 0
+
+
+def test_oidc_totp_counter_is_monotonic_per_user():
+    with db_session("rls-a") as db:
+        db.execute(text("UPDATE users SET mfa_last_totp_counter=NULL WHERE id='user-a'"))
+        first = db.execute(text("""UPDATE users SET mfa_last_totp_counter=100
+          WHERE id='user-a' AND (mfa_last_totp_counter IS NULL OR mfa_last_totp_counter<100)
+          RETURNING id""")).first()
+        replay = db.execute(text("""UPDATE users SET mfa_last_totp_counter=100
+          WHERE id='user-a' AND (mfa_last_totp_counter IS NULL OR mfa_last_totp_counter<100)
+          RETURNING id""")).first()
+        older = db.execute(text("""UPDATE users SET mfa_last_totp_counter=99
+          WHERE id='user-a' AND (mfa_last_totp_counter IS NULL OR mfa_last_totp_counter<99)
+          RETURNING id""")).first()
+        assert first is not None and replay is None and older is None
