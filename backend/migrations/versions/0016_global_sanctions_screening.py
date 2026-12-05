@@ -57,15 +57,9 @@ def upgrade():
     CREATE INDEX ix_sanctions_records_names_gin ON sanctions_records USING GIN(names);
     CREATE INDEX ix_sanctions_records_identifiers_gin ON sanctions_records USING GIN(identifiers);
 
-    -- Reference datasets are shared, read-only to the application role.
-    ALTER TABLE sanctions_source_snapshots ENABLE ROW LEVEL SECURITY;
-    ALTER TABLE sanctions_source_snapshots FORCE ROW LEVEL SECURITY;
-    CREATE POLICY sanctions_snapshot_public_read ON sanctions_source_snapshots
-      FOR SELECT USING (true);
-    ALTER TABLE sanctions_records ENABLE ROW LEVEL SECURITY;
-    ALTER TABLE sanctions_records FORCE ROW LEVEL SECURITY;
-    CREATE POLICY sanctions_records_public_read ON sanctions_records
-      FOR SELECT USING (true);
+    -- These are shared public-reference datasets, not tenant-owned rows.
+    -- Enforce least privilege with table grants: runtime gets SELECT only;
+    -- a separately provisioned importer role gets narrowly scoped DML.
     GRANT SELECT ON sanctions_source_snapshots,sanctions_records TO sovereign_app;
 
     CREATE TABLE sanctions_screening_queries (
