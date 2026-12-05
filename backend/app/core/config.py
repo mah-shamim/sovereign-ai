@@ -25,6 +25,8 @@ class Settings:
     smtp_from: str = os.getenv("SMTP_FROM", "")
     smtp_use_ssl: bool = os.getenv("SMTP_USE_SSL", "false").lower() in {"1", "true", "yes"}
     email_outbox_encryption_key: str = os.getenv("EMAIL_OUTBOX_ENCRYPTION_KEY", "")
+    oidc_encryption_key: str = os.getenv("OIDC_ENCRYPTION_KEY", "")
+    oidc_callback_url: str = os.getenv("OIDC_CALLBACK_URL", "")
     password_reset_url: str = os.getenv("PASSWORD_RESET_URL", "")
     password_reset_minutes: int = int(os.getenv("PASSWORD_RESET_MINUTES", "30"))
     clamav_enabled: bool = os.getenv("CLAMAV_ENABLED", "false").lower() in {"1", "true", "yes"}
