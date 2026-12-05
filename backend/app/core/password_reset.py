@@ -28,10 +28,12 @@ def completion_key(ip_address: str) -> str:
 
 def is_limited(db, key_hashes: list[str], limit: int, now=None) -> bool:
     now = now or datetime.now(timezone.utc)
-    rows = db.execute(text("""
+    placeholders = ", ".join(f":key_{index}" for index in range(len(key_hashes)))
+    params = {f"key_{index}": value for index, value in enumerate(key_hashes)}
+    rows = db.execute(text(f"""
       SELECT attempts,window_started_at,locked_until
-      FROM password_reset_attempts WHERE key_hash = ANY(:keys)
-    """), {"keys": key_hashes}).mappings().all()
+      FROM password_reset_attempts WHERE key_hash IN ({placeholders})
+    """), params).mappings().all()
     for row in rows:
         if row["locked_until"] and row["locked_until"] > now:
             return True
