@@ -21,7 +21,7 @@ from app.core.audit import audit_event
 from app.core.audit_verify import verify_audit_rows
 from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
 from app.core.password_reset import (
-    request_keys, completion_key, is_limited, record_attempts,
+    request_keys, completion_key, record_attempts,
     REQUEST_LIMIT, COMPLETE_LIMIT,
 )
 from app.services.mailer import send_password_reset_email
@@ -168,9 +168,8 @@ def request_password_reset(data: PasswordResetRequestIn, background_tasks: Backg
     client_ip = request.client.host if request.client else "unknown"
     keys = request_keys(str(data.email), client_ip)
     with db_session() as guard_db:
-        if is_limited(guard_db, list(keys), REQUEST_LIMIT):
+        if record_attempts(guard_db, list(keys), REQUEST_LIMIT):
             return {"message": "If the account exists, password reset instructions will be sent."}
-        record_attempts(guard_db, list(keys), REQUEST_LIMIT)
 
     # This is a narrowly scoped pre-auth lookup, analogous to login credential lookup.
     with db_session(auth_lookup=True) as lookup_db:
@@ -214,9 +213,8 @@ def complete_password_reset(data: PasswordResetCompleteIn, request: Request):
     client_ip = request.client.host if request.client else "unknown"
     key = completion_key(client_ip)
     with db_session() as guard_db:
-        if is_limited(guard_db, [key], COMPLETE_LIMIT):
+        if record_attempts(guard_db, [key], COMPLETE_LIMIT):
             raise HTTPException(429, "Too many password reset attempts. Try again later.")
-        record_attempts(guard_db, [key], COMPLETE_LIMIT)
 
     # auth_lookup permits token-hash lookup before the tenant is known. Tenant
     # context is set immediately after resolving the one-time token.
