@@ -71,13 +71,19 @@ def normalize_import_entry(source_id: str, entry: dict, source_url: str = "") ->
                 "issuing_country": str(identifier.get("issuing_country") or "")[:8],
             })
     payload = entry
+    raw_entity_type = str(entry.get("entity_type") or "unknown").strip().casefold()
+    entity_type = {
+        "individual": "person", "person": "person",
+        "entity": "organization", "organization": "organization", "company": "organization",
+        "ship": "vessel", "vessel": "vessel", "aircraft": "aircraft",
+    }.get(raw_entity_type, "unknown")
     return {
         "source_id": source_id,
         "source_record_id": source_record_id[:200],
         "primary_name": primary[:1000],
         "names": names,
         "identifiers": clean_identifiers,
-        "entity_type": str(entry.get("entity_type") or "unknown")[:40],
+        "entity_type": entity_type,
         "jurisdiction": str(entry.get("jurisdiction") or "")[:16],
         "list_id": str(entry.get("list_id") or entry.get("sanctions_list")
                        or "; ".join(str(value) for value in entry.get("sanctions_lists", []) if value))[:160],
