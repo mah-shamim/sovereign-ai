@@ -8,9 +8,9 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, Depends, Form, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import text
-from OneLogin.saml2.auth import OneLogin_Saml2_Auth
-from OneLogin.saml2.idp_metadata_parser import OneLogin_Saml2_IdPMetadataParser
-from OneLogin.saml2.settings import OneLogin_Saml2_Settings
+from onelogin.saml2.auth import OneLogin_Saml2_Auth
+from onelogin.saml2.idp_metadata_parser import OneLogin_Saml2_IdPMetadataParser
+from onelogin.saml2.settings import OneLogin_Saml2_Settings
 from app.core.audit import audit_event
 from app.core.config import settings
 from app.core.db import db_session
