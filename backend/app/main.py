@@ -30,7 +30,8 @@ from app.ai.rag import retrieve_async, build_rag_messages
 from app.services.risk import score_transaction
 from app.routers.ai_platform import router as ai_platform_router
 from app.routers.business_domains import router as business_domains_router
-from app.routers.sso import router as sso_router\nfrom app.routers.saml_sso import router as saml_sso_router
+from app.routers.sso import router as sso_router
+from app.routers.saml_sso import router as saml_sso_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
 app.include_router(ai_platform_router)
