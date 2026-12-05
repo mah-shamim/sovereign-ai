@@ -16,8 +16,8 @@
 ## Important limitations
 
 - Local IAM is not enterprise OIDC/SAML SSO.
-- The `auth_lookup` flag is a deliberately narrow exception for credential lookup. Keep it private to the login code path.
-- Tenant control-plane provisioning, user administration UI, account lockout, password reset, recovery codes, rate limiting and session-management UI are not complete.
+- The `auth_lookup` flag is a deliberately narrow exception for pre-auth login and password-reset token lookup. Keep it private to those authentication code paths.
+- Tenant control-plane provisioning, user administration UI, OIDC/SAML SSO, and session-management UI are not complete.
 - Hash chaining inside the application database is not independent WORM retention, external SIEM storage or proof against a database superuser.
 - MFA secrets support versioned AES-256-GCM key IDs (`MFA_ENCRYPTION_KEYS`, `MFA_ENCRYPTION_ACTIVE_KEY_ID`) with legacy v1 read compatibility. Run the rotation script in dry-run mode, then apply with all old keys retained; remove old keys only after a zero-legacy verification and a tested backup.
 - Approval workflow records requests and decisions; it does not automatically execute or enforce the underlying business action.
@@ -45,3 +45,21 @@ python -m app.scripts.rotate_mfa_keys --apply
 ```
 
 The script re-encrypts existing MFA and pending MFA secrets per tenant and writes an audit event. Re-run dry-run until `legacy_remaining` is zero. Keep prior key IDs available until no ciphertext references them, and retain a tested database backup before retiring any key. This is an operator-run procedure; it does not automatically rotate secrets or remove old keys.
+
+
+## Password recovery
+
+The API exposes:
+
+- `POST /api/v1/auth/password/forgot` — accepts an email address and always returns the same generic 202 response, whether or not the account exists.
+- `POST /api/v1/auth/password/reset` — accepts a one-time token and a new password (12–200 characters).
+
+Reset tokens are generated with a cryptographically secure random source; only SHA-256 token hashes are stored. Tokens expire after `PASSWORD_RESET_MINUTES` (5–60 minutes), and prior outstanding tokens are invalidated when a new request is issued. Successful redemption is transactionally single-use, updates the PBKDF2 password hash, revokes every active session, invalidates remaining reset tokens and writes an audit event. Tenant-owned token rows use FORCE RLS. Pre-auth token resolution uses the narrowly scoped `auth_lookup` DB setting and sets tenant context before any write.
+
+Requests are throttled in shared PostgreSQL state: 3 requests per email/IP key per hour and 10 completion attempts per source IP per hour. Only HMAC digests of normalized email/IP keys are stored. The application uses the ASGI client address; deployments behind proxies must configure trusted proxy handling at the edge and must not trust arbitrary client-supplied forwarding headers.
+
+Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `PASSWORD_RESET_URL` and optional paired `SMTP_USERNAME`/`SMTP_PASSWORD` using deployment secrets. SMTP uses STARTTLS by default; set `SMTP_USE_SSL=true` for implicit TLS. Production startup requires an HTTPS reset URL and SMTP host/from address. Never put credentials in source control. Delivery runs as a background task; failures are logged without token/address values and recorded as audit events where possible.
+
+The API does not reveal whether an email exists. A reset link is sent only for an active account and only when mail delivery is configured. The frontend must provide the configured reset page and call the completion endpoint; no password-reset token is returned by the API. Configure a trusted frontend origin and ensure the reset page does not leak the token through analytics, third-party assets or referrer headers. Consider adding a restrictive Content-Security-Policy and `Referrer-Policy: no-referrer` on that page.
+
+This flow does not replace breached-password screening, phishing-resistant MFA, independent security review, or production SMTP deliverability monitoring.
