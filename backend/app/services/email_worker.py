@@ -1,0 +1,92 @@
+"""At-least-once SMTP delivery from the tenant-scoped PostgreSQL outbox."""
+import logging
+import os
+import time
+
+from sqlalchemy import text
+
+from app.core.audit import audit_event
+from app.core.db import db_session
+from app.services.email_outbox import decrypt_email_payload
+from app.services.mailer import send_password_reset_email
+
+log = logging.getLogger("sovereign.email_worker")
+
+
+def claim_email():
+    # Tenant IDs are enumerated without exposing tenant-owned message contents.
+    with db_session() as db:
+        tenants = db.execute(text("SELECT id FROM tenants ORDER BY id")).scalars().all()
+    for tenant_id in tenants:
+        tenant = str(tenant_id)
+        with db_session(tenant) as db:
+            row = db.execute(text("""
+              WITH candidate AS (
+                SELECT id FROM email_outbox
+                WHERE (status='queued' OR (status='processing' AND locked_at < now() - interval '2 minutes'))
+                  AND available_at <= now() AND attempts < max_attempts
+                ORDER BY created_at
+                FOR UPDATE SKIP LOCKED LIMIT 1
+              )
+              UPDATE email_outbox e
+              SET status='processing',locked_at=now(),attempts=attempts+1
+              FROM candidate c
+              WHERE e.id=c.id
+              RETURNING e.id,e.tenant_id,e.user_id,e.payload_ciphertext,e.attempts,e.max_attempts
+            """)).mappings().first()
+            if row:
+                return dict(row)
+    return None
+
+
+def process_email(job: dict) -> bool:
+    tenant = str(job["tenant_id"])
+    message_id = str(job["id"])
+    try:
+        payload = decrypt_email_payload(message_id, tenant, bytes(job["payload_ciphertext"]))
+        send_password_reset_email(payload["recipient"], payload["reset_url"])
+        with db_session(tenant) as db:
+            db.execute(text("""
+              UPDATE email_outbox
+              SET status='sent',sent_at=now(),locked_at=NULL,last_error=NULL
+              WHERE id=:id AND tenant_id=:tenant AND status='processing'
+            """), {"id": message_id, "tenant": tenant})
+            audit_event("auth.password_reset.email_sent", str(job["user_id"]), tenant,
+                        {"delivery": "sent", "message_id": message_id}, db=db)
+        return True
+    except Exception as exc:
+        retry = int(job["attempts"]) < int(job["max_attempts"])
+        delay = min(3600, 5 * (2 ** max(0, int(job["attempts"]) - 1)))
+        with db_session(tenant) as db:
+            db.execute(text("""
+              UPDATE email_outbox
+              SET status=:status,locked_at=NULL,last_error=:error,
+                  available_at=now() + (:delay * interval '1 second'),
+                  failed_at=CASE WHEN :retry THEN NULL ELSE now() END
+              WHERE id=:id AND tenant_id=:tenant AND status='processing'
+            """), {"status": "queued" if retry else "failed",
+                   "error": type(exc).__name__[:120], "delay": delay,
+                   "retry": retry, "id": message_id, "tenant": tenant})
+            if not retry:
+                audit_event("auth.password_reset.email_failed", str(job["user_id"]), tenant,
+                            {"delivery": "failed", "message_id": message_id,
+                             "error_type": type(exc).__name__[:120]}, db=db)
+        # Never log ciphertext, email addresses, reset URLs, or exception text.
+        log.warning("Email outbox delivery attempt failed: message_id=%s retry=%s error_type=%s",
+                    message_id, retry, type(exc).__name__)
+        return False
+
+
+def main():
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+    poll = max(1.0, float(os.getenv("EMAIL_OUTBOX_POLL_SECONDS", "2")))
+    while True:
+        job = claim_email()
+        if job:
+            process_email(job)
+        else:
+            time.sleep(poll)
+
+
+if __name__ == "__main__":
+    main()
