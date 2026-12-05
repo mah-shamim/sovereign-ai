@@ -39,6 +39,8 @@ def upgrade():
     );
     CREATE INDEX ix_password_reset_attempts_locked_until
       ON password_reset_attempts(locked_until);
+    CREATE INDEX ix_password_reset_attempts_updated_at
+      ON password_reset_attempts(updated_at);
     GRANT SELECT,INSERT,UPDATE,DELETE ON password_reset_attempts TO sovereign_app;
     """)
 
