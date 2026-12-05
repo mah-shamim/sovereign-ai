@@ -231,6 +231,8 @@ def complete_password_reset(data: PasswordResetCompleteIn, request: Request):
 
         db.execute(text("SELECT set_config('app.tenant_id', :tenant, true)"),
                    {"tenant": row["tenant_id"]})
+        # End the cross-tenant pre-auth lookup exception before any tenant writes.
+        db.execute(text("SELECT set_config('app.auth_lookup', 'false', true)"))
         user = db.execute(text("""
             SELECT id,active FROM users
             WHERE id=:user AND tenant_id=:tenant FOR UPDATE
