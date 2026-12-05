@@ -46,11 +46,19 @@ def claim_email():
               SET status='processing',locked_at=now(),attempts=attempts+1
               FROM candidate c
               WHERE e.id=c.id
-              RETURNING e.id,e.tenant_id,e.user_id,e.payload_ciphertext,e.expires_at,e.attempts,e.max_attempts
+              RETURNING e.id,e.tenant_id,e.user_id,e.reset_token_id,e.payload_ciphertext,e.expires_at,e.attempts,e.max_attempts
             """)).mappings().first()
             if row:
                 return dict(row)
     return None
+
+
+def is_reset_token_active(tenant_id: str, token_id: str) -> bool:
+    with db_session(tenant_id) as db:
+        return db.execute(text("""
+          SELECT 1 FROM password_reset_tokens
+          WHERE id=:id AND tenant_id=:tenant AND used_at IS NULL AND expires_at > now()
+        """), {"id": token_id, "tenant": tenant_id}).first() is not None
 
 
 def process_email(job: dict) -> bool:
@@ -59,6 +67,17 @@ def process_email(job: dict) -> bool:
     expires_at = job["expires_at"]
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if not is_reset_token_active(tenant, str(job["reset_token_id"])):
+        with db_session(tenant) as db:
+            db.execute(text("""
+              UPDATE email_outbox
+              SET status='failed',locked_at=NULL,failed_at=now(),
+                  last_error='ResetTokenInactive',payload_ciphertext=:empty
+              WHERE id=:id AND tenant_id=:tenant AND status='processing'
+            """), {"empty": b"", "id": message_id, "tenant": tenant})
+            audit_event("auth.password_reset.email_cancelled", str(job["user_id"]), tenant,
+                        {"delivery": "cancelled", "message_id": message_id}, db=db)
+        return False
     if expires_at <= datetime.now(timezone.utc):
         with db_session(tenant) as db:
             db.execute(text("""
