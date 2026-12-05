@@ -83,6 +83,10 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
         )""")
     params["limit"] = 300
     with db_session(user["tenant"]) as db:
+        active_sources = db.execute(text("""
+          SELECT DISTINCT source_id FROM sanctions_source_snapshots
+          WHERE status='active' AND record_count>0 ORDER BY source_id
+        """)).scalars().all()
         rows = db.execute(text("""
           SELECT id,source_id,source_record_id,entity_type,primary_name,names,identifiers,
                  jurisdiction,list_id,programme,measures,legal_basis,effective_from,effective_to,
@@ -136,7 +140,8 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
                                           item["match_type"] != "exact_name",
                                           -item["name_similarity"]))
         screening_id = str(uuid4())
-        outcome = "possible_match" if candidates else "no_match"
+        outcome = ("possible_match" if candidates else
+                   "no_match_in_available_sources" if active_sources else "insufficient_data")
         digest = hashlib.sha256(json.dumps({
             "name": normalize_name(query_name),
             "identifiers": sorted([list(item) for item in requested_identifiers]),
@@ -154,7 +159,8 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
         }, db=db)
     return {
         "screening_id": screening_id, "outcome": outcome, "candidate_count": len(candidates),
-        "candidates": candidates[:100],
+        "sources_scanned": active_sources, "candidates": candidates[:100],
         "decision": "human_review_required",
-        "notice": "A candidate match is not a legal determination. Verify the current official source, identifiers, applicable jurisdiction, measures and legal instruments. No account or transaction action was taken.",
+        "notice": ("A candidate match is not a legal determination. Verify the current official source, identifiers, applicable jurisdiction, measures and legal instruments. No account or transaction action was taken."
+                   if candidates else "No match was found only within the sources currently imported. This is not a global no-match result. Verify the applicable official lists; no account or transaction action was taken."),
     }
