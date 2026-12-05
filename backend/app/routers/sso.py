@@ -29,6 +29,12 @@ class MfaIn(BaseModel):
     otp: str | None = Field(default=None, pattern=r"^\d{6}$")
     recovery_code: str | None = Field(default=None, min_length=12, max_length=40)
 
+    @model_validator(mode="after")
+    def require_exactly_one_method(self):
+        if bool(self.otp) == bool(self.recovery_code):
+            raise ValueError("Provide exactly one MFA method")
+        return self
+
 def _key():
     try:
         key = base64.b64decode(settings.oidc_encryption_key, validate=True)
