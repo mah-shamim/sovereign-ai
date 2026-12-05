@@ -69,7 +69,7 @@ def upgrade():
       subject_type VARCHAR(32) NOT NULL CHECK(subject_type IN ('person','organization','vessel','aircraft','other')),
       subject_name TEXT NOT NULL DEFAULT '',
       identifiers JSONB NOT NULL DEFAULT '[]'::jsonb,
-      outcome VARCHAR(32) NOT NULL CHECK(outcome IN ('possible_match','no_match','insufficient_data')),
+      outcome VARCHAR(32) NOT NULL CHECK(outcome IN ('possible_match','no_match_in_available_sources','insufficient_data')),
       candidate_count INTEGER NOT NULL DEFAULT 0 CHECK(candidate_count >= 0),
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
