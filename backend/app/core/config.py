@@ -34,6 +34,7 @@ class Settings:
     saml_slo_url: str = os.getenv("SAML_SLO_URL", "")
     audit_export_signing_private_key: str = os.getenv("AUDIT_EXPORT_SIGNING_PRIVATE_KEY", "")
     audit_export_signing_key_id: str = os.getenv("AUDIT_EXPORT_SIGNING_KEY_ID", "")
+    audit_siem_webhook_url: str = os.getenv("AUDIT_SIEM_WEBHOOK_URL", "")
     password_reset_url: str = os.getenv("PASSWORD_RESET_URL", "")
     password_reset_minutes: int = int(os.getenv("PASSWORD_RESET_MINUTES", "30"))
     clamav_enabled: bool = os.getenv("CLAMAV_ENABLED", "false").lower() in {"1", "true", "yes"}
