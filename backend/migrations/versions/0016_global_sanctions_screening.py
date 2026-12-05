@@ -60,6 +60,7 @@ def upgrade():
     -- These are shared public-reference datasets, not tenant-owned rows.
     -- Enforce least privilege with table grants: runtime gets SELECT only;
     -- a separately provisioned importer role gets narrowly scoped DML.
+    REVOKE INSERT,UPDATE,DELETE ON sanctions_source_snapshots,sanctions_records FROM sovereign_app;
     GRANT SELECT ON sanctions_source_snapshots,sanctions_records TO sovereign_app;
 
     CREATE TABLE sanctions_screening_queries (
@@ -80,6 +81,7 @@ def upgrade():
     CREATE POLICY tenant_isolation ON sanctions_screening_queries
       USING (tenant_id = NULLIF(current_setting('app.tenant_id',true),''))
       WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id',true),''));
+    REVOKE UPDATE,DELETE ON sanctions_screening_queries FROM sovereign_app;
     GRANT SELECT,INSERT ON sanctions_screening_queries TO sovereign_app;
 
     INSERT INTO permissions(id,permission_key,description) VALUES
