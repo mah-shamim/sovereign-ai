@@ -42,3 +42,22 @@ def test_import_rejects_non_list_identifiers():
         normalize_import_entry("UN_SC_CONSOLIDATED", {
             "source_id": "1", "names": ["Test"], "identifiers": {"passport": "1"}
         })
+
+
+def test_ofac_enhanced_feature_fields_map_to_typed_identifiers_and_programmes():
+    record = normalize_import_entry("OFAC_NON_SDN_ENHANCED", {
+        "source_id": "123",
+        "names": [{"value": "Example Corp", "element": "name", "is_low_quality": False}],
+        "sanctions_types": ["Non-SDN Menu-Based"],
+        "sanctions_lists": ["Consolidated List"],
+        "fields": {
+            "feature.@featureTypeId": ["ISIN", "Registration Number"],
+            "feature.value": ["US0000000001", "REG-77"],
+        },
+    })
+    assert record["programme"] == "Non-SDN Menu-Based"
+    assert record["list_id"] == "Consolidated List"
+    assert record["identifiers"] == [
+        {"type": "ISIN", "value": "US0000000001", "issuing_country": ""},
+        {"type": "Registration Number", "value": "REG-77", "issuing_country": ""},
+    ]
