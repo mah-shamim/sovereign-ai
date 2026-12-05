@@ -77,3 +77,8 @@ This increment adds the source registry and coverage policy only. The existing O
 - Canada Consolidated Autonomous Sanctions List: https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng
 - Australia Consolidated List: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list
 - OpenSanctions dataset and licensing: https://www.opensanctions.org/datasets/sanctions/
+
+
+## Regression hardening
+
+The OFAC Enhanced XML normalizer now retains complete nested element paths (for example, feature.value) rather than flattening child values onto their parent key. This preserves typed identifier/feature semantics and fixes the unit-test regression discovered during the prior OFAC importer merge.
