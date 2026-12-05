@@ -164,6 +164,7 @@ def request_password_reset(data: PasswordResetRequestIn, request: Request):
 
     delivery_ready = bool(
         settings.smtp_host and settings.smtp_from and settings.password_reset_url
+        and is_configured()
     )
     if row and row["active"] and delivery_ready:
         raw_token = secrets.token_urlsafe(32)
