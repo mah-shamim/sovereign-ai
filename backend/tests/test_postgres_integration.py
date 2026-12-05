@@ -13,7 +13,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
-                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence"}
+                "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence",\n                "password_reset_tokens", "password_reset_attempts"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -154,3 +154,68 @@ def test_quarantine_retention_rejects_untrusted_storage_keys(tmp_path):
         _evidence_path("../outside.sqa", evidence_id, str(tmp_path))
     with pytest.raises(ValueError):
         _evidence_path("other.sqa", evidence_id, str(tmp_path))
+
+
+def test_password_reset_tokens_are_tenant_scoped_one_time_and_revoke_sessions():
+    import hashlib
+    from uuid import uuid4
+    from datetime import datetime, timedelta, timezone
+    from app.core.security import hash_password, verify_password
+
+    user_id = "user-a"
+    tenant_id = "rls-a"
+    token_id = str(uuid4())
+    session_id = str(uuid4())
+    raw_token = "integration-reset-token-" + uuid4().hex
+    digest = hashlib.sha256(raw_token.encode()).hexdigest()
+    with db_session(tenant_id) as db:
+        db.execute(text("""
+          INSERT INTO password_reset_tokens(id,tenant_id,user_id,token_hash,expires_at)
+          VALUES (:id,:tenant,:user,:hash,:expires)
+        """), {"id": token_id, "tenant": tenant_id, "user": user_id, "hash": digest,
+               "expires": datetime.now(timezone.utc) + timedelta(minutes=20)})
+        db.execute(text("""
+          INSERT INTO user_sessions(id,user_id,tenant_id,refresh_token_hash,expires_at)
+          VALUES (:id,:user,:tenant,:hash,:expires)
+        """), {"id": session_id, "user": user_id, "tenant": tenant_id,
+               "hash": hashlib.sha256(uuid4().hex.encode()).hexdigest(),
+               "expires": datetime.now(timezone.utc) + timedelta(days=1)})
+
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM password_reset_tokens WHERE id=:id"),
+                          {"id": token_id}).scalar_one() == 0
+
+    with db_session(auth_lookup=True) as db:
+        row = db.execute(text("""
+          SELECT id,tenant_id,user_id FROM password_reset_tokens
+          WHERE token_hash=:hash AND used_at IS NULL AND expires_at > now()
+          FOR UPDATE
+        """), {"hash": digest}).mappings().first()
+        assert row and row["tenant_id"] == tenant_id
+        db.execute(text("SELECT set_config('app.tenant_id',:tenant,true)"), {"tenant": tenant_id})
+        consumed = db.execute(text("""
+          UPDATE password_reset_tokens SET used_at=now()
+          WHERE id=:id AND tenant_id=:tenant AND used_at IS NULL AND expires_at > now()
+          RETURNING id
+        """), {"id": token_id, "tenant": tenant_id}).first()
+        assert consumed is not None
+        new_hash = hash_password("New-secure-password-123!")
+        db.execute(text("UPDATE users SET password_hash=:hash WHERE id=:user AND tenant_id=:tenant"),
+                   {"hash": new_hash, "user": user_id, "tenant": tenant_id})
+        db.execute(text("""
+          UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+          WHERE user_id=:user AND tenant_id=:tenant
+        """), {"user": user_id, "tenant": tenant_id})
+        again = db.execute(text("""
+          UPDATE password_reset_tokens SET used_at=now()
+          WHERE id=:id AND tenant_id=:tenant AND used_at IS NULL AND expires_at > now()
+          RETURNING id
+        """), {"id": token_id, "tenant": tenant_id}).first()
+        assert again is None
+
+    with db_session(tenant_id) as db:
+        assert verify_password("New-secure-password-123!",
+            db.execute(text("SELECT password_hash FROM users WHERE id=:id"),
+                       {"id": user_id}).scalar_one())
+        assert db.execute(text("SELECT revoked_at FROM user_sessions WHERE id=:id"),
+                          {"id": session_id}).scalar_one() is not None
