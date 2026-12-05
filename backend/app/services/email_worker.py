@@ -2,6 +2,7 @@
 import logging
 import os
 import time
+from datetime import datetime, timezone
 
 from sqlalchemy import text
 
@@ -32,7 +33,7 @@ def claim_email():
               SET status='processing',locked_at=now(),attempts=attempts+1
               FROM candidate c
               WHERE e.id=c.id
-              RETURNING e.id,e.tenant_id,e.user_id,e.payload_ciphertext,e.attempts,e.max_attempts
+              RETURNING e.id,e.tenant_id,e.user_id,e.payload_ciphertext,e.expires_at,e.attempts,e.max_attempts
             """)).mappings().first()
             if row:
                 return dict(row)
@@ -42,15 +43,29 @@ def claim_email():
 def process_email(job: dict) -> bool:
     tenant = str(job["tenant_id"])
     message_id = str(job["id"])
+    expires_at = job["expires_at"]
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if expires_at <= datetime.now(timezone.utc):
+        with db_session(tenant) as db:
+            db.execute(text("""
+              UPDATE email_outbox
+              SET status='failed',locked_at=NULL,failed_at=now(),
+                  last_error='ResetLinkExpired',payload_ciphertext=:empty
+              WHERE id=:id AND tenant_id=:tenant AND status='processing'
+            """), {"empty": b"", "id": message_id, "tenant": tenant})
+            audit_event("auth.password_reset.email_expired", str(job["user_id"]), tenant,
+                        {"delivery": "expired", "message_id": message_id}, db=db)
+        return False
     try:
         payload = decrypt_email_payload(message_id, tenant, bytes(job["payload_ciphertext"]))
         send_password_reset_email(payload["recipient"], payload["reset_url"])
         with db_session(tenant) as db:
             db.execute(text("""
               UPDATE email_outbox
-              SET status='sent',sent_at=now(),locked_at=NULL,last_error=NULL
+              SET status='sent',sent_at=now(),locked_at=NULL,last_error=NULL,payload_ciphertext=:empty
               WHERE id=:id AND tenant_id=:tenant AND status='processing'
-            """), {"id": message_id, "tenant": tenant})
+            """), {"empty": b"", "id": message_id, "tenant": tenant})
             audit_event("auth.password_reset.email_sent", str(job["user_id"]), tenant,
                         {"delivery": "sent", "message_id": message_id}, db=db)
         return True
@@ -62,11 +77,12 @@ def process_email(job: dict) -> bool:
               UPDATE email_outbox
               SET status=:status,locked_at=NULL,last_error=:error,
                   available_at=now() + (:delay * interval '1 second'),
-                  failed_at=CASE WHEN :retry THEN NULL ELSE now() END
+                  failed_at=CASE WHEN :retry THEN NULL ELSE now() END,
+                  payload_ciphertext=CASE WHEN :retry THEN payload_ciphertext ELSE :empty END
               WHERE id=:id AND tenant_id=:tenant AND status='processing'
             """), {"status": "queued" if retry else "failed",
                    "error": type(exc).__name__[:120], "delay": delay,
-                   "retry": retry, "id": message_id, "tenant": tenant})
+                   "retry": retry, "empty": b"", "id": message_id, "tenant": tenant})
             if not retry:
                 audit_event("auth.password_reset.email_failed", str(job["user_id"]), tenant,
                             {"delivery": "failed", "message_id": message_id,
