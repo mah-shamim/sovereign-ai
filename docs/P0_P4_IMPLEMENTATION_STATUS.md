@@ -28,7 +28,7 @@
 
 ### P2 — business domain workflows added
 Migration `0004_business_domains` creates tenant-RLS protected:
-- Banking accounts and transaction records, including account ownership validation, currency matching, positive amounts, unique external references and append-only-style transaction creation API.
+- Banking accounts and transaction records, including account ownership validation, currency matching, positive amounts, unique external references and append-only-style transaction creation API.\n- Banking transaction ingestion now uses the tenant-scoped unique external reference as an idempotency key: an exact retry returns the original transaction ID without creating another row, while reuse with changed transaction data returns HTTP 409. The PostgreSQL integration test exercises duplicate retries and conflicting payloads.
 - Compliance case queue with KYC/AML/sanctions/PEP/regulatory case types, severity and workflow status.
 - Customer support ticket queue with channel, priority and status.
 - Fraud investigation cases with reason evidence and analyst disposition.

@@ -288,3 +288,44 @@ def test_oidc_totp_counter_is_monotonic_per_user():
           WHERE id='user-a' AND (mfa_last_totp_counter IS NULL OR mfa_last_totp_counter<99)
           RETURNING id""")).first()
         assert first is not None and replay is None and older is None
+
+
+def test_banking_transaction_ingestion_is_idempotent_and_rejects_reference_reuse():
+    from datetime import datetime, timezone
+    from decimal import Decimal
+    from uuid import uuid4
+    from fastapi import HTTPException
+    from app.routers.business_domains import TransactionCreate, create_transaction
+
+    account_id = str(uuid4())
+    external_ref = "integration-" + uuid4().hex
+    with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO users(id,email,password_hash,role,tenant_id)
+          VALUES ('user-a','a@rls.test','x','employee','rls-a')
+          ON CONFLICT (id) DO NOTHING"""))
+        db.execute(text("""INSERT INTO banking_accounts
+          (id,tenant_id,external_ref,account_type,currency,created_by)
+          VALUES (:id,'rls-a',:ref,'current','BDT','user-a')"""),
+          {"id": account_id, "ref": "account-" + uuid4().hex})
+
+    occurred_at = datetime.now(timezone.utc).replace(microsecond=0)
+    payload = TransactionCreate(
+        external_ref=external_ref, account_id=account_id, amount=Decimal("125.00"),
+        currency="BDT", direction="debit", occurred_at=occurred_at,
+        channel="api", counterparty_ref="merchant-123", metadata={"source": "test"},
+    )
+    actor = {"tenant": "rls-a", "sub": "user-a"}
+    first = create_transaction(payload, actor)
+    replay = create_transaction(payload, actor)
+    assert first["id"] == replay["id"]
+    assert first["idempotent_replay"] is False
+    assert replay["idempotent_replay"] is True
+
+    conflicting = payload.model_copy(update={"amount": Decimal("126.00")})
+    with pytest.raises(HTTPException) as error:
+        create_transaction(conflicting, actor)
+    assert error.value.status_code == 409
+
+    with db_session("rls-a") as db:
+        assert db.execute(text("""SELECT count(*) FROM banking_transactions
+          WHERE tenant_id='rls-a' AND external_ref=:ref"""), {"ref": external_ref}).scalar_one() == 1
