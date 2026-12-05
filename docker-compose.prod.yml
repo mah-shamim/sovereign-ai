@@ -1,6 +1,6 @@
 services:
   api:
-    image: ghcr.io/mah-shamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -28,7 +28,7 @@ services:
       start_period: 20s
 
   frontend:
-    image: ghcr.io/mah-shamim/sovereign-ai-web:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-web:${IMAGE_TAG:-latest}
     environment:
       NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:8000/api/v1}
       NITRO_HOST: 0.0.0.0
@@ -41,7 +41,7 @@ services:
     restart: unless-stopped
 
   document-worker:
-    image: ghcr.io/mah-shamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -56,7 +56,7 @@ services:
     restart: unless-stopped
 
   email-worker:
-    image: ghcr.io/mah-shamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -71,7 +71,7 @@ services:
     restart: unless-stopped
 
   quarantine-retention-worker:
-    image: ghcr.io/mah-shamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
