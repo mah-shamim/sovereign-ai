@@ -95,3 +95,10 @@ Do not merge or deploy until the branch CI is green and the PR diff is reviewed.
 - Added tests for cross-tenant binding, tampered/wrong metadata checksums, source symlink/path rejection and backup payload verification.
 - Fixed PR #11 CI regression: retention fail-closed error now retains the specific missing-volume diagnostic expected by the security test.
 - Limitations: utilities are manual, not scheduled; restore exercise validates object recoverability only, not full database/application DR. No provider replication, WORM certification, or production cutover has occurred.
+
+
+### P0 — approval expiry enforcement (PR workstream)
+- Approval requests receive a database-enforced seven-day expiry timestamp; existing pending requests are backfilled from their creation time.
+- Decision processing locks the tenant-scoped request, enforces maker-checker, and refuses decisions after expiry. The first attempted late decision transitions the request to `expired` and appends an audit event.
+- Expiry is surfaced in approval list responses and indexed for pending-request operational queries.
+- This is single-reviewer maker-checker with expiry, not multi-approver quorum, configurable action-specific policy, or automated background expiry scheduling.
