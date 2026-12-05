@@ -39,6 +39,9 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     metadata = snapshot.get("metadata") or {}
     if not isinstance(metadata, dict):
         raise ValueError("snapshot_metadata_must_be_object")
+    publisher_digest = metadata.get("payload_sha256") or metadata.get("xml_sha256") or digest
+    if not isinstance(publisher_digest, str) or len(publisher_digest) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in publisher_digest):
+        raise ValueError("publisher_payload_sha256_invalid")
     entries = snapshot["entries"]
     if not entries or len(entries) != int(snapshot.get("entry_count", -1)):
         raise ValueError("snapshot_entry_count_mismatch")
@@ -61,7 +64,7 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
               (id,source_id,status,source_updated_at,payload_sha256,record_count,parser_version,metadata)
               VALUES (:id,:source,'loading',:updated,:sha,:count,:parser,CAST(:metadata AS jsonb))
             """), {"id": snapshot_id, "source": source_id, "updated": source_updated,
-                   "sha": digest, "count": len(normalized), "parser": PARSER_VERSION,
+                   "sha": publisher_digest.lower(), "count": len(normalized), "parser": PARSER_VERSION,
                    "metadata": json.dumps(metadata)})
             for item in normalized:
                 payload = item["payload"]
@@ -97,7 +100,7 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     finally:
         engine.dispose()
     return {"source_id": source_id, "snapshot_id": snapshot_id,
-            "record_count": len(normalized), "payload_sha256": digest,
+            "record_count": len(normalized), "payload_sha256": publisher_digest.lower(),
             "activated_at": datetime.now(timezone.utc).isoformat()}
 
 
