@@ -67,3 +67,12 @@ def test_mfa_request_accepts_single_factor_field():
     from app.routers.sso import MfaIn
     assert MfaIn(challenge="x" * 24, otp="123456")
     assert MfaIn(challenge="x" * 24, recovery_code="recovery-code-123")
+
+
+def test_mfa_request_rejects_missing_or_multiple_methods():
+    from app.routers.sso import MfaIn
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        MfaIn(challenge="x" * 24)
+    with pytest.raises(ValidationError):
+        MfaIn(challenge="x" * 24, otp="123456", recovery_code="recovery-code-123")
