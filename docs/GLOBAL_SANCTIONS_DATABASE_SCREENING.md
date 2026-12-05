@@ -64,7 +64,7 @@ Example request:
 }
 ```
 
-The result is an advisory candidate list with source, list, programme, measures, identifiers and match reasons. Candidate matching is not a legal determination. A name match is not proof of designation; human compliance review must verify official current records, applicable law, ownership/control, licences and exemptions. The API never blocks a transaction, freezes an account or changes a customer record.
+The result is an advisory candidate list with source, list, programme, measures, identifiers and match reasons. Outcomes are `possible_match`, `no_match_in_available_sources`, or `insufficient_data`. The API deliberately never reports a global `no_match`: if no source snapshots are loaded it returns `insufficient_data`, and otherwise a no-candidate result is explicitly limited to the source IDs returned in `sources_scanned`. Candidate matching is not a legal determination. A name match is not proof of designation; human compliance review must verify official current records, applicable law, ownership/control, licences and exemptions. The API never blocks a transaction, freezes an account or changes a customer record.
 
 ## Coverage status
 
