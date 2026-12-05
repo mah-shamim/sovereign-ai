@@ -25,31 +25,16 @@ def completion_key(ip_address: str) -> str:
     return _digest("complete-ip", ip_address)
 
 
-def is_limited(db, key_hashes: list[str], limit: int, now=None) -> bool:
-    now = now or datetime.now(timezone.utc)
-    placeholders = ", ".join(f":key_{index}" for index in range(len(key_hashes)))
-    params = {f"key_{index}": value for index, value in enumerate(key_hashes)}
-    rows = db.execute(text(f"""
-      SELECT attempts,window_started_at,locked_until
-      FROM password_reset_attempts WHERE key_hash IN ({placeholders})
-    """), params).mappings().all()
-    for row in rows:
-        if row["locked_until"] and row["locked_until"] > now:
-            return True
-        if row["window_started_at"] + WINDOW > now and row["attempts"] >= limit:
-            return True
-    return False
-
-
-def record_attempts(db, key_hashes: list[str], limit: int, now=None) -> None:
+def record_attempts(db, key_hashes: list[str], limit: int, now=None) -> bool:
     now = now or datetime.now(timezone.utc)
     # Opportunistically bound retention of global, pseudonymous throttle rows.
     db.execute(text("""
       DELETE FROM password_reset_attempts
       WHERE updated_at < :now - interval '2 days'
     """), {"now": now})
+    limited = False
     for key_hash in set(key_hashes):
-        db.execute(text("""
+        row = db.execute(text("""
           INSERT INTO password_reset_attempts
             (key_hash,attempts,window_started_at,locked_until,updated_at)
           VALUES (:key,1,:now,NULL,:now)
@@ -61,10 +46,15 @@ def record_attempts(db, key_hashes: list[str], limit: int, now=None) -> None:
               WHEN password_reset_attempts.window_started_at + interval '1 hour' <= :now
               THEN :now ELSE password_reset_attempts.window_started_at END,
             locked_until=CASE
+              WHEN password_reset_attempts.locked_until > :now
+              THEN password_reset_attempts.locked_until
               WHEN (CASE
                 WHEN password_reset_attempts.window_started_at + interval '1 hour' <= :now
-                THEN 1 ELSE password_reset_attempts.attempts + 1 END) >= :limit
+                THEN 1 ELSE password_reset_attempts.attempts + 1 END) > :limit
               THEN :now + interval '1 hour'
-              ELSE password_reset_attempts.locked_until END,
+              ELSE NULL END,
             updated_at=:now
-        """), {"key": key_hash, "now": now, "limit": limit})
+        """).returning(text("attempts"), text("locked_until")), {"key": key_hash, "now": now, "limit": limit}).mappings().first()
+        if row and (row["attempts"] > limit or (row["locked_until"] and row["locked_until"] > now)):
+            limited = True
+    return limited
