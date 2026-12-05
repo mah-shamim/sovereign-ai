@@ -24,6 +24,7 @@ class Settings:
     smtp_password: str = os.getenv("SMTP_PASSWORD", "")
     smtp_from: str = os.getenv("SMTP_FROM", "")
     smtp_use_ssl: bool = os.getenv("SMTP_USE_SSL", "false").lower() in {"1", "true", "yes"}
+    email_outbox_encryption_key: str = os.getenv("EMAIL_OUTBOX_ENCRYPTION_KEY", "")
     password_reset_url: str = os.getenv("PASSWORD_RESET_URL", "")
     password_reset_minutes: int = int(os.getenv("PASSWORD_RESET_MINUTES", "30"))
     clamav_enabled: bool = os.getenv("CLAMAV_ENABLED", "false").lower() in {"1", "true", "yes"}
@@ -51,6 +52,11 @@ if settings.environment == "production":
         raise RuntimeError("Production requires CLAMAV_ENABLED=true; document uploads must be scanned.")
     if not settings.smtp_host or not settings.smtp_from or not settings.password_reset_url.startswith("https://"):
         raise RuntimeError("Production requires SMTP_HOST, SMTP_FROM and an HTTPS PASSWORD_RESET_URL.")
+    try:
+        if len(base64.b64decode(settings.email_outbox_encryption_key, validate=True)) != 32:
+            raise ValueError()
+    except Exception:
+        raise RuntimeError("Production requires EMAIL_OUTBOX_ENCRYPTION_KEY (base64-encoded 32-byte key).")
     if bool(settings.smtp_username) != bool(settings.smtp_password):
         raise RuntimeError("SMTP_USERNAME and SMTP_PASSWORD must be configured together.")
     if not 5 <= settings.password_reset_minutes <= 60:
