@@ -21,6 +21,19 @@ def claim_email():
     for tenant_id in tenants:
         tenant = str(tenant_id)
         with db_session(tenant) as db:
+            exhausted = db.execute(text("""
+              UPDATE email_outbox
+              SET status='failed',locked_at=NULL,failed_at=now(),
+                  last_error='AttemptsExhausted',payload_ciphertext=:empty
+              WHERE status='processing'
+                AND locked_at < now() - interval '2 minutes'
+                AND attempts >= max_attempts
+              RETURNING id,user_id
+            """), {"empty": b""}).mappings().all()
+            for item in exhausted:
+                audit_event("auth.password_reset.email_failed", str(item["user_id"]), tenant,
+                            {"delivery": "failed", "message_id": str(item["id"]),
+                             "error_type": "AttemptsExhausted"}, db=db)
             row = db.execute(text("""
               WITH candidate AS (
                 SELECT id FROM email_outbox
