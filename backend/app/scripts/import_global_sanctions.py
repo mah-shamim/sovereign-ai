@@ -48,7 +48,10 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     entries = snapshot["entries"]
     if not entries or len(entries) != int(snapshot.get("entry_count", -1)):
         raise ValueError("snapshot_entry_count_mismatch")
-    normalized = [normalize_import_entry(source_id, item, source.source_page) for item in entries]
+    source_url = metadata.get("source_url") or source.data_url or source.source_page
+    if not isinstance(source_url, str) or not source_url.startswith("https://"):
+        raise ValueError("snapshot_source_url_invalid")
+    normalized = [normalize_import_entry(source_id, item, source_url) for item in entries]
     ids = [item["source_record_id"] for item in normalized]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate_source_record_id")
