@@ -33,8 +33,12 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     supplied_source = snapshot.get("source")
     if supplied_source not in ({source_id} | SOURCE_ALIASES.get(source_id, set())):
         raise ValueError("snapshot_source_id_mismatch")
-    if snapshot.get("validation", {}).get("valid") is not True:
+    validation = snapshot.get("validation")
+    if not isinstance(validation, dict) or validation.get("valid") is not True:
         raise ValueError("snapshot_must_be_validated")
+    metadata = snapshot.get("metadata") or {}
+    if not isinstance(metadata, dict):
+        raise ValueError("snapshot_metadata_must_be_object")
     entries = snapshot["entries"]
     if not entries or len(entries) != int(snapshot.get("entry_count", -1)):
         raise ValueError("snapshot_entry_count_mismatch")
@@ -42,9 +46,8 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     ids = [item["source_record_id"] for item in normalized]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate_source_record_id")
-    metadata = snapshot.get("metadata") or {}
     snapshot_id = str(uuid4())
-    source_updated = metadata.get("source_updated_at") or snapshot.get("validation", {}).get("data_as_of")
+    source_updated = metadata.get("source_updated_at") or validation.get("data_as_of")
     if source_updated:
         try:
             source_updated = datetime.fromisoformat(str(source_updated).replace("Z", "+00:00"))
