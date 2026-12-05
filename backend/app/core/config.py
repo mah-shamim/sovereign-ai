@@ -28,6 +28,10 @@ class Settings:
     oidc_encryption_key: str = os.getenv("OIDC_ENCRYPTION_KEY", "")
     oidc_callback_url: str = os.getenv("OIDC_CALLBACK_URL", "")
     oidc_allowed_hosts: tuple = tuple(x.strip().lower() for x in os.getenv("OIDC_ALLOWED_HOSTS", "").split(",") if x.strip())
+    saml_encryption_key: str = os.getenv("SAML_ENCRYPTION_KEY", "")
+    saml_sp_entity_id: str = os.getenv("SAML_SP_ENTITY_ID", "")
+    saml_acs_url: str = os.getenv("SAML_ACS_URL", "")
+    saml_slo_url: str = os.getenv("SAML_SLO_URL", "")
     password_reset_url: str = os.getenv("PASSWORD_RESET_URL", "")
     password_reset_minutes: int = int(os.getenv("PASSWORD_RESET_MINUTES", "30"))
     clamav_enabled: bool = os.getenv("CLAMAV_ENABLED", "false").lower() in {"1", "true", "yes"}
@@ -87,6 +91,14 @@ if settings.environment == "production":
                 raise ValueError()
         except Exception:
             raise RuntimeError("Production OIDC requires a dedicated OIDC_ENCRYPTION_KEY, HTTPS OIDC_CALLBACK_URL and OIDC_ALLOWED_HOSTS allowlist.")
+    if settings.saml_encryption_key or settings.saml_sp_entity_id or settings.saml_acs_url:
+        try:
+            if len(base64.b64decode(settings.saml_encryption_key, validate=True)) != 32:
+                raise ValueError()
+            if not settings.saml_sp_entity_id or not settings.saml_acs_url.startswith("https://"):
+                raise ValueError()
+        except Exception:
+            raise RuntimeError("Production SAML requires a dedicated SAML_ENCRYPTION_KEY, SAML_SP_ENTITY_ID and HTTPS SAML_ACS_URL.")
     try:
         if len(base64.b64decode(settings.quarantine_encryption_key, validate=True)) != 32:
             raise ValueError()
