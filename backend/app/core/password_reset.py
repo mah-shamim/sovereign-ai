@@ -1,13 +1,12 @@
 """Shared database-backed throttling for password recovery endpoints."""
 import hashlib
 import hmac
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from sqlalchemy import text
 
 from app.core.config import settings
 
-WINDOW = timedelta(hours=1)
 REQUEST_LIMIT = 3
 COMPLETE_LIMIT = 10
 
