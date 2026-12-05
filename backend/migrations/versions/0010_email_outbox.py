@@ -14,6 +14,7 @@ def upgrade():
       tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id),
       user_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       payload_ciphertext BYTEA NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
       status VARCHAR(16) NOT NULL DEFAULT 'queued'
         CHECK (status IN ('queued','processing','sent','failed')),
       attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
