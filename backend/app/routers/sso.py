@@ -3,7 +3,7 @@ import base64, hashlib, ipaddress, secrets, socket
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode, urlparse
 from uuid import uuid4
-import httpx, jwt
+import httpx, jwt, pyotp, hmac
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, HttpUrl
@@ -11,7 +11,7 @@ from sqlalchemy import text
 from app.core.audit import audit_event
 from app.core.config import settings
 from app.core.db import db_session
-from app.core.security import current_user, issue_token, new_refresh_token, token_hash, verify_totp
+from app.core.security import current_user, decrypt_mfa_secret, issue_token, new_refresh_token, token_hash
 
 router = APIRouter(prefix="/auth/sso/oidc", tags=["enterprise-sso"])
 TIMEOUT = httpx.Timeout(8.0, connect=3.0)
@@ -191,38 +191,93 @@ def callback(code: str=Query(min_length=1,max_length=4096), state: str=Query(min
         if not user["mfa_enabled"]:
             audit_event("auth.sso.oidc.local_mfa_required",user["id"],tenant,{},db=db)
             raise HTTPException(403,"Enable local authenticator MFA before using SSO")
-        challenge=jwt.encode({"sub":user["id"],"tenant":tenant,"purpose":"oidc_mfa",
+        challenge_id=str(uuid4())
+        challenge=jwt.encode({"sub":user["id"],"tenant":tenant,"purpose":"oidc_mfa","jti":challenge_id,
           "identity_hash":hashlib.sha256(subject.encode()).hexdigest(),
           "exp":datetime.now(timezone.utc)+timedelta(minutes=5),"iat":datetime.now(timezone.utc)},
           settings.jwt_secret,algorithm="HS256")
+        db.execute(text("""INSERT INTO oidc_mfa_challenges
+          (id,tenant_id,user_id,challenge_hash,expires_at)
+          VALUES (:id,:tenant,:user,:hash,now()+interval '5 minutes')"""),
+          {"id":challenge_id,"tenant":tenant,"user":user["id"],
+           "hash":hashlib.sha256(challenge.encode()).hexdigest()})
         audit_event("auth.sso.oidc.identity_verified",user["id"],tenant,{"provider_id":p["id"],"mfa_required":True},db=db)
     return {"mfa_required":True,"mfa_challenge":challenge,"expires_in":300}
 
+def _totp_counter(secret: str, otp: str, now: datetime) -> int | None:
+    """Return the matching TOTP counter; the caller must atomically consume it."""
+    totp = pyotp.TOTP(secret)
+    current = totp.timecode(now)
+    for counter in (current, current - 1, current + 1):
+        if counter >= 0 and hmac.compare_digest(totp.generate_otp(counter), otp):
+            return counter
+    return None
+
+
 @router.post("/mfa/complete")
 def complete_mfa(data: MfaIn):
+    if bool(data.otp) == bool(data.recovery_code):
+        raise HTTPException(422, "Provide exactly one MFA method")
     try:
         claims=jwt.decode(data.challenge,settings.jwt_secret,algorithms=["HS256"],
-          options={"require":["sub","tenant","purpose","exp","iat"]})
+          options={"require":["sub","tenant","purpose","exp","iat","jti"]})
         if claims.get("purpose")!="oidc_mfa": raise ValueError()
+        tenant=str(claims["tenant"]); uid=str(claims["sub"]); challenge_id=str(claims["jti"])
     except Exception as exc: raise HTTPException(401,"Invalid or expired SSO MFA challenge") from exc
-    tenant=str(claims["tenant"]); uid=str(claims["sub"])
+
+    invalid = False
+    result = None
     with db_session(tenant) as db:
-        u=db.execute(text("""SELECT id,email,role,active,mfa_enabled,mfa_secret FROM users
-          WHERE id=:u AND tenant_id=:t FOR UPDATE"""),{"u":uid,"t":tenant}).mappings().first()
-        if not u or not u["active"] or not u["mfa_enabled"]: raise HTTPException(401,"SSO account unavailable")
-        valid=verify_totp(u["mfa_secret"],data.otp)
-        if not valid and data.recovery_code:
+        challenge_row=db.execute(text("""SELECT id,attempts FROM oidc_mfa_challenges
+          WHERE id=:id AND tenant_id=:t AND user_id=:u AND challenge_hash=:h
+          AND used_at IS NULL AND expires_at>now() AND attempts<5 FOR UPDATE"""),
+          {"id":challenge_id,"t":tenant,"u":uid,
+           "h":hashlib.sha256(data.challenge.encode()).hexdigest()}).mappings().first()
+        if not challenge_row:
+            raise HTTPException(401,"SSO MFA challenge was already used, expired or locked")
+        u=db.execute(text("""SELECT id,email,role,active,mfa_enabled,mfa_secret,mfa_last_totp_counter
+          FROM users WHERE id=:u AND tenant_id=:t FOR UPDATE"""),{"u":uid,"t":tenant}).mappings().first()
+        if not u or not u["active"] or not u["mfa_enabled"]:
+            raise HTTPException(401,"SSO account unavailable")
+
+        valid = False
+        if data.otp:
+            try:
+                secret = decrypt_mfa_secret(u["mfa_secret"])
+                counter = _totp_counter(secret, data.otp, datetime.now(timezone.utc))
+            except Exception:
+                counter = None
+            if counter is not None:
+                consumed = db.execute(text("""UPDATE users SET mfa_last_totp_counter=:counter
+                  WHERE id=:u AND tenant_id=:t
+                    AND (mfa_last_totp_counter IS NULL OR mfa_last_totp_counter<:counter)
+                  RETURNING id"""),{"counter":counter,"u":uid,"t":tenant}).first()
+                valid = consumed is not None
+        else:
             used=db.execute(text("""DELETE FROM mfa_recovery_codes WHERE tenant_id=:t AND user_id=:u
               AND code_hash=:h AND used_at IS NULL RETURNING id"""),
               {"t":tenant,"u":uid,"h":hashlib.sha256(data.recovery_code.strip().encode()).hexdigest()}).first()
-            valid=used is not None
-            if valid: audit_event("auth.mfa.recovery_code_used",uid,tenant,{"source":"oidc_sso"},db=db)
-        if not valid: raise HTTPException(401,"Invalid MFA code")
-        sid=str(uuid4()); refresh=new_refresh_token(tenant)
-        db.execute(text("""INSERT INTO user_sessions(id,user_id,tenant_id,refresh_token_hash,expires_at)
-          VALUES (:id,:u,:t,:h,:e)"""),{"id":sid,"u":uid,"t":tenant,"h":token_hash(refresh),
-          "e":datetime.now(timezone.utc)+timedelta(days=settings.refresh_token_days)})
-        audit_event("auth.sso.oidc.login_completed",uid,tenant,{"mfa":True},db=db)
-        return {"access_token":issue_token(uid,u["role"],tenant,sid),"refresh_token":refresh,
-          "token_type":"bearer","expires_in":settings.access_token_minutes*60,
-          "role":u["role"],"tenant_id":tenant}
+            valid = used is not None
+            if valid:
+                audit_event("auth.mfa.recovery_code_used",uid,tenant,{"source":"oidc_sso"},db=db)
+
+        if not valid:
+            db.execute(text("""UPDATE oidc_mfa_challenges
+              SET attempts=attempts+1, used_at=CASE WHEN attempts+1>=5 THEN now() ELSE used_at END
+              WHERE id=:id AND tenant_id=:t"""),{"id":challenge_id,"t":tenant})
+            audit_event("auth.sso.oidc.mfa_failed",uid,tenant,{"attempt":int(challenge_row["attempts"])+1},db=db)
+            invalid = True
+        else:
+            db.execute(text("UPDATE oidc_mfa_challenges SET used_at=now() WHERE id=:id AND tenant_id=:t"),
+                       {"id":challenge_id,"t":tenant})
+            sid=str(uuid4()); refresh=new_refresh_token(tenant)
+            db.execute(text("""INSERT INTO user_sessions(id,user_id,tenant_id,refresh_token_hash,expires_at)
+              VALUES (:id,:u,:t,:h,:e)"""),{"id":sid,"u":uid,"t":tenant,"h":token_hash(refresh),
+              "e":datetime.now(timezone.utc)+timedelta(days=settings.refresh_token_days)})
+            audit_event("auth.sso.oidc.login_completed",uid,tenant,{"mfa":True},db=db)
+            result = {"access_token":issue_token(uid,u["role"],tenant,sid),"refresh_token":refresh,
+              "token_type":"bearer","expires_in":settings.access_token_minutes*60,
+              "role":u["role"],"tenant_id":tenant}
+    if invalid:
+        raise HTTPException(401,"Invalid or previously used MFA code")
+    return result
