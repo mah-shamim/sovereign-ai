@@ -40,7 +40,9 @@ async function completePasswordReset() {
     })
     newPassword.value = ''
     password.value = ''
+    resetToken.value = ''
     authMode.value = 'login'
+    await navigateTo(route.path, { replace: true })
     status.value = 'Password updated. Please sign in again.'
   } catch {
     status.value = 'The reset link is invalid, expired, or could not be used.'
