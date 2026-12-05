@@ -31,7 +31,14 @@ Example:
 }
 ```
 
-Run:
+Fetch the currently implemented official UN and UK sources (fixed publisher URLs only):
+```bash
+cd backend
+python -m app.scripts.fetch_official_sanctions_source --source UN_SC_CONSOLIDATED --output /secure/path/un.json
+python -m app.scripts.fetch_official_sanctions_source --source UK_SANCTIONS --output /secure/path/uk.json
+```
+
+Then import either validated snapshot:
 ```bash
 cd backend
 export SANCTIONS_IMPORT_DATABASE_URL='postgresql+psycopg://<dedicated-import-role>:<secret>@<db-host>/<db-name>'
