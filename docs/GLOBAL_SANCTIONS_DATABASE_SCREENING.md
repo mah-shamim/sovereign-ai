@@ -42,7 +42,8 @@ Then import either validated snapshot:
 ```bash
 cd backend
 export SANCTIONS_IMPORT_DATABASE_URL='postgresql+psycopg://<dedicated-import-role>:<secret>@<db-host>/<db-name>'
-python -m app.scripts.import_global_sanctions --source UN_SC_CONSOLIDATED --snapshot /secure/path/normalized-un.json
+python -m app.scripts.import_global_sanctions --source UN_SC_CONSOLIDATED --snapshot /secure/path/un.json
+python -m app.scripts.import_global_sanctions --source UK_SANCTIONS --snapshot /secure/path/uk.json
 ```
 
 Provision a dedicated importer database role outside the app, with only the required DML privileges. The two sanctions reference tables are shared public-reference data (not tenant-owned), so their protection is table-level least privilege: the API runtime role receives SELECT only and the importer role receives SELECT/INSERT/UPDATE only.
@@ -54,7 +55,7 @@ GRANT SELECT, INSERT, UPDATE ON sanctions_source_snapshots, sanctions_records TO
 ```
 Do not use `sovereign_app`, a superuser, or migration credentials for routine ingestion. Keep the import credential out of source control and CI logs. The importer is deliberately separated from public HTTP endpoints.
 
-The importer validates source identity, schema marker, record count, stable IDs, duplicate IDs and a 150 MiB file cap. Activation is atomic: a failed import leaves the previous active snapshot untouched. It does not fetch publisher URLs itself. Source-specific fetchers, schema validation, checksum/signature verification and refresh scheduling remain separate required work.
+The importer validates source identity, schema marker, record count, stable IDs, duplicate IDs and a 150 MiB file cap. Activation is atomic: a failed import leaves the previous active snapshot untouched. The separate fetch CLI currently supports fixed official UN XML and UK CSV endpoints. The existing OFAC Enhanced XML workflow produces its own schema-validated snapshot. Other jurisdictions still need dedicated fetchers/parsers. Publisher digital-signature verification and refresh scheduling remain separate required work.
 
 ## API
 
@@ -75,7 +76,7 @@ The result is an advisory candidate list with source, list, programme, measures,
 
 ## Coverage status
 
-The registry is broader than implemented ingestion. Existing OFAC Non-SDN Enhanced XML remains the only source-specific XML importer. This PR adds the persistence contract and screening API, not new live adapters for UN, OFAC SDN, EU, UK, Canada, Australia or Bangladesh. Their records must not be described as imported until a source adapter has validated a real publisher file and a successful snapshot is visible from the API.
+Implemented source adapters: OFAC Non-SDN Enhanced XML (official XSD validation), UN Security Council Consolidated XML (secure structural validation), and UK Sanctions List CSV (official field guide/header validation). The fetch CLI supports UN and UK; the OFAC importer has its own download/validation CLI. Canada, OFAC SDN, EU, Australia and Bangladesh remain pending. A source is not operationally loaded until a successful snapshot is activated and visible from the API.
 
 ## Operational limitations
 
