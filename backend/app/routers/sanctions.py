@@ -64,8 +64,9 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
         tokens = [token for token in re.findall(r"[\w]+", normalize_name(query_name)) if len(token) >= 3][:5]
         params["exact_name"] = query_name
         clauses.append("lower(primary_name)=lower(:exact_name)")
-        params["name_pattern"] = "%" + query_name.replace("%", "\\%").replace("_", "\\_") + "%"
-        clauses.append("primary_name ILIKE :name_pattern ESCAPE '\\\\'")
+        safe_name_pattern = query_name.replace("%", "").replace("_", "")
+        params["name_pattern"] = "%" + safe_name_pattern + "%"
+        clauses.append("primary_name ILIKE :name_pattern")
         for index, token in enumerate(tokens):
             key = f"name_token_{index}"
             params[key] = f"%{token}%"
