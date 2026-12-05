@@ -8,7 +8,6 @@ from sqlalchemy import text
 from app.core.config import settings
 
 WINDOW = timedelta(hours=1)
-LOCKOUT = timedelta(hours=1)
 REQUEST_LIMIT = 3
 COMPLETE_LIMIT = 10
 
@@ -44,6 +43,11 @@ def is_limited(db, key_hashes: list[str], limit: int, now=None) -> bool:
 
 def record_attempts(db, key_hashes: list[str], limit: int, now=None) -> None:
     now = now or datetime.now(timezone.utc)
+    # Opportunistically bound retention of global, pseudonymous throttle rows.
+    db.execute(text("""
+      DELETE FROM password_reset_attempts
+      WHERE updated_at < :now - interval '2 days'
+    """), {"now": now})
     for key_hash in set(key_hashes):
         db.execute(text("""
           INSERT INTO password_reset_attempts
