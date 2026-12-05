@@ -66,7 +66,7 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
         clauses.append("lower(primary_name)=lower(:exact_name)")
         safe_name_pattern = query_name.replace("%", "").replace("_", "")
         params["name_pattern"] = "%" + safe_name_pattern + "%"
-        clauses.append("primary_name ILIKE :name_pattern")
+        clauses.append("(primary_name ILIKE :name_pattern OR names::text ILIKE :name_pattern)")
         for index, token in enumerate(tokens):
             key = f"name_token_{index}"
             params[key] = f"%{token}%"
