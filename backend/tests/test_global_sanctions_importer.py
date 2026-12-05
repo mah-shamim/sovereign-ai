@@ -7,6 +7,7 @@ from app.scripts.import_global_sanctions import import_snapshot
 def _write_snapshot(path, **overrides):
     payload = {
         "source": "UN_SC_CONSOLIDATED",
+        "schema_version": "un-consolidated-xml-v1",
         "validation": {"valid": True, "data_as_of": "2026-12-01"},
         "entry_count": 1,
         "entries": [{"source_id": "QDi.001", "names": ["Example Person"]}],
