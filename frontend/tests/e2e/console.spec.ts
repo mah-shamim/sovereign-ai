@@ -52,7 +52,7 @@ test('password reset form submits a one-time token and new password', async ({ p
   })
   await page.goto('/?token=one-time-reset-token-12345678901234567890')
   await expect(page.locator('input[autocomplete="new-password"]')).toBeVisible()
-  await page.getByLabel('New password').fill('New-secure-password-123!')
+  await page.locator('input[autocomplete="new-password"]').fill('New-secure-password-123!')
   await page.getByRole('button', { name: /Update password/i }).click()
   await expect(page.getByText(/Password updated/i)).toBeVisible()
   expect(submitted.token).toBe('one-time-reset-token-12345678901234567890')
