@@ -6,7 +6,7 @@ from uuid import uuid4
 import httpx, jwt, pyotp, hmac
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, model_validator
 from sqlalchemy import text
 from app.core.audit import audit_event
 from app.core.config import settings
