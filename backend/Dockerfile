@@ -5,7 +5,7 @@ WORKDIR /app
 
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
-    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-ben libxml2-dev libxmlsec1-dev libxmlsec1-openssl pkg-config \\
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-ben libxml2-dev libxmlsec1-dev libxmlsec1-openssl pkg-config \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
