@@ -134,3 +134,33 @@ def test_email_worker_does_not_send_expired_reset_links(monkeypatch):
     assert "status='failed'" in db.calls[0][0]
     assert db.calls[0][1]["empty"] == b""
     assert events[0][0] == "auth.password_reset.email_expired"
+
+
+def test_email_worker_clears_ciphertext_after_terminal_failure(monkeypatch):
+    from app.services import email_worker
+
+    db = FakeDB()
+    events = []
+    @contextmanager
+    def fake_session(tenant):
+        yield db
+
+    monkeypatch.setattr(email_worker, "db_session", fake_session)
+    monkeypatch.setattr(email_worker, "decrypt_email_payload", lambda *args: {
+        "recipient": "private@example.test", "reset_url": "https://example.test"
+    })
+    monkeypatch.setattr(email_worker, "send_password_reset_email",
+                        lambda *args: (_ for _ in ()).throw(ConnectionError("private data")))
+    monkeypatch.setattr(email_worker, "audit_event",
+                        lambda *args, **kwargs: events.append(args))
+    job = {
+        "id": "message-4", "tenant_id": "tenant-1", "user_id": "user-1",
+        "payload_ciphertext": b"encrypted", "attempts": 8, "max_attempts": 8,
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=10),
+    }
+    assert email_worker.process_email(job) is False
+    statement, params = db.calls[0]
+    assert params["status"] == "failed"
+    assert params["empty"] == b""
+    assert params["error"] == "ConnectionError"
+    assert events[0][0] == "auth.password_reset.email_failed"
