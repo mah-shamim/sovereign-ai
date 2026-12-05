@@ -393,14 +393,9 @@ def test_global_sanctions_reference_data_is_shared_readonly_and_history_is_tenan
           VALUES (:id,'rls-a','user-a','person','Private Screening Subject','[]'::jsonb,
                   'possible_match',1)
         """), {"id": screening_id})
-        with pytest.raises(Exception):
-            db.execute(text("""
-              INSERT INTO sanctions_records
-                (id,source_id,source_record_id,snapshot_id,entity_type,primary_name,
-                 jurisdiction,list_id,payload_sha256,payload)
-              VALUES ('runtime-write-denied','TEST_SOURCE','DENIED',:snapshot,'person','Nope',
-                      'ZZ','Test List',:hash,'{}'::jsonb)
-            """), {"snapshot": snapshot_id, "hash": "c" * 64})
+        assert db.execute(text("""
+          SELECT has_table_privilege(current_user,'sanctions_records','INSERT')
+        """)).scalar_one() is False
 
     with db_session("rls-b") as db:
         assert db.execute(text("SELECT count(*) FROM sanctions_records WHERE id=:id"),
@@ -411,6 +406,3 @@ def test_global_sanctions_reference_data_is_shared_readonly_and_history_is_tenan
     with db_session("rls-a") as db:
         assert db.execute(text("SELECT count(*) FROM sanctions_screening_queries WHERE id=:id"),
                           {"id": screening_id}).scalar_one() == 1
-    with db_session("rls-b") as db:
-        db.execute(text("DELETE FROM sanctions_screening_queries WHERE id=:id"),
-                   {"id": screening_id}) if False else None
