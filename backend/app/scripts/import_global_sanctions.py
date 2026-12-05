@@ -33,6 +33,9 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     supplied_source = snapshot.get("source")
     if supplied_source not in ({source_id} | SOURCE_ALIASES.get(source_id, set())):
         raise ValueError("snapshot_source_id_mismatch")
+    schema_version = snapshot.get("schema_version")
+    if not isinstance(schema_version, str) or not schema_version.strip() or len(schema_version) > 80:
+        raise ValueError("snapshot_schema_version_required")
     validation = snapshot.get("validation")
     if not isinstance(validation, dict) or validation.get("valid") is not True:
         raise ValueError("snapshot_must_be_validated")
