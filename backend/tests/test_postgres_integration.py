@@ -14,7 +14,8 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
                 "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence",
-                "password_reset_tokens", "password_reset_attempts", "email_outbox", "oidc_mfa_challenges"}
+                "password_reset_tokens", "password_reset_attempts", "email_outbox", "oidc_mfa_challenges",
+                "sanctions_source_snapshots", "sanctions_records", "sanctions_screening_queries"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -355,3 +356,53 @@ def test_approval_requests_expire_and_remain_tenant_scoped():
     with db_session("rls-b") as db:
         assert db.execute(text("SELECT count(*) FROM approval_requests WHERE id=:id"),
                           {"id": approval_id}).scalar_one() == 0
+
+
+def test_global_sanctions_reference_data_is_shared_readonly_and_history_is_tenant_scoped():
+    import os
+    from uuid import uuid4
+    from sqlalchemy import create_engine
+
+    snapshot_id = str(uuid4())
+    record_id = str(uuid4())
+    screening_id = str(uuid4())
+    admin_engine = create_engine(os.environ["MIGRATION_DATABASE_URL"], future=True)
+    try:
+        with admin_engine.begin() as connection:
+            connection.execute(text("""
+              INSERT INTO sanctions_source_snapshots
+                (id,source_id,status,payload_sha256,record_count,parser_version)
+              VALUES (:id,'TEST_SOURCE','active',:hash,1,'integration-test')
+            """), {"id": snapshot_id, "hash": "a" * 64})
+            connection.execute(text("""
+              INSERT INTO sanctions_records
+                (id,source_id,source_record_id,snapshot_id,entity_type,primary_name,
+                 jurisdiction,list_id,payload_sha256,payload)
+              VALUES (:id,'TEST_SOURCE','TEST-001',:snapshot,'person','Sanctions Test Name',
+                      'ZZ','Test List',:hash,'{"name":"Sanctions Test Name"}'::jsonb)
+            """), {"id": record_id, "snapshot": snapshot_id, "hash": "b" * 64})
+    finally:
+        admin_engine.dispose()
+
+    with db_session("rls-a") as db:
+        assert db.execute(text("SELECT count(*) FROM sanctions_records WHERE id=:id"),
+                          {"id": record_id}).scalar_one() == 1
+        db.execute(text("""
+          INSERT INTO sanctions_screening_queries
+            (id,tenant_id,actor_id,subject_type,subject_name,identifiers,outcome,candidate_count)
+          VALUES (:id,'rls-a','user-a','person','Private Screening Subject','[]'::jsonb,
+                  'possible_match',1)
+        """), {"id": screening_id})
+        assert db.execute(text("""
+          SELECT has_table_privilege(current_user,'sanctions_records','INSERT')
+        """)).scalar_one() is False
+
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM sanctions_records WHERE id=:id"),
+                          {"id": record_id}).scalar_one() == 1
+        assert db.execute(text("SELECT count(*) FROM sanctions_screening_queries WHERE id=:id"),
+                          {"id": screening_id}).scalar_one() == 0
+
+    with db_session("rls-a") as db:
+        assert db.execute(text("SELECT count(*) FROM sanctions_screening_queries WHERE id=:id"),
+                          {"id": screening_id}).scalar_one() == 1

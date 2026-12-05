@@ -12,7 +12,7 @@ def test_registry_has_distinct_jurisdictions_and_list_types():
 def test_only_verified_fixed_download_sources_are_download_ready():
     ready = downloadable_sources()
     assert {source.source_id for source in ready} == {
-        "UK_SANCTIONS", "CA_AUTONOMOUS"
+        "UN_SC_CONSOLIDATED", "UK_SANCTIONS"
     }
     assert all(source.data_url.startswith("https://") for source in ready)
 

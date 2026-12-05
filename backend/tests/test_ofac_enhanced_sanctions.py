@@ -62,3 +62,18 @@ def test_invalid_schema_document_is_rejected(tmp_path):
     </xs:schema>""")
     with pytest.raises(SanctionsImportError, match="schema_validation"):
         validate_xml(str(xml), str(xsd))
+
+
+def test_low_quality_flag_on_parent_name_is_inherited_by_nested_name_part(tmp_path):
+    xml = tmp_path / "nested-low-quality.xml"
+    xml.write_text("""<?xml version="1.0"?>
+    <Sanctions><Entity id="nested-1">
+      <name isLowQuality="true"><namePart>WEAK ALIAS</namePart></name>
+      <name isLowQuality="false"><namePart>PRIMARY NAME</namePart></name>
+    </Entity></Sanctions>""", encoding="utf-8")
+    from app.services.ofac_enhanced_sanctions import iter_entries
+    names = list(iter_entries(str(xml)))[0]["names"]
+    weak = [item for item in names if item["value"] == "WEAK ALIAS"]
+    primary = [item for item in names if item["value"] == "PRIMARY NAME"]
+    assert weak and all(item["is_low_quality"] for item in weak)
+    assert primary and not any(item["is_low_quality"] for item in primary)
