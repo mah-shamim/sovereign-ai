@@ -96,3 +96,16 @@ def normalize_import_entry(source_id: str, entry: dict, source_url: str = "") ->
         "source_url": source_url[:2000],
         "payload": payload,
     }
+
+
+
+def entity_type_matches(subject_type: str, record_type: str) -> bool:
+    """Only compare like-for-like subjects; unknown records need explicit review."""
+    allowed = {
+        "person": {"person"},
+        "organization": {"organization"},
+        "vessel": {"vessel"},
+        "aircraft": {"aircraft"},
+        "other": {"other", "unknown"},
+    }
+    return record_type in allowed.get(subject_type, set())
