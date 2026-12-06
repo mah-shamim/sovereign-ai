@@ -13,6 +13,10 @@ if [ ! -f .env.demo ]; then
   MFA_KEY="$(openssl rand -base64 32 | tr -d '\n')"
   QUARANTINE_KEY="$(openssl rand -base64 32 | tr -d '\n')"
   EMAIL_KEY="$(openssl rand -base64 32 | tr -d '\n')"
+  ADMIN_PASSWORD="$(openssl rand -hex 16)"
+  RISK_PASSWORD="$(openssl rand -hex 16)"
+  FRAUD_PASSWORD="$(openssl rand -hex 16)"
+  COMPLIANCE_PASSWORD="$(openssl rand -hex 16)"
   cat > .env.demo <<EOF
 SOVEREIGN_ENV_FILE=.env.demo
 SOVEREIGN_AI_VERSION=sha-c89eb6b2cb56
@@ -34,7 +38,10 @@ QUARANTINE_STORAGE_DIR=/var/lib/sovereign/quarantine
 BOOTSTRAP_TENANT_ID=sovereign-demo-bank
 BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)
 BOOTSTRAP_ADMIN_EMAIL=admin@sovereigndemo.local
-BOOTSTRAP_ADMIN_PASSWORD=DemoOnly-SDB-2026!
+BOOTSTRAP_ADMIN_PASSWORD=$ADMIN_PASSWORD
+DEMO_RISK_PASSWORD=$RISK_PASSWORD
+DEMO_FRAUD_PASSWORD=$FRAUD_PASSWORD
+DEMO_COMPLIANCE_PASSWORD=$COMPLIANCE_PASSWORD
 OLLAMA_MODEL=qwen2.5:3b
 CORS_ORIGINS=http://localhost:3000
 EMAIL_OUTBOX_ENCRYPTION_KEY=$EMAIL_KEY
@@ -47,5 +54,8 @@ docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo
 echo ""
 echo "Frontend: http://localhost:3000"
 echo "API docs: http://localhost:8000/docs"
-echo "Demo login: admin@sovereigndemo.local / DemoOnly-SDB-2026!"
+echo "Demo admin: admin@sovereigndemo.local / $(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' .env.demo | head -n 1)"
+echo "Risk analyst: risk.analyst@sovereigndemo.local / $(sed -n 's/^DEMO_RISK_PASSWORD=//p' .env.demo | head -n 1)"
+echo "Fraud analyst: fraud.analyst@sovereigndemo.local / $(sed -n 's/^DEMO_FRAUD_PASSWORD=//p' .env.demo | head -n 1)"
+echo "Compliance officer: compliance.officer@sovereigndemo.local / $(sed -n 's/^DEMO_COMPLIANCE_PASSWORD=//p' .env.demo | head -n 1)"
 echo "Check seed/model logs with: docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo logs -f demo-seed ollama-model-init"
