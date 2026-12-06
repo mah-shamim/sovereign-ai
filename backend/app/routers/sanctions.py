@@ -12,6 +12,7 @@ from app.core.audit import audit_event
 from app.core.db import db_session
 from app.core.security import require_permissions
 from app.services.global_sanctions_registry import list_sources
+from app.services.sanctions_freshness import evaluate_snapshot_freshness
 from app.services.sanctions_screening import entity_type_matches, name_similarity, normalize_name
 
 router = APIRouter(prefix="/api/v1/sanctions", tags=["Global Sanctions"])
@@ -39,7 +40,7 @@ def sources(user=Depends(require_permissions("sanctions.sources.read"))):
     with db_session(user["tenant"]) as db:
         rows = db.execute(text("""
           SELECT DISTINCT ON (source_id) source_id,status,source_updated_at,fetched_at,
-                 payload_sha256,record_count,parser_version
+                 payload_sha256,record_count,parser_version,metadata
           FROM sanctions_source_snapshots
           ORDER BY source_id,fetched_at DESC
         """)).mappings().all()
@@ -47,7 +48,9 @@ def sources(user=Depends(require_permissions("sanctions.sources.read"))):
     result = []
     for source in list_sources():
         row = dict(source)
-        row["latest_snapshot"] = snapshots.get(source["source_id"])
+        latest = snapshots.get(source["source_id"])
+        row["latest_snapshot"] = latest
+        row["freshness"] = evaluate_snapshot_freshness(source["source_id"], latest)
         result.append(row)
     return {"items": result, "notice": "Catalog presence does not mean the source has been imported."}
 
@@ -89,6 +92,16 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
           JOIN sanctions_records r ON r.snapshot_id=s.id AND r.active=true
           WHERE s.status='active' AND s.record_count>0 ORDER BY s.source_id
         """)).scalars().all()
+        freshness_rows = db.execute(text("""
+          SELECT DISTINCT ON (source_id) source_id,fetched_at,metadata
+          FROM sanctions_source_snapshots WHERE status='active'
+          ORDER BY source_id,fetched_at DESC
+        """)).mappings().all()
+        freshness_by_source = {
+            row["source_id"]: evaluate_snapshot_freshness(
+                row["source_id"], {"fetched_at": row["fetched_at"], "metadata": row["metadata"]}
+            ) for row in freshness_rows
+        }
         rows = db.execute(text("""
           SELECT id,source_id,source_record_id,entity_type,primary_name,names,identifiers,
                  jurisdiction,list_id,programme,measures,legal_basis,effective_from,effective_to,
@@ -163,7 +176,12 @@ def screen(data: ScreeningRequest, user=Depends(require_permissions("sanctions.s
         }, db=db)
     return {
         "screening_id": screening_id, "outcome": outcome, "candidate_count": len(candidates),
-        "sources_scanned": active_sources, "candidates": candidates[:100],
+        "sources_scanned": active_sources,
+        "source_freshness": {source_id: freshness_by_source[source_id]
+                             for source_id in active_sources if source_id in freshness_by_source},
+        "stale_sources": [source_id for source_id in active_sources
+                          if freshness_by_source.get(source_id, {}).get("stale", True)],
+        "candidates": candidates[:100],
         "decision": "human_review_required",
         "notice": ("A candidate match is not a legal determination. Verify the current official source, identifiers, applicable jurisdiction, measures and legal instruments. No account or transaction action was taken."
                    if candidates else "No match was found only within the sources currently imported. This is not a global no-match result. Verify the applicable official lists; no account or transaction action was taken."),
