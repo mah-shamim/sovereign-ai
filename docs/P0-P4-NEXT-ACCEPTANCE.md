@@ -8,9 +8,10 @@
 
 ## P1 — data governance
 - Added a baseline bilingual text redactor and expanded format heuristics for common provider credentials, multiline PEM private keys, Bangladesh mobile numbers (Bangla and ASCII digits), email addresses and long numeric identifiers.
-- Added a synthetic regression corpus (16 positive / 10 negative fixtures) with explicit scope limits; this is not a representative institutional DLP benchmark.
+- Added a synthetic regression corpus (16 positive / 10 negative fixtures); this is not a representative institutional DLP benchmark.
+- Added an aggregate labelled-corpus evaluator and bounded JSONL CLI that reports confusion matrix, precision, recall, specificity, F1 and accuracy without emitting input text. No approved institutional corpus has been supplied or evaluated.
 - Added a hash-chained dataset lineage reference implementation and durable tenant-scoped PostgreSQL lineage store.
-- Production acceptance still requires an approved representative corpus, independently reviewed precision/recall and false-positive/negative measurement, durable operational integration, and external WORM retention evidence.
+- Production acceptance still requires an approved representative corpus, independently reviewed labels, confidence intervals, false-positive/negative review, durable operational integration, and external WORM retention evidence.
 
 ## P2 — provider contracts and reconciliation
 - Provider-neutral contract metadata validates HTTPS sandbox URLs, secret references, webhook signature header and idempotency header.
@@ -26,6 +27,7 @@
 
 ## P4 — operational resilience
 - A bounded localhost-only synthetic load harness and authenticated low-cardinality HTTP metrics endpoint are implemented.
+- CI validates the load harness but does not constitute an institution-scale measured load test.
 - This does not claim measured capacity, chaos, RPO/RTO or disaster recovery acceptance.
 - Execute institution-approved load/chaos tests and a full backup restore drill in an isolated environment; record measured outcomes before acceptance.
 
