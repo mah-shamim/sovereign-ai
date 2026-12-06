@@ -1,0 +1,50 @@
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")"
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker Desktop/Engine is not running. Start Docker Desktop and retry." >&2
+  exit 1
+fi
+if [ ! -f .env.demo ]; then
+  command -v openssl >/dev/null 2>&1 || { echo "OpenSSL is required to generate demo secrets." >&2; exit 1; }
+  JWT_SECRET="$(openssl rand -hex 32)"
+  POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+  POSTGRES_APP_PASSWORD="$(openssl rand -hex 32)"
+  MFA_KEY="$(openssl rand -base64 32 | tr -d '\n')"
+  QUARANTINE_KEY="$(openssl rand -base64 32 | tr -d '\n')"
+  EMAIL_KEY="$(openssl rand -base64 32 | tr -d '\n')"
+  cat > .env.demo <<EOF
+SOVEREIGN_AI_VERSION=sha-c89eb6b2cb56
+API_IMAGE=docker.io/mahshamim/sovereign-ai-api
+WEB_IMAGE=docker.io/mahshamim/sovereign-ai-web
+ENVIRONMENT=development
+APP_NAME=Sovereign AI — Sovereign Demo Bank
+API_PREFIX=/api/v1
+POSTGRES_PASSWORD=$POSTGRES_PASSWORD
+POSTGRES_APP_PASSWORD=$POSTGRES_APP_PASSWORD
+JWT_SECRET=$JWT_SECRET
+JWT_ISSUER=sovereign-ai-demo
+ACCESS_TOKEN_MINUTES=30
+REFRESH_TOKEN_DAYS=1
+MFA_ENCRYPTION_KEY=$MFA_KEY
+QUARANTINE_ENCRYPTION_KEY=$QUARANTINE_KEY
+QUARANTINE_STORAGE_BACKEND=filesystem
+QUARANTINE_STORAGE_DIR=/var/lib/sovereign/quarantine
+BOOTSTRAP_TENANT_ID=sovereign-demo-bank
+BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)
+BOOTSTRAP_ADMIN_EMAIL=admin@sovereigndemo.local
+BOOTSTRAP_ADMIN_PASSWORD=DemoOnly-SDB-2026!
+OLLAMA_MODEL=qwen2.5:3b
+CORS_ORIGINS=http://localhost:3000
+EMAIL_OUTBOX_ENCRYPTION_KEY=$EMAIL_KEY
+CLAMAV_ENABLED=true
+EOF
+  chmod 600 .env.demo 2>/dev/null || true
+fi
+echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up --build -d
+echo ""
+echo "Frontend: http://localhost:3000"
+echo "API docs: http://localhost:8000/docs"
+echo "Demo login: admin@sovereigndemo.local / DemoOnly-SDB-2026!"
+echo "Check seed/model logs with: docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo logs -f demo-seed ollama-model-init"
