@@ -1,7 +1,7 @@
 """Operator-controlled MFA encryption key rotation.
 
-Dry-run is the default. Keep legacy keys configured until the report shows
-zero legacy ciphertexts and every tenant has been verified.
+Dry-run is the default. Keep every old key configured until the report shows
+zero legacy-v1 and non-active-v2 ciphertexts and backups have been verified.
 """
 import argparse
 from sqlalchemy import text
@@ -16,9 +16,13 @@ def rotate(apply: bool = False) -> dict:
     with db_session() as db:
         tenants = db.execute(text("SELECT id FROM tenants ORDER BY id")).scalars().all()
 
-    inspected = rotated = already_active = legacy_remaining = 0
+    inspected = rotated = already_active = 0
+    legacy_v1_before = 0
+    non_active_v2_before = 0
+    old_key_ids_before: dict[str, int] = {}
+
     for tenant_id in tenants:
-        with db_session(tenant_id) as db:
+        with db_session(str(tenant_id)) as db:
             rows = db.execute(text("""
                 SELECT id,mfa_secret,mfa_pending_secret
                 FROM users
@@ -35,16 +39,27 @@ def rotate(apply: bool = False) -> dict:
                     if not value:
                         continue
                     inspected += 1
-                    if value.startswith(f"SMA2.{active_key_id}."):
+                    active_prefix = f"SMA2.{active_key_id}."
+                    if value.startswith(active_prefix):
                         already_active += 1
                         continue
+
+                    if value.startswith("SMA2."):
+                        parts = value.split(".", 2)
+                        if len(parts) != 3 or not parts[1]:
+                            raise RuntimeError("Malformed versioned MFA ciphertext encountered")
+                        old_key_ids_before[parts[1]] = old_key_ids_before.get(parts[1], 0) + 1
+                        non_active_v2_before += 1
+                    else:
+                        legacy_v1_before += 1
+
+                    # Decrypt during dry-run as well: this validates that every
+                    # source key is present and every ciphertext is authentic.
                     plaintext = decrypt_mfa_secret(value)
                     replacement = encrypt_mfa_secret(plaintext)
                     if apply:
                         changes[column] = replacement
                         tenant_rotated += 1
-                    if not value.startswith("SMA2."):
-                        legacy_remaining += 1
 
                 if apply and changes:
                     db.execute(text("""
@@ -61,7 +76,7 @@ def rotate(apply: bool = False) -> dict:
                 audit_event(
                     "auth.mfa.encryption_keys_rotated",
                     "system:mfa-key-rotation",
-                    tenant_id,
+                    str(tenant_id),
                     {"secrets_rotated": tenant_rotated, "active_key_id": active_key_id},
                     db=db,
                 )
@@ -73,7 +88,9 @@ def rotate(apply: bool = False) -> dict:
         "secrets_inspected": inspected,
         "secrets_rotated": rotated,
         "already_active": already_active,
-        "legacy_remaining_before_rotation": legacy_remaining,
+        "legacy_v1_remaining_before_rotation": legacy_v1_before,
+        "non_active_v2_remaining_before_rotation": non_active_v2_before,
+        "old_key_ids_remaining_before_rotation": old_key_ids_before,
         "database_changed": bool(apply and rotated),
         "old_keys_removed": False,
     }
