@@ -7,8 +7,8 @@
 - KMS/HSM custody, independent rotation/recovery drill, external penetration test and WORM audit proof remain external acceptance requirements.
 
 ## P1 — data governance
-- Added a baseline bilingual text redactor and expanded format heuristics for common provider credentials, multiline PEM private keys, Bangladesh mobile numbers, email addresses and long numeric identifiers.
-- Added a synthetic regression corpus (11 positive / 6 negative fixtures) with explicit scope limits; this is not a representative institutional DLP benchmark.
+- Added a baseline bilingual text redactor and expanded format heuristics for common provider credentials, multiline PEM private keys, Bangladesh mobile numbers (Bangla and ASCII digits), email addresses and long numeric identifiers.
+- Added a synthetic regression corpus (16 positive / 10 negative fixtures) with explicit scope limits; this is not a representative institutional DLP benchmark; the expanded cases remain deterministic regex regression fixtures.
 - Added a hash-chained dataset lineage reference implementation and durable tenant-scoped PostgreSQL lineage store.
 - Production acceptance still requires an approved representative corpus, independently reviewed precision/recall and false-positive/negative measurement, durable operational integration, and external WORM retention evidence.
 
