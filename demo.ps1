@@ -50,6 +50,39 @@ CLAMAV_ENABLED=true
 "@ | Set-Content -Encoding ascii ".env.demo"
   $rng.Dispose()
 }
+$envContent = Get-Content ".env.demo"
+$envContent = $envContent -replace '^SOVEREIGN_AI_VERSION=.*
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
+if ($LASTEXITCODE -ne 0) { throw "Pulling the pinned Docker images failed." }
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
+if ($LASTEXITCODE -ne 0) { throw "Docker Compose startup failed." }
+Write-Host "Waiting for the local model download and synthetic demo seed to finish..."
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
+if ($LASTEXITCODE -ne 0) { throw "Demo data seeding failed." }
+$seedId = docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo ps --all -q demo-seed
+$seedExit = docker inspect --format '{{.State.ExitCode}}' $seedId
+if ($seedExit -ne "0") {
+  docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo logs demo-seed
+  throw "Synthetic demo data seeding failed."
+}
+Write-Host ""
+Write-Host "Frontend: http://localhost:3000"
+Write-Host "API docs: http://localhost:8000/docs"
+function Get-DemoValue([string]$key) {
+  $line = Get-Content ".env.demo" | Where-Object { $_.StartsWith("$key=") } | Select-Object -First 1
+  if ($line) { return $line.Substring($key.Length + 1) }
+  return ""
+}
+Write-Host "Demo admin: admin@sovereigndemo.local / $(Get-DemoValue BOOTSTRAP_ADMIN_PASSWORD)"
+Write-Host "Risk analyst: risk.analyst@sovereigndemo.local / $(Get-DemoValue DEMO_RISK_PASSWORD)"
+Write-Host "Fraud analyst: fraud.analyst@sovereigndemo.local / $(Get-DemoValue DEMO_FRAUD_PASSWORD)"
+Write-Host "Compliance officer: compliance.officer@sovereigndemo.local / $(Get-DemoValue DEMO_COMPLIANCE_PASSWORD)"
+Write-Host "Check seed/model logs with: docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo logs -f demo-seed ollama-model-init"
+, 'SOVEREIGN_AI_VERSION=sha-151c7ed0c182'
+if (-not ($envContent -match '^SOVEREIGN_AI_VERSION=')) {
+  $envContent += 'SOVEREIGN_AI_VERSION=sha-151c7ed0c182'
+}
+Set-Content -Encoding ascii ".env.demo" $envContent
 Write-Host "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
 if ($LASTEXITCODE -ne 0) { throw "Pulling the pinned Docker images failed." }
