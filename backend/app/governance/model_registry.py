@@ -58,6 +58,11 @@ class InMemoryRegistryStore:
         self.releases[(release.tenant_id, release.model_name, release.version)] = release
     def set_active(self, tenant_id, model_name, version):
         key = (tenant_id, model_name)
+        previous = self.active.get(key)
+        if previous and previous != version:
+            old = self.releases.get((tenant_id, model_name, previous))
+            if old and old.state == ReleaseState.ACTIVE:
+                self.releases[(tenant_id, model_name, previous)] = ModelRelease(**{**old.__dict__, "state": ReleaseState.APPROVED})
         if version is None:
             self.active.pop(key, None)
         else:
@@ -74,12 +79,21 @@ class ModelRegistry:
     def __init__(self, store: RegistryStore):
         self.store = store
 
+    def _commit(self, release: ModelRelease, event: dict, active_version=...):
+        atomic = getattr(self.store, "save_and_audit", None)
+        if callable(atomic):
+            atomic(release, event, active_version=active_version)
+            return
+        self.store.save(release)
+        if active_version is not ...:
+            self.store.set_active(release.tenant_id, release.model_name, active_version)
+        self.store.append_audit(event)
+
     def register(self, release: ModelRelease) -> None:
         release.validate()
         if self.store.get(release.tenant_id, release.model_name, release.version):
             raise ValueError("release version already exists")
-        self.store.save(release)
-        self.store.append_audit({"event":"model_release_registered","tenant_id":release.tenant_id,
+        self._commit(release, {"event":"model_release_registered","tenant_id":release.tenant_id,
             "model_name":release.model_name,"version":release.version,"state":release.state.value})
 
     def approve(self, tenant_id: str, model_name: str, version: str, approver_user_id: str) -> ModelRelease:
@@ -92,8 +106,7 @@ class ModelRegistry:
         if not approver_user_id or approver_user_id == release.author_user_id:
             raise ValueError("independent maker-checker approval required")
         approved = ModelRelease(**{**release.__dict__, "approver_user_id":approver_user_id, "state":ReleaseState.APPROVED})
-        self.store.save(approved)
-        self.store.append_audit({"event":"model_release_approved","tenant_id":tenant_id,
+        self._commit(approved, {"event":"model_release_approved","tenant_id":tenant_id,
             "model_name":model_name,"version":version,"approver_user_id":approver_user_id})
         return approved
 
@@ -102,16 +115,15 @@ class ModelRegistry:
         if release is None or release.state != ReleaseState.APPROVED:
             raise ValueError("only an approved release can be activated")
         previous = self.store.get_active(tenant_id, model_name)
-        self.store.set_active(tenant_id, model_name, version)
-        self.store.save(ModelRelease(**{**release.__dict__, "state":ReleaseState.ACTIVE}))
-        self.store.append_audit({"event":"model_release_activated","tenant_id":tenant_id,
-            "model_name":model_name,"version":version,"previous_version":previous})
+        active = ModelRelease(**{**release.__dict__, "state":ReleaseState.ACTIVE})
+        self._commit(active, {"event":"model_release_activated","tenant_id":tenant_id,
+            "model_name":model_name,"version":version,"previous_version":previous}, active_version=version)
 
     def rollback(self, tenant_id: str, model_name: str, target_version: str) -> None:
         target = self.store.get(tenant_id, model_name, target_version)
         if target is None or target.state not in (ReleaseState.APPROVED, ReleaseState.ACTIVE, ReleaseState.ROLLED_BACK):
             raise ValueError("rollback target must be a previously approved release")
         previous = self.store.get_active(tenant_id, model_name)
-        self.store.set_active(tenant_id, model_name, target_version)
-        self.store.append_audit({"event":"model_release_rollback","tenant_id":tenant_id,
-            "model_name":model_name,"from_version":previous,"to_version":target_version})
+        active = ModelRelease(**{**target.__dict__, "state":ReleaseState.ACTIVE})
+        self._commit(active, {"event":"model_release_rollback","tenant_id":tenant_id,
+            "model_name":model_name,"from_version":previous,"to_version":target_version}, active_version=target_version)

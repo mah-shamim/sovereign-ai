@@ -15,7 +15,8 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
                 "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence",
                 "password_reset_tokens", "password_reset_attempts", "email_outbox", "oidc_mfa_challenges",
-                "sanctions_source_snapshots", "sanctions_records", "sanctions_screening_queries"}
+                "sanctions_source_snapshots", "sanctions_records", "sanctions_screening_queries",
+                "model_releases", "active_model_releases", "model_governance_audit"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -463,3 +464,49 @@ def test_synthetic_demo_seed_is_idempotent_and_tenant_scoped(monkeypatch):
         assert db.execute(text("SELECT count(*) FROM loan_applications")).scalar_one() == 15
         assert db.execute(text("SELECT count(*) FROM letters_of_credit")).scalar_one() == 10
         assert db.execute(text("SELECT count(*) FROM investigations")).scalar_one() == 15
+
+
+def test_durable_model_registry_is_tenant_scoped_and_auditable():
+    import hashlib
+    from uuid import uuid4
+    from app.governance.model_registry import ModelRegistry, ModelRelease, ReleaseState
+    from app.governance.sqlalchemy_store import SQLAlchemyRegistryStore
+
+    tenant = "rls-a"
+    suffix = uuid4().hex
+    model_name = "integration-model-" + suffix
+    author = "registry-author-" + suffix
+    approver = "registry-approver-" + suffix
+    with db_session(tenant) as db:
+        db.execute(text("""INSERT INTO users(id,email,password_hash,role,tenant_id)
+          VALUES (:author,:author_email,'x','employee',:tenant),
+                 (:approver,:approver_email,'x','employee',:tenant)"""),
+          {"author": author, "author_email": author + "@test.local",
+           "approver": approver, "approver_email": approver + "@test.local", "tenant": tenant})
+
+    digest = lambda value: hashlib.sha256(value.encode()).hexdigest()
+    store = SQLAlchemyRegistryStore()
+    registry = ModelRegistry(store)
+    release = ModelRelease(tenant, model_name, "1.0.0", digest("artifact"),
+                           digest("prompt"), "benchmark-2026-01", True, author)
+    registry.register(release)
+    assert store.get(tenant, model_name, "1.0.0").state == ReleaseState.DRAFT
+    approved = registry.approve(tenant, model_name, "1.0.0", approver)
+    assert approved.state == ReleaseState.APPROVED
+    registry.activate(tenant, model_name, "1.0.0")
+    assert store.get_active(tenant, model_name) == "1.0.0"
+
+    with db_session("rls-b") as db:
+        assert db.execute(text("""SELECT count(*) FROM model_releases
+          WHERE tenant_id=:tenant AND model_name=:name"""),
+          {"tenant": tenant, "name": model_name}).scalar_one() == 0
+        assert db.execute(text("""SELECT count(*) FROM model_governance_audit
+          WHERE tenant_id=:tenant"""), {"tenant": tenant}).scalar_one() == 0
+
+    with db_session(tenant) as db:
+        rows = db.execute(text("""SELECT previous_hash,event_hash FROM model_governance_audit
+          WHERE event->>'model_name'=:name ORDER BY id"""), {"name": model_name}).all()
+        assert len(rows) == 3
+        assert rows[0].previous_hash == "0" * 64
+        assert rows[1].previous_hash == rows[0].event_hash
+        assert rows[2].previous_hash == rows[1].event_hash
