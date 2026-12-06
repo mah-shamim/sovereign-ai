@@ -7,7 +7,7 @@ if (-not (Test-Path ".env.demo")) {
   function New-HexSecret([int]$bytes = 32) {
     $buffer = New-Object byte[] $bytes
     $rng.GetBytes($buffer)
-    return ([Convert]::ToHexString($buffer)).ToLower()
+    return ([BitConverter]::ToString($buffer).Replace('-', '')).ToLowerInvariant()
   }
   function New-Base64Secret([int]$bytes = 32) {
     $buffer = New-Object byte[] $bytes
