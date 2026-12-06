@@ -1,0 +1,25 @@
+name: Bounded synthetic load harness
+
+on:
+  pull_request:
+    branches: [master, main, develop]
+  push:
+    branches: [master, main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  harness-tests:
+    name: Validate localhost-only load harness
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Compile harness
+        run: python -m py_compile tools/synthetic_load.py
+      - name: Test target restrictions and hard caps
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
