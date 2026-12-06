@@ -49,9 +49,13 @@ app.add_middleware(
 @app.on_event("startup")
 def startup():
     # Schema is managed exclusively by Alembic. Bootstrap is idempotent.
+    tenant_id = settings.bootstrap_tenant_id
     with db_session() as db:
-        db.execute(text("INSERT INTO tenants(id,name) VALUES ('demo-bank','Demo Financial Institution') ON CONFLICT DO NOTHING"))
-    with db_session("demo-bank") as db:
+        db.execute(
+            text("INSERT INTO tenants(id,name) VALUES (:id,:name) ON CONFLICT (id) DO NOTHING"),
+            {"id": tenant_id, "name": settings.bootstrap_tenant_name},
+        )
+    with db_session(tenant_id) as db:
         row = db.execute(text("SELECT id FROM users WHERE lower(email)=lower(:e)"),
                          {"e": settings.bootstrap_admin_email}).first()
         if not row:
