@@ -47,3 +47,17 @@ A name-screening result is a potential match for human review, not a legal deter
 
 - DFAT Consolidated List: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list
 - DFAT Guide to Australia's Consolidated List: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list/guide-australias-consolidated-list
+
+
+## Snapshot provenance
+
+Every successful official-source download now records:
+
+- SHA-256 of the exact downloaded bytes (`metadata.payload_sha256`);
+- UTC retrieval timestamp (`metadata.retrieval.downloaded_at`);
+- requested and final publisher URL (after redirect-host allowlist validation);
+- publisher Content-Type and Content-Length response header;
+- ETag and Last-Modified response headers when supplied;
+- actual streamed payload size in bytes.
+
+The ETag and Last-Modified values are publisher-provided metadata, not cryptographic proof of authenticity or freshness. The SHA-256 digest identifies the downloaded payload and supports later integrity comparison; it does not by itself prove the publisher's identity. Preserve snapshots and provenance together in access-controlled, tamper-evident storage. A successful retrieval is not equivalent to schema verification or legal approval.
