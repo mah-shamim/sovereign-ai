@@ -4,7 +4,7 @@ This measures answer/source behavior; it is not a financial-model validation.
 """
 import re
 
-_CITATION_TOKEN = re.compile(r"\\[([^\\]]*)\\]")
+_CITATION_TOKEN = re.compile(r"\[([^\]]*)\]")
 
 
 def evaluate_case(answer: str, expected_terms: list[str], source_ids: list[str],
