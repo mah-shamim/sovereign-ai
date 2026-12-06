@@ -334,3 +334,23 @@ success; operators must provision and independently verify those controls.
 
 Automated tests cover filesystem rejection, disabled TLS, insecure endpoints,
 missing bucket targets, bucket aliasing, and the AWS-managed endpoint case.
+
+
+## Red Team follow-up — encrypted PostgreSQL backup worker
+
+- Added an opt-in PostgreSQL 16 Compose backup profile. It streams `pg_dump`
+  directly through client-side AES-256-GCM; plaintext dumps are never written to
+  disk. The encrypted temporary archive is authenticated before S3 upload.
+- Added an isolated database-backup bucket requirement, TLS verification,
+  32-byte encryption-key validation, and a minimum backup interval in the
+  production startup gates.
+- Added focused tests for authenticated streaming encryption, tamper detection,
+  malformed envelopes, credential handling, and production configuration.
+- Added operations instructions for enabling the worker and performing an
+  encryption dry-run.
+
+Not yet certified: provider IAM/workload identity, KMS/HSM custody and key
+rotation, bucket versioning/Object Lock/replication, retention policy, monitored
+backup freshness, and an isolated full PostgreSQL/application restore with
+measured RPO/RTO. The backup worker is opt-in and requires operator-provisioned
+cloud credentials and storage; no external cloud resources were created here.

@@ -210,6 +210,7 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+          docker compose --profile backup config --quiet
       - name: Validate one-command demo Compose overlay
         run: |
           cp .env.example .env.demo
@@ -217,6 +218,8 @@ jobs:
           docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo config --quiet
       - name: Build backend image
         run: docker build --pull -t sovereign-ai-api:ci ./backend
+      - name: Build PostgreSQL backup worker image
+        run: docker build --pull -f backend/Backup.Dockerfile -t sovereign-ai-database-backup:ci ./backend
       - name: Build frontend production image
         run: docker build --pull -t sovereign-ai-web:ci ./frontend
       - name: Scan backend image
@@ -224,6 +227,16 @@ jobs:
         with:
           version: v0.76.2
           image-ref: sovereign-ai-api:ci
+          scan-type: image
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+      - name: Scan PostgreSQL backup worker image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: sovereign-ai-database-backup:ci
           scan-type: image
           format: table
           exit-code: "1"
