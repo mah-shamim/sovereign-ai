@@ -697,7 +697,8 @@ def parse_eu_financial_sanctions_xml(path: str, xsd_path: str | None = None,
 
 
 
-def fetch_official_snapshot(source_id: str, output_path: str, eu_xsd_path: str | None = None,\n                            eu_xsd_sha256: str | None = None) -> dict:
+def fetch_official_snapshot(source_id: str, output_path: str, eu_xsd_path: str | None = None,
+                            eu_xsd_sha256: str | None = None) -> dict:
     sources = {
         "UN_SC_CONSOLIDATED": (UN_XML_URL, parse_un_consolidated_xml, "xml"),
         "UK_SANCTIONS": (UK_CSV_URL, parse_uk_sanctions_csv, "csv"),
@@ -732,7 +733,8 @@ def fetch_official_snapshot(source_id: str, output_path: str, eu_xsd_path: str |
                     stream.write(chunk)
         if total == 0:
             raise OfficialSanctionsSourceError("publisher_file_empty")
-        snapshot = (parser(str(temp), xsd_path=eu_xsd_path, xsd_sha256=eu_xsd_sha256)\n                    if source_id == "EU_FINANCIAL" else parser(str(temp)))
+        snapshot = (parser(str(temp), xsd_path=eu_xsd_path, xsd_sha256=eu_xsd_sha256)
+                    if source_id == "EU_FINANCIAL" else parser(str(temp)))
         snapshot["metadata"]["payload_sha256"] = digest.hexdigest()
         snapshot_temp.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True), encoding="utf-8")
         snapshot_temp.replace(output)
