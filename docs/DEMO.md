@@ -25,9 +25,8 @@ sh ./demo.sh
 
 Both scripts create a local-only `.env.demo` with random cryptographic secrets, pull immutable
 Docker Hub images pinned to the demo release commit, then start the Compose demo overlay without
-building source locally. They never overwrite an existing `.env.demo`. The demo admin credentials
-are deliberately fixed for the local showcase and are printed by the script; change them before
-sharing a machine or exposing any port beyond localhost.
+building source locally. They never overwrite an existing `.env.demo`. Unique demo passwords are generated at first
+launch and printed to the terminal; keep them private and do not expose the stack beyond localhost.
 
 Open:
 - Frontend: http://localhost:3000
@@ -75,6 +74,6 @@ Then rerun the start script. Reset is destructive and deletes all local demo dat
   `sovereign-demo-bank`.
 - Never expose this demo stack to the public internet.
 - Do not put real customer, account, identity or payment data into the demo.
-- Demo credentials are intentionally known and unsuitable for production.
+- Demo credentials are randomly generated per local installation and remain unsuitable for production.
 - Sanctions lists are not fabricated: use official, validated snapshots for sanctions demos.
 - No demo score can automatically approve, decline, freeze or block financial activity.
