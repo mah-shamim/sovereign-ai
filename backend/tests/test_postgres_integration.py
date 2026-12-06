@@ -453,10 +453,13 @@ def test_synthetic_demo_seed_is_idempotent_and_tenant_scoped(monkeypatch):
     assert second["counts"]["accounts_created"] == 0
     assert second["counts"]["transactions_created"] == 0
     with db_session(tenant) as db:
-        assert db.execute(text("SELECT count(*) FROM banking_accounts")).scalar_one() == 3
-        assert db.execute(text("SELECT count(*) FROM banking_transactions")).scalar_one() == 6
-        assert db.execute(text("SELECT count(*) FROM compliance_cases")).scalar_one() == 2
+        assert db.execute(text("SELECT count(*) FROM banking_accounts")).scalar_one() == 103
+        assert db.execute(text("SELECT count(*) FROM banking_transactions")).scalar_one() == 200
+        assert db.execute(text("SELECT count(*) FROM compliance_cases")).scalar_one() == 27
         assert db.execute(text("SELECT count(*) FROM support_tickets")).scalar_one() == 1
-        assert db.execute(text("SELECT count(*) FROM risk_assessments")).scalar_one() == 1
-        assert db.execute(text("SELECT count(*) FROM fraud_cases")).scalar_one() == 1
+        assert db.execute(text("SELECT count(*) FROM risk_assessments")).scalar_one() == 21
+        assert db.execute(text("SELECT count(*) FROM fraud_cases")).scalar_one() == 21
         assert db.execute(text("SELECT count(*) FROM users WHERE email LIKE '%@sovereigndemo.local'")).scalar_one() == 4
+        assert db.execute(text("SELECT count(*) FROM loan_applications")).scalar_one() == 15
+        assert db.execute(text("SELECT count(*) FROM letters_of_credit")).scalar_one() == 10
+        assert db.execute(text("SELECT count(*) FROM investigations")).scalar_one() == 15
