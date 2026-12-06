@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import hmac
 import json
 from collections import OrderedDict
 from datetime import datetime
@@ -524,11 +525,54 @@ def _eu_bool(value: str) -> bool:
     return str(value or "").strip().casefold() in {"true", "1", "yes"}
 
 
-def parse_eu_financial_sanctions_xml(path: str) -> dict:
+def _validate_eu_financial_xsd(xml_path: str, xsd_path: str, expected_sha256: str) -> str:
+    """Validate EU FSF XML against a locally pinned, self-contained official XSD."""
+    schema_file = Path(xsd_path)
+    if not expected_sha256 or len(expected_sha256) != 64 or any(
+        char not in "0123456789abcdefABCDEF" for char in expected_sha256
+    ):
+        raise OfficialSanctionsSourceError("eu_xsd_sha256_pin_invalid")
+    if not schema_file.is_file() or schema_file.stat().st_size <= 0 or schema_file.stat().st_size > 5 * 1024 * 1024:
+        raise OfficialSanctionsSourceError("eu_xsd_file_missing_or_size_invalid")
+    actual_sha256 = hashlib.sha256(schema_file.read_bytes()).hexdigest()
+    if not hmac.compare_digest(actual_sha256, expected_sha256.lower()):
+        raise OfficialSanctionsSourceError("eu_xsd_sha256_mismatch")
+
+    secure_parser = etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True,
+                                    huge_tree=False, remove_comments=True, recover=False)
+    try:
+        xsd_tree = etree.parse(str(schema_file), secure_parser)
+        if xsd_tree.docinfo.doctype:
+            raise OfficialSanctionsSourceError("eu_xsd_doctype_not_permitted")
+        schema_root = xsd_tree.getroot()
+        if _local(schema_root) != "schema" or etree.QName(schema_root).namespace != "http://www.w3.org/2001/XMLSchema":
+            raise OfficialSanctionsSourceError("eu_xsd_root_invalid")
+        if any(_local(node) in {"include", "import", "redefine", "override"} for node in schema_root.iter()):
+            raise OfficialSanctionsSourceError("eu_xsd_external_dependencies_not_supported")
+        schema = etree.XMLSchema(xsd_tree)
+        xml_tree = etree.parse(xml_path, secure_parser)
+        if xml_tree.docinfo.doctype:
+            raise OfficialSanctionsSourceError("doctype_not_permitted")
+        schema.assertValid(xml_tree)
+    except OfficialSanctionsSourceError:
+        raise
+    except (OSError, etree.XMLSyntaxError, etree.XMLSchemaParseError, etree.DocumentInvalid) as exc:
+        raise OfficialSanctionsSourceError("eu_xsd_validation_failed") from exc
+    return actual_sha256
+
+
+def parse_eu_financial_sanctions_xml(path: str, xsd_path: str | None = None,
+                                     xsd_sha256: str | None = None) -> dict:
     """Parse Commission FSF v1.1 XML; preserve source data and legal references.
 
-    Structural validation only: XSD validation is required before import activation.
+    Without a locally pinned official XSD, this performs structural validation only
+    and deliberately leaves schema_verified false.
     """
+    schema_digest = None
+    if bool(xsd_path) != bool(xsd_sha256):
+        raise OfficialSanctionsSourceError("eu_xsd_path_and_sha256_required_together")
+    if xsd_path and xsd_sha256:
+        schema_digest = _validate_eu_financial_xsd(path, xsd_path, xsd_sha256)
     tree = _safe_xml(path)
     root = tree.getroot()
     if _local(root).casefold() != "export" or etree.QName(root).namespace != EU_XML_NAMESPACE:
@@ -644,14 +688,16 @@ def parse_eu_financial_sanctions_xml(path: str) -> dict:
     return {"schema_version": "eu-fsf-xml-v1.1", "source": "EU_FINANCIAL",
             "validation": {"valid": True, "method": "secure_xml_structural_validation",
                 "root_element": _local(root), "namespace": EU_XML_NAMESPACE,
-                "data_as_of": generated, "global_file_id": file_id, "schema_verified": False},
+                "data_as_of": generated, "global_file_id": file_id, "schema_verified": bool(schema_digest),
+                "schema_validation_method": "pinned_local_xsd" if schema_digest else "secure_xml_structural_validation",
+                "xsd_sha256": schema_digest},
             "metadata": {"source_url": EU_FINANCIAL_XML_URL, "source_updated_at": generated,
                 "global_file_id": file_id, "programmes": sorted(programmes)},
             "entry_count": len(entries), "entries": entries}
 
 
 
-def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
+def fetch_official_snapshot(source_id: str, output_path: str, eu_xsd_path: str | None = None,\n                            eu_xsd_sha256: str | None = None) -> dict:
     sources = {
         "UN_SC_CONSOLIDATED": (UN_XML_URL, parse_un_consolidated_xml, "xml"),
         "UK_SANCTIONS": (UK_CSV_URL, parse_uk_sanctions_csv, "csv"),
@@ -686,7 +732,7 @@ def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
                     stream.write(chunk)
         if total == 0:
             raise OfficialSanctionsSourceError("publisher_file_empty")
-        snapshot = parser(str(temp))
+        snapshot = (parser(str(temp), xsd_path=eu_xsd_path, xsd_sha256=eu_xsd_sha256)\n                    if source_id == "EU_FINANCIAL" else parser(str(temp)))
         snapshot["metadata"]["payload_sha256"] = digest.hexdigest()
         snapshot_temp.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True), encoding="utf-8")
         snapshot_temp.replace(output)
