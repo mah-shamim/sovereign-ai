@@ -77,7 +77,7 @@ def test_production_database_backup_requires_separate_encrypted_tls_destination(
     [
         ("DATABASE_BACKUP_S3_BUCKET", "", "requires DATABASE_BACKUP_S3_BUCKET"),
         ("DATABASE_BACKUP_ENCRYPTION_KEY", "bad-key", "base64-encoded 32-byte key"),
-        ("DATABASE_BACKUP_S3_VERIFY_TLS", "false", "requires DATABASE_BACKUP_S3_VERIFY_TLS=true"),
+        ("DATABASE_BACKUP_S3_VERIFY_TLS", "false", "database backups require DATABASE_BACKUP_S3_VERIFY_TLS=true"),
         ("DATABASE_BACKUP_S3_ENDPOINT_URL", "http://s3.example.test", "must use HTTPS"),
         ("DATABASE_BACKUP_INTERVAL_SECONDS", "10", "at least 300"),
     ],
