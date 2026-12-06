@@ -177,7 +177,7 @@ def seed_demo() -> dict:
 
         transaction_inserted = 0
         channels = ("mobile", "online", "branch", "card", "transfer", "atm", "salary", "merchant")
-        for i in range(1, 201):
+        for i in range(1, 195):
             account_id = generated_accounts[(i - 1) % len(generated_accounts)]
             direction = "credit" if i % 3 else "debit"
             amount = str(500 + ((i * 7919) % 850000))
@@ -200,7 +200,7 @@ def seed_demo() -> dict:
                        "cross_border" if i % 13 == 0 else "routine"
                    )}), "actor": actor}).scalar_one_or_none()
             transaction_inserted += int(result is not None)
-        counts["generated_transactions_target"] = 200
+        counts["generated_transactions_target"] = 194
         counts["generated_transactions_created"] = transaction_inserted
         counts["total_transactions_after_seed"] = db.execute(text(
             "SELECT count(*) FROM banking_transactions WHERE tenant_id=:tenant"
@@ -228,6 +228,37 @@ def seed_demo() -> dict:
                    "actor": actor}).scalar_one_or_none()
             compliance_inserted += int(result is not None)
         counts["generated_compliance_cases_created"] = compliance_inserted
+
+        risk_inserted = 0
+        fraud_inserted = 0
+        for i in range(1, 21):
+            tx_ref = f"SDB-DEMO-TXN-{i:05d}"
+            score = 30 + (i * 7) % 68
+            result = db.execute(text("""
+                INSERT INTO risk_assessments
+                  (id,tenant_id,subject_type,subject_ref,risk_domain,score,rating,reasons,model_version,created_by)
+                VALUES (:id,:tenant,'transaction',:subject,'transactional',:score,:rating,
+                        CAST(:reasons AS jsonb),'demo-rules-2.0',:actor)
+                ON CONFLICT (id) DO NOTHING RETURNING id
+            """), {"id": f"demo-risk-bulk-{i:03d}", "tenant": tenant_id,
+                   "subject": tx_ref, "score": score,
+                   "rating": ("low" if score < 40 else "medium" if score < 60 else "high" if score < 85 else "critical"),
+                   "reasons": json.dumps(["Synthetic scenario score", "Requires independent human review", MARKER]),
+                   "actor": actor}).scalar_one_or_none()
+            risk_inserted += int(result is not None)
+            result = db.execute(text("""
+                INSERT INTO fraud_cases
+                  (id,tenant_id,transaction_ref,risk_score,reasons,created_by)
+                VALUES (:id,:tenant,:tx,:score,CAST(:reasons AS jsonb),:actor)
+                ON CONFLICT (id) DO NOTHING RETURNING id
+            """), {"id": f"demo-fraud-bulk-{i:03d}", "tenant": tenant_id,
+                   "tx": tx_ref, "score": score,
+                   "reasons": json.dumps(["Synthetic velocity/behavior scenario",
+                                          "Not a confirmed fraud finding", MARKER]),
+                   "actor": actor}).scalar_one_or_none()
+            fraud_inserted += int(result is not None)
+        counts["risk_assessments_created_bulk"] = risk_inserted
+        counts["fraud_cases_created_bulk"] = fraud_inserted
 
         # Credit portfolio: applications are advisory and never auto-approved or disbursed.
         loan_inserted = 0
