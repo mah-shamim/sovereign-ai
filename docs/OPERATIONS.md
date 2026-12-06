@@ -56,8 +56,17 @@ Configure these values in the deployment environment or secret manager:
 
 - `DATABASE_BACKUP_S3_BUCKET`: dedicated database-backup bucket, distinct from
   all three quarantine evidence buckets.
-- `DATABASE_BACKUP_ENCRYPTION_KEY`: base64-encoded random 32-byte AES key.
-  Keep it in a secrets manager/KMS-backed secret store, not source control.
+- **Production:** `DATABASE_BACKUP_KMS_KEY_ID` (AWS KMS key ARN/alias) and
+  `DATABASE_BACKUP_KMS_REGION`. The worker calls `GenerateDataKey(AES_256)`
+  per backup and stores only the wrapped data key inside the SQDB2 envelope.
+  Restore calls KMS `Decrypt` with a fixed encryption context. Grant the worker
+  `kms:GenerateDataKey` and the restore operator `kms:Decrypt` on this key only.
+  Use a customer-managed KMS key, key policy, CloudTrail, rotation and key
+  disable/deletion safeguards. Do not grant broad KMS access.
+- **Local/demo only:** `DATABASE_BACKUP_ENCRYPTION_KEY`, a base64-encoded random
+  32-byte AES key. Static-key fallback is refused when `ENVIRONMENT=production`.
+- KMS endpoint override for isolated testing: `DATABASE_BACKUP_KMS_ENDPOINT_URL`.
+  Never point a production deployment at a local KMS emulator.
 - `DATABASE_BACKUP_S3_REGION` and optional
   `DATABASE_BACKUP_S3_ENDPOINT_URL` for the object provider.
 - `DATABASE_BACKUP_S3_VERIFY_TLS=true` and provider credentials or workload
@@ -164,3 +173,26 @@ This provisioning script is a template and has not been executed against a
 customer database. Validate grants with the institution DBA, confirm pg_dump
 completeness, and retain an access-review record before enabling scheduled
 backups.
+
+### AWS KMS envelope encryption
+
+For production backup encryption, set `DATABASE_BACKUP_KMS_KEY_ID` to a
+customer-managed symmetric KMS key ARN or alias and `DATABASE_BACKUP_KMS_REGION`.
+Each backup uses a fresh 256-bit data key from KMS `GenerateDataKey`; the
+plaintext data key exists only in worker memory, while the KMS-wrapped data key
+is embedded in the authenticated SQDB2 archive header. AES-256-GCM encrypts the
+pg_dump stream. The restore verifier calls KMS `Decrypt` to unwrap the data key
+and authenticates the entire archive before pg_restore starts.
+
+The worker role needs `kms:GenerateDataKey`; the restore role needs
+`kms:Decrypt`. Restrict both to the one key ARN and the approved encryption
+context `purpose=sovereign-ai-postgresql-backup, format=SQDB2`. Enable CloudTrail
+KMS data events as appropriate, configure automatic key rotation, protect key
+disable/deletion with change control, and test recovery after rotation. KMS key
+rotation does not re-encrypt existing S3 objects: old key material must remain
+available until all retained backups encrypted under it expire or are migrated.
+
+This is application-level KMS integration code, not evidence that an institution
+has supplied a real key, configured IAM/key policies, enabled audit logging,
+performed rotation/recovery drills, or proven custody. Production backup refuses
+the static-key path when `ENVIRONMENT=production`.
