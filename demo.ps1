@@ -15,6 +15,7 @@ if (-not (Test-Path ".env.demo")) {
     return [Convert]::ToBase64String($buffer)
   }
   @"
+SOVEREIGN_ENV_FILE=.env.demo
 SOVEREIGN_AI_VERSION=sha-c89eb6b2cb56
 API_IMAGE=docker.io/mahshamim/sovereign-ai-api
 WEB_IMAGE=docker.io/mahshamim/sovereign-ai-web
