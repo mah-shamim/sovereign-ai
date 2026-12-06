@@ -157,3 +157,60 @@ def test_australia_xlsx_parser_fails_closed_on_unknown_headers(tmp_path):
     workbook.save(path)
     with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_required_columns_missing"):
         parse_australia_sanctions_xlsx(str(path))
+
+
+from app.services.official_sanctions_adapters import parse_eu_financial_sanctions_xml
+
+
+def test_eu_fsf_parser_preserves_names_legal_basis_identifiers_and_birth_data(tmp_path):
+    path = tmp_path / "eu.xml"
+    path.write_text("""<?xml version="1.0" encoding="UTF-8"?>
+    <export xmlns="http://eu.europa.ec/fpi/fsd/export"
+      generationDate="2026-12-01T10:00:00+01:00" globalFileId="12345">
+      <sanctionEntity designationDetails="" unitedNationId="UN-42"
+        euReferenceNumber="EU.27.28" logicalId="13" designationDate="2003-07-08">
+        <remark>UNSC RESOLUTION 1483</remark>
+        <regulation regulationType="regulation" organisationType="commission"
+          publicationDate="2003-07-08" entryIntoForceDate="2003-07-07"
+          numberTitle="1210/2003 (OJ L169)" programme="IRQ" logicalId="348">
+          <publicationUrl>https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32003R1210</publicationUrl>
+        </regulation>
+        <subjectType code="person" classificationCode="P"/>
+        <nameAlias firstName="Jane" middleName="A" lastName="Example"
+          wholeName="Jane A Example" gender="F" strong="true" nameLanguage="EN"/>
+        <nameAlias firstName="" middleName="" lastName="" wholeName="J Example"
+          strong="false" nameLanguage="EN"/>
+        <birthdate circa="false" calendarType="GREGORIAN" city="Dhaka"
+          countryIso2Code="BD" birthdate="1980-01-02" year="1980" monthOfYear="1" dayOfMonth="2"/>
+        <citizenship countryIso2Code="BD" countryDescription="BANGLADESH"/>
+        <identification number="P123" identificationTypeCode="passport"
+          identificationTypeDescription="Passport" countryIso2Code="BD" knownFalse="false"/>
+        <address street="Main Road" city="Dhaka" zipCode="1205" countryIso2Code="BD"/>
+      </sanctionEntity>
+    </export>""", encoding="utf-8")
+    snapshot = parse_eu_financial_sanctions_xml(str(path))
+    item = snapshot["entries"][0]
+    assert snapshot["source"] == "EU_FINANCIAL"
+    assert snapshot["validation"]["global_file_id"] == "12345"
+    assert item["source_id"] == "13" and item["eu_reference_number"] == "EU.27.28"
+    assert item["entity_type"] == "person" and item["primary_name"] == "Jane A Example"
+    assert any(n["value"] == "J Example" and n["is_low_quality"] for n in item["names"])
+    assert item["identifiers"][0]["value"] == "P123"
+    assert item["legal_basis"][0]["programme"] == "IRQ"
+    assert item["fields"]["birth_dates"][0]["birthdate"] == "1980-01-02"
+    assert item["measures"] == ["asset_freeze"]
+    assert snapshot["validation"]["schema_verified"] is False
+
+
+def test_eu_fsf_parser_rejects_wrong_namespace_and_duplicate_ids(tmp_path):
+    wrong = tmp_path / "wrong.xml"
+    wrong.write_text('<export xmlns="urn:not-eu"><sanctionEntity logicalId="1"/></export>', encoding="utf-8")
+    with pytest.raises(OfficialSanctionsSourceError, match="unexpected_eu_xml_root_or_namespace"):
+        parse_eu_financial_sanctions_xml(str(wrong))
+    duplicate = tmp_path / "duplicate.xml"
+    duplicate.write_text("""<export xmlns="http://eu.europa.ec/fpi/fsd/export">
+      <sanctionEntity logicalId="1"><nameAlias wholeName="A"/></sanctionEntity>
+      <sanctionEntity logicalId="1"><nameAlias wholeName="B"/></sanctionEntity>
+    </export>""", encoding="utf-8")
+    with pytest.raises(OfficialSanctionsSourceError, match="duplicate_eu_record_identifier"):
+        parse_eu_financial_sanctions_xml(str(duplicate))

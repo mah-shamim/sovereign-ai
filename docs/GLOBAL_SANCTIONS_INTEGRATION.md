@@ -11,11 +11,11 @@ Sanctions are jurisdiction-specific. A consolidated name match is a screening le
 | Source ID | Jurisdiction | Publisher/list | Format | Current integration status |
 |---|---|---|---|---|
 | UN_SC_CONSOLIDATED | UN | UN Security Council Consolidated List | XML/HTML/PDF | Secure XML adapter + fixture tests; importer CLI available |
-| OFAC_SDN | US | OFAC SDN | OFAC data formats | Catalogued; SDN importer pending |
+| OFAC_SDN | US | OFAC SDN | XML | XML parser + fixture tests; importer gate available; live schema verification required |
 | OFAC_NON_SDN_ENHANCED | US | OFAC Non-SDN Enhanced | XML + XSD | Existing importer in backend/app/services/ofac_enhanced_sanctions.py |
-| EU_FINANCIAL | EU | European Commission consolidated financial list | PDF + Official Journal acts | Catalogued; legal-act-aware importer pending |
+| EU_FINANCIAL | EU | European Commission DG FISMA Financial Sanctions Files | XML v1.1 | Structural parser + fixture tests; importer blocked pending official XSD verification |
 | UK_SANCTIONS | UK | UK Sanctions List | CSV/XML/ODS/ODT/PDF | CSV adapter based on official format guide; importer CLI available |
-| CA_AUTONOMOUS | Canada | Global Affairs Canada autonomous list | XML/PDF | Fixed XML endpoint identified; parser/validation pending |
+| CA_AUTONOMOUS | Canada | Global Affairs Canada autonomous list | XML/PDF | Conservative parser; schema verification required before import |
 | AU_CONSOLIDATED | Australia | DFAT Consolidated List | XLSX | Documented-column parser + fixture tests; live workbook verification required |
 | BD_BFIU_DESIGNATIONS | Bangladesh | BFIU official notices/designations | Notices/circulars | Discovery required; no stable public machine-readable feed verified |
 | OPENSANCTIONS_GLOBAL | Global aggregator | OpenSanctions Consolidated Sanctions | JSON/CSV | Licence required for commercial use; optional, never primary law |
@@ -65,9 +65,9 @@ Use allowlisted publisher hosts, no user-supplied URLs, no arbitrary redirects, 
 
 ## Current limitations
 
-The repository now contains source-specific importers for OFAC Non-SDN Enhanced XML, OFAC SDN XML, UN Security Council Consolidated XML, UK Sanctions List CSV and a conservative Canada XML adapter. OFAC SDN and Canada are enabled in the fixed-source fetch CLI; their live publisher schema compatibility must still be verified against current official downloads before production activation. It also contains the shared sanctions database, tenant-isolated screening API and normalized snapshot importer.
+The repository now contains source-specific parsers for OFAC Non-SDN Enhanced XML, OFAC SDN XML, UN Security Council Consolidated XML, UK Sanctions List CSV, Canada XML, Australia DFAT XLSX and EU Financial Sanctions Files XML v1.1. The EU parser preserves logical IDs, EU reference numbers, aliases/strength, subject type, identifiers, addresses, birth data, citizenship, contact information and Official Journal regulation references. EU FSF import is intentionally blocked until the current publisher XSD is independently obtained and validated. The fixed-source fetch CLI supports EU_FINANCIAL. The shared sanctions database, tenant-isolated screening API and normalized snapshot importer remain in place.
 
-EU and Bangladesh still require source-specific adapters or verified feeds. Canada XML and Australia XLSX parsers are intentionally marked schema-unverified until current live publisher files are independently checked; unknown or changed layouts fail closed and the importer refuses activation. Bangladesh source discovery must be confirmed with BFIU/regulatory authorities; OpenSanctions commercial use requires a suitable licence.
+EU FSF, Canada XML and Australia XLSX parsers are intentionally marked schema-unverified until current publisher XSD/workbook schemas are independently checked; unknown or changed layouts fail closed and their importers refuse activation. EU FSF is a financial-sanctions list (principally asset freezes), not the complete EU restrictive-measures universe; relevant Official Journal legal acts remain authoritative and may include measures not represented in FSF. The first EU name is retained as a display primary only; the source does not label it as legally primary. Bangladesh source discovery must be confirmed with BFIU/regulatory authorities; OpenSanctions commercial use requires a suitable licence.
 
 No automated refresh scheduler, stale-feed alerting, publisher signature verification, calibrated entity-resolution model, or production activation is included. The source catalogue must not be interpreted as a statement that every listed jurisdiction has been imported. The screening endpoint explicitly reports the sources actually loaded and never claims a global no-match.
 
@@ -77,6 +77,8 @@ No automated refresh scheduler, stale-feed alerting, publisher signature verific
 - OFAC Sanctions List Service: https://ofac.treasury.gov/sanctions-list-service
 - OFAC Non-SDN Consolidated List: https://sanctionslist.ofac.treas.gov/Home/ConsolidatedList
 - EU restrictive measures: https://finance.ec.europa.eu/eu-and-world/sanctions-restrictive-measures/overview-sanctions-and-related-resources_en
+- EU Financial Sanctions Files XML v1.1: https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content
+- EU FSF XML structure and field definitions: https://ec.europa.eu/external_relations/cfsp/sanctions/list/version4/global/help_online/process_data_structure.html
 - UK Sanctions List: https://www.gov.uk/government/publications/the-uk-sanctions-list
 - Canada Consolidated Autonomous Sanctions List: https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng
 - Australia Consolidated List: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list

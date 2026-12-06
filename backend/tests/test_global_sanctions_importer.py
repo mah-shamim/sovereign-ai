@@ -64,3 +64,11 @@ def test_import_rejects_australia_snapshot_until_live_workbook_schema_is_verifie
         validation={"valid": True, "schema_verified": False})
     with pytest.raises(ValueError, match="source_schema_not_verified"):
         import_snapshot(str(path), "AU_CONSOLIDATED", "postgresql://invalid")
+
+
+def test_import_rejects_eu_snapshot_until_official_xsd_is_verified(tmp_path):
+    path = _write_snapshot(tmp_path / "eu.json", source="EU_FINANCIAL",
+        schema_version="eu-fsf-xml-v1.1",
+        validation={"valid": True, "schema_verified": False})
+    with pytest.raises(ValueError, match="source_schema_not_verified"):
+        import_snapshot(str(path), "EU_FINANCIAL", "postgresql://invalid")
