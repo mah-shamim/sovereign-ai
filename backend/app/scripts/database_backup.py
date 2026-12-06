@@ -174,6 +174,16 @@ def _unwrap_backup_data_key(wrapped: bytes) -> bytes:
     return plaintext
 
 
+def _envelope_decryption_key(archive) -> bytes:
+    archive.seek(0)
+    magic = archive.read(len(KMS_MAGIC))
+    archive.seek(0)
+    if magic == KMS_MAGIC:
+        # decrypt_stream unwraps the per-backup key with AWS KMS.
+        return b"\x00" * 32
+    return _key(os.getenv("DATABASE_BACKUP_ENCRYPTION_KEY", ""))
+
+
 def run_backup(dry_run: bool = False) -> dict:
     database_url = os.getenv("MIGRATION_DATABASE_URL") or os.getenv("DATABASE_URL", "")
     if not database_url:
