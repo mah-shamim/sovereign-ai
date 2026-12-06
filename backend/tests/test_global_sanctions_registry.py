@@ -12,7 +12,7 @@ def test_registry_has_distinct_jurisdictions_and_list_types():
 def test_only_verified_fixed_download_sources_are_download_ready():
     ready = downloadable_sources()
     assert {source.source_id for source in ready} == {
-        "UN_SC_CONSOLIDATED", "UK_SANCTIONS", "OFAC_SDN", "CA_AUTONOMOUS"
+        "UN_SC_CONSOLIDATED", "UK_SANCTIONS", "OFAC_SDN"
     }
     assert all(source.data_url.startswith("https://") for source in ready)
 
@@ -20,4 +20,5 @@ def test_only_verified_fixed_download_sources_are_download_ready():
 def test_bangladesh_and_aggregator_are_not_misrepresented_as_live_official_feeds():
     assert get_source("BD_BFIU_DESIGNATIONS").ingestion_status == "discovery_required"
     assert get_source("OPENSANCTIONS_GLOBAL").ingestion_status == "license_required"
+    assert get_source("CA_AUTONOMOUS").ingestion_status == "schema_verification_required"
     assert len(list_sources()) == len(SOURCES)
