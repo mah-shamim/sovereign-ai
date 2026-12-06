@@ -40,3 +40,48 @@ docker inspect --format '{{json .State.Health}}' "$(docker compose ps -q ollama)
 
 Health checks are not a substitute for external monitoring, dependency SLOs,
 load/chaos testing, backup restoration, or a disaster-recovery exercise.
+
+
+## Encrypted PostgreSQL backup worker
+
+The optional Compose `backup` profile runs a PostgreSQL 16 logical-backup worker.
+It streams `pg_dump` output directly through AES-256-GCM; plaintext database dumps
+are not written to disk. The encrypted temporary archive is authenticated locally
+before it is uploaded to a separate S3-compatible bucket using TLS and S3
+server-side encryption. The worker repeats at the configured interval (default
+24 hours; minimum 300 seconds) and exits on backup failure so the container
+restart policy can retry it.
+
+Configure these values in the deployment environment or secret manager:
+
+- `DATABASE_BACKUP_S3_BUCKET`: dedicated database-backup bucket, distinct from
+  all three quarantine evidence buckets.
+- `DATABASE_BACKUP_ENCRYPTION_KEY`: base64-encoded random 32-byte AES key.
+  Keep it in a secrets manager/KMS-backed secret store, not source control.
+- `DATABASE_BACKUP_S3_REGION` and optional
+  `DATABASE_BACKUP_S3_ENDPOINT_URL` for the object provider.
+- `DATABASE_BACKUP_S3_VERIFY_TLS=true` and provider credentials or workload
+  identity with least-privilege write access to the dedicated bucket.
+- `DATABASE_BACKUP_INTERVAL_SECONDS=86400` (default).
+
+Start the worker explicitly:
+
+```bash
+docker compose --profile backup up -d --build database-backup
+docker compose logs -f database-backup
+```
+
+Run a one-time local encryption/authentication dry-run from the backup image
+without uploading:
+
+```bash
+docker compose --profile backup run --rm --entrypoint python database-backup -m app.scripts.database_backup --dry-run
+```
+
+This worker produces encrypted logical backups; it does not prove a full
+application restore, define retention, configure bucket versioning/Object Lock,
+cross-region replication, KMS custody, or meet an institution's RPO/RTO. Those
+must be provisioned and verified separately. A restore drill must restore into
+an isolated PostgreSQL instance and validate migrations, row counts, tenant RLS,
+and application workflows before claiming disaster-recovery readiness. Do not
+use the synthetic demo database as a production backup test.
