@@ -24,6 +24,17 @@ def pg_restore_target(database_url: str) -> tuple[list[str], dict[str, str], str
         raise RuntimeError("Restore target URL must include a host and database")
     if not database.endswith("_restore_test"):
         raise RuntimeError("Restore target database name must end in _restore_test")
+    source_url = os.getenv("MIGRATION_DATABASE_URL") or os.getenv("DATABASE_URL", "")
+    if not source_url:
+        raise RuntimeError("Source DATABASE_URL must be configured to enforce restore isolation")
+    source = urlsplit(source_url)
+    source_database = unquote(source.path.lstrip("/"))
+    if not source.hostname or not source_database:
+        raise RuntimeError("Configured source DATABASE_URL is invalid")
+    if parsed.hostname.lower() == source.hostname.lower():
+        raise RuntimeError("Restore target must use a separate PostgreSQL host from the source")
+    if database == source_database:
+        raise RuntimeError("Restore target database must differ from the source database")
     command = [
         "pg_restore", "--no-password", "--exit-on-error", "--no-owner",
         "--no-privileges", "--host", parsed.hostname,
