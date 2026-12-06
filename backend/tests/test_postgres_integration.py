@@ -547,3 +547,65 @@ def test_durable_data_lineage_persists_verifies_and_isolates_tenants():
     with pytest.raises(ValueError):
         chain.append(tenant_id=tenant_a, dataset_id="dataset-1", action="",
                      source_ref="opaque", actor_id="operator")
+
+
+
+def test_quarantine_retention_recovers_after_object_delete_before_metadata_commit(monkeypatch):
+    """A crash after deleting object bytes must leave a retryable pending row."""
+    from uuid import uuid4
+    import app.core.quarantine_retention as retention
+
+    evidence_id = str(uuid4())
+    storage_key = evidence_id + ".sqa"
+
+    class InterruptibleStore:
+        def __init__(self):
+            self.objects = {("rls-a", storage_key): True}
+
+        def ensure_ready(self):
+            return None
+
+        def exists(self, tenant_id, key):
+            return self.objects.get((tenant_id, key), False)
+
+        def delete(self, tenant_id, key):
+            self.objects[(tenant_id, key)] = False
+
+    store = InterruptibleStore()
+    with db_session("rls-a") as db:
+        db.execute(text("""INSERT INTO document_quarantine_evidence
+          (id,tenant_id,sha256,size_bytes,original_filename,media_type,reason,storage_key,expires_at)
+          VALUES (:id,'rls-a',:hash,20,'retry.pdf','application/pdf','clamav_detected',
+                  :key,now()-interval '1 day')"""),
+          {"id": evidence_id, "hash": "d" * 64, "key": storage_key})
+
+    original_audit_event = retention.audit_event
+    interrupted = {"done": False}
+
+    def fail_after_object_delete(action, *args, **kwargs):
+        if action == "documents.quarantine.purged" and not interrupted["done"]:
+            interrupted["done"] = True
+            raise RuntimeError("simulated process interruption before metadata commit")
+        return original_audit_event(action, *args, **kwargs)
+
+    monkeypatch.setattr(retention, "audit_event", fail_after_object_delete)
+
+    with pytest.raises(RuntimeError, match="simulated process interruption"):
+        retention.purge_expired_once(store=store)
+
+    assert store.exists("rls-a", storage_key) is False
+    with db_session("rls-a") as db:
+        pending = db.execute(text("""SELECT purge_state FROM document_quarantine_evidence
+          WHERE id=:id"""), {"id": evidence_id}).scalar_one()
+        assert pending == "pending"
+
+    # The next pass observes the missing object, audits it, and completes metadata cleanup.
+    result = retention.purge_expired_once(store=store)
+    assert result["deleted"] == 1
+    assert result["missing_files"] == 1
+    with db_session("rls-a") as db:
+        assert db.execute(text("""SELECT count(*) FROM document_quarantine_evidence
+          WHERE id=:id"""), {"id": evidence_id}).scalar_one() == 0
+        assert db.execute(text("""SELECT count(*) FROM audit_events
+          WHERE tenant_id='rls-a' AND action='documents.quarantine.purged'
+            AND details->>'evidence_id'=:id"""), {"id": evidence_id}).scalar_one() == 1
