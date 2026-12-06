@@ -12,7 +12,7 @@ from urllib.parse import unquote, urlsplit
 
 import boto3
 
-from app.scripts.database_backup import _DiscardWriter, _key, decrypt_stream
+from app.scripts.database_backup import _DiscardWriter, _envelope_decryption_key, decrypt_stream
 
 
 def pg_restore_target(database_url: str) -> tuple[list[str], dict[str, str], str, str]:
@@ -52,7 +52,7 @@ def pg_restore_target(database_url: str) -> tuple[list[str], dict[str, str], str
 
 
 def restore_authenticated_archive(archive, target_url: str) -> dict:
-    key = _key(os.getenv("DATABASE_BACKUP_ENCRYPTION_KEY", ""))
+    key = _envelope_decryption_key(archive)
     # Authenticate the complete GCM tag before pg_restore can mutate the target.
     archive.seek(0)
     expected_digest, expected_bytes = decrypt_stream(archive, _DiscardWriter(), key)
