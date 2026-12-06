@@ -1,0 +1,87 @@
+# Copy to a secret-managed deployment location; never commit real credentials.
+# All values below are placeholders. No external endpoint is enabled by default.
+institution:
+  id: "replace-with-approved-tenant-uuid"
+  legal_name: "REPLACE_WITH_INSTITUTION_LEGAL_NAME"
+  environment: "staging" # staging | production
+  country: "BD"
+  timezone: "Asia/Dhaka"
+  base_currency: "BDT"
+  enabled: false
+
+integration:
+  mode: "mock" # mock | sandbox | live; live requires formal approval
+  connect_timeout_seconds: 5
+  read_timeout_seconds: 20
+  max_retries: 2
+  retryable_status_codes: [408, 429, 500, 502, 503, 504]
+  idempotency_header: "Idempotency-Key"
+  require_tls: true
+  require_mtls: true
+  verify_server_certificate: true
+  allow_private_network_only: true
+  outbound_allowlist: []
+  # Resolve secret references at runtime using the institution's secret manager.
+  # Never place raw tokens, passwords, private keys, or client secrets here.
+  secret_refs:
+    cbs_client_id: "secret://REPLACE/cbs/client-id"
+    cbs_client_secret: "secret://REPLACE/cbs/client-secret"
+    cbs_mtls_certificate: "secret://REPLACE/cbs/mtls-cert"
+    cbs_mtls_private_key: "secret://REPLACE/cbs/mtls-key"
+    kms_key_arn: "secret://REPLACE/kms/key-arn"
+
+systems:
+  core_banking:
+    enabled: false
+    adapter: "generic-rest"
+    base_url: "https://REPLACE_WITH_CBS_SANDBOX_HOST"
+    auth: "oauth2-client-credentials-mtls"
+    api_version: "REPLACE"
+    capabilities: [accounts.read, balances.read, transactions.read, payments.submit]
+    write_operations_require_maker_checker: true
+  aml:
+    enabled: false
+    adapter: "generic-rest"
+    base_url: "https://REPLACE_WITH_AML_SANDBOX_HOST"
+    capabilities: [alerts.read, cases.read, cases.update]
+  kyc:
+    enabled: false
+    adapter: "generic-rest"
+    base_url: "https://REPLACE_WITH_KYC_SANDBOX_HOST"
+    capabilities: [customers.read, documents.read, verification.status]
+  sanctions:
+    enabled: false
+    adapter: "generic-rest"
+    base_url: "https://REPLACE_WITH_SANCTIONS_PROVIDER_HOST"
+    capabilities: [screening.submit, screening.results.read]
+  trade_finance:
+    enabled: false
+    adapter: "generic-rest"
+    base_url: "https://REPLACE_WITH_TRADE_FINANCE_HOST"
+    capabilities: [lc.read, lc.status.read, documents.read]
+  lending:
+    enabled: false
+    adapter: "generic-rest"
+    base_url: "https://REPLACE_WITH_LOAN_ORIGINATION_HOST"
+    capabilities: [applications.read, facilities.read, repayment_schedule.read]
+
+data_governance:
+  permitted_data_classifications: [synthetic]
+  pii_ingestion_enabled: false
+  data_residency_region: "REPLACE"
+  retention_policy_id: "REPLACE_WITH_APPROVED_POLICY"
+  legal_basis_reference: "REPLACE_WITH_DPO_APPROVAL_REFERENCE"
+  data_processing_agreement_reference: "REPLACE_WITH_DPA_REFERENCE"
+
+security:
+  kms_key_id: "REPLACE_WITH_CUSTOMER_MANAGED_KMS_KEY_ARN"
+  backup_bucket: "REPLACE_WITH_DEDICATED_BACKUP_BUCKET"
+  backup_role_secret_ref: "secret://REPLACE/postgres/backup-role-url"
+  siem_endpoint: "https://REPLACE_WITH_SIEM_COLLECTOR"
+  audit_worm_bucket: "REPLACE_WITH_OBJECT_LOCK_BUCKET"
+  require_mfa: true
+  require_dual_control: true
+  production_deploy_enabled: false
+
+# Do not change enabled flags to true until the readiness evidence checklist
+# in docs/INSTITUTION-INTEGRATION.md is approved and signed.
