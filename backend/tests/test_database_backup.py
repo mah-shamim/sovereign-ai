@@ -4,7 +4,7 @@ import os
 import pytest
 from cryptography.exceptions import InvalidTag
 
-from app.scripts.database_backup import decrypt_stream, encrypt_stream, _key, _pg_dump_environment
+from app.scripts.database_backup import decrypt_stream, encrypt_stream, _key, _pg_dump_environment, _envelope_decryption_key
 
 
 def test_database_backup_stream_round_trip_and_authentication():
@@ -60,3 +60,36 @@ def test_backup_role_provisioning_is_read_only_and_non_superuser():
     assert "grant delete" not in normalized
     assert "\\getenv backup_password backup_role_password" in normalized
     assert "alter default privileges for role" in normalized
+
+def test_kms_envelope_round_trip_uses_wrapped_data_key(monkeypatch):
+    from app.scripts import database_backup
+
+    data_key = os.urandom(32)
+    wrapped = b"wrapped-demo-data-key"
+    class FakeKMS:
+        def decrypt(self, **kwargs):
+            assert kwargs["CiphertextBlob"] == wrapped
+            assert kwargs["EncryptionContext"] == {
+                "purpose": "sovereign-ai-postgresql-backup", "format": "SQDB2"
+            }
+            return {"Plaintext": data_key}
+    monkeypatch.setattr(database_backup.boto3, "client", lambda *a, **k: FakeKMS())
+    archive = io.BytesIO()
+    payload = b"synthetic KMS protected database archive"
+    digest, size = encrypt_stream(io.BytesIO(payload), archive, data_key, wrapped)
+    archive.seek(0)
+    assert _envelope_decryption_key(archive) == b"\\x00" * 32
+    archive.seek(0)
+    restored = io.BytesIO()
+    actual_digest, actual_size = decrypt_stream(archive, restored, b"ignored-for-kms-envelope")
+    assert restored.getvalue() == payload
+    assert (actual_digest, actual_size) == (digest, size)
+
+
+def test_production_backup_refuses_static_key_fallback(monkeypatch):
+    from app.scripts import database_backup
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("DATABASE_BACKUP_KMS_KEY_ID", raising=False)
+    monkeypatch.setenv("DATABASE_BACKUP_ENCRYPTION_KEY", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+    with pytest.raises(RuntimeError, match="requires DATABASE_BACKUP_KMS_KEY_ID"):
+        database_backup._backup_data_key()
