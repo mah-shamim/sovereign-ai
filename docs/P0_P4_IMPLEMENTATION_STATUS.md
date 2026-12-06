@@ -176,3 +176,86 @@ These are incremental controls, not a declaration that P0–P4 are complete. In 
 - P4 requires reproducible app/database/object-store restore, load/chaos evidence, SLO alerting, security review and explicit release authorization.
 
 **Release decision:** not production approved. No production deployment is authorized by these repository changes.
+
+
+---
+
+## Red Team implementation update — 2026-12-06
+
+This section supersedes older branch/baseline notes above where they conflict with the
+currently merged `master` history. It records repository-delivered capabilities, not
+institutional certification.
+
+### P0 — security foundation
+
+- PR #49–50: configurable institution bootstrap; production rejects demo tenant/name and
+  placeholder bootstrap email/password.
+- PR #51: MFA key-rotation dry-run/apply reporting, legacy ciphertext and previous-key
+  reference accounting, decrypt validation and tenant-scoped audit events.
+- Existing foundations: tenant RLS, least-privilege DB role, MFA/recovery codes, login
+  throttling, session revocation, maker-checker, hash-chained audit and signed delivery
+  outbox.
+- Still external: KMS/HSM custody and rotation drill, independent penetration test, threat
+  model approval, external WORM retention proof, incident-response exercise.
+
+### P1 — AI, data and document integrity
+
+- PR #52: malformed/unknown citation tokens count against precision; duplicate/unknown
+  source IDs fail closed; per-case and aggregate invalid-citation counts.
+- Existing foundations: private tenant/ACL RAG, async ingestion, ClamAV fail-closed scanning,
+  bounded Bengali/English OCR, encrypted quarantine, legal-hold and retention controls,
+  S3-compatible encrypted object storage and verified operator-run migration/backup tools.
+- Still external/unfinished: approved persistent model and prompt registry, bilingual
+  representative benchmark, DLP, data-lineage/retention sign-off, scheduled backup and
+  provider Object Lock/replication evidence.
+
+### P2 — institutional workflows
+
+- Tenant-isolated banking account/transaction, compliance, support, fraud and risk workflows
+  are present. Banking transaction ingestion uses a tenant-scoped external-reference
+  idempotency key and rejects changed-payload replays.
+- Sovereign Demo Bank supplies synthetic-only records for these workflows; it is not a
+  core-banking or payment-rail integration.
+- Still required: institution-approved CBS/ledger connectors, reconciliation, statement
+  ingestion, channel integration, regulatory-report validation and operational acceptance.
+
+### P3 — decision support and model validation
+
+- PR #54: deterministic binary classification diagnostics (confusion matrix, precision,
+  recall, specificity, F1, accuracy), Brier score, expected calibration error and opt-in
+  group diagnostics with small-group suppression.
+- Output is explicitly diagnostic-only; automated financial decisions remain disallowed.
+  Risk/fraud heuristics and demo scores remain unvalidated and advisory.
+- Still required: approved representative datasets, temporal backtesting, independent model
+  validation, calibration/fairness/drift review, model cards, override analysis and
+  documented human decision policy.
+
+### P4 — release and demonstration readiness
+
+- PR #53: API/Ollama readiness checks and service startup dependencies.
+- PR #56: Windows PowerShell and macOS/Linux one-command Docker Desktop launcher, local
+  generated secrets, model bootstrap, idempotent synthetic seed, role-separated demo users,
+  interactive human-review dashboard and Compose-overlay CI validation.
+- PR #56 CI passed backend unit tests, PostgreSQL integration tests (including seed
+  idempotency), Nuxt build, Chromium/Firefox/WebKit smoke tests, dependency/source security,
+  GitGuardian and Docker image build/scans.
+- Still required for production: full database/object-store/application DR exercise,
+  load/chaos testing, production monitoring/SLO evidence, external security review,
+  regulatory/legal acceptance and release-owner authorization.
+
+### Local showcase
+
+Run `./demo.ps1` from Windows PowerShell or `sh ./demo.sh` from macOS/Linux in the
+repository root. The launcher creates ignored `.env.demo` with unique random secrets,
+prints local-only role credentials, builds the stack, pulls `qwen2.5:3b`, seeds synthetic
+records and waits for the seed job. See `docs/DEMO.md`.
+
+The demo is intentionally isolated from real institutions, customer data, payment rails and
+official sanctions data. Do not expose it publicly or reuse its credentials in production.
+
+### Acceptance conclusion
+
+Repository P0–P4 engineering foundations and a demonstrable synthetic environment have
+advanced substantially, but **P0–P4 institutional production acceptance is not complete**.
+External evidence listed above must be obtained before real financial/customer data,
+production integrations or autonomous decisions are enabled.
