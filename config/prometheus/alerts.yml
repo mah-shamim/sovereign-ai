@@ -1,0 +1,46 @@
+groups:
+  - name: sovereign-ai-api
+    rules:
+      - alert: SovereignAPIUnreachable
+        expr: up{job="sovereign-ai-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: sovereign-ai
+        annotations:
+          summary: Sovereign AI API metrics endpoint is unreachable
+          description: Prometheus has failed to scrape the API metrics endpoint for at least two minutes.
+
+      - alert: SovereignAPIHigh5xxRate
+        expr: |
+          (
+            sum(rate(sovereign_http_requests_total{job="sovereign-ai-api",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(sovereign_http_requests_total{job="sovereign-ai-api"}[5m])), 0.001)
+          ) > 0.05
+          and
+          sum(increase(sovereign_http_requests_total{job="sovereign-ai-api"}[5m])) > 20
+        for: 5m
+        labels:
+          severity: warning
+          service: sovereign-ai
+        annotations:
+          summary: Sovereign AI API 5xx rate is above 5 percent
+          description: More than 5 percent of observed API requests returned 5xx over the last five minutes, with at least 20 requests.
+
+      - alert: SovereignAPIHighMeanRequestDuration
+        expr: |
+          (
+            sum(rate(sovereign_http_request_duration_seconds_sum{job="sovereign-ai-api"}[5m]))
+            /
+            clamp_min(sum(rate(sovereign_http_requests_total{job="sovereign-ai-api"}[5m])), 0.001)
+          ) > 2
+          and
+          sum(increase(sovereign_http_requests_total{job="sovereign-ai-api"}[5m])) > 20
+        for: 10m
+        labels:
+          severity: warning
+          service: sovereign-ai
+        annotations:
+          summary: Sovereign AI API mean request duration exceeds two seconds
+          description: Mean observed request duration exceeded two seconds over five minutes. This is a mean, not a percentile SLO.
