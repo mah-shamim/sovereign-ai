@@ -157,12 +157,6 @@ services:
       retries: 5
       start_period: 30s
     restart: unless-stopped
-volumes:
-  pgdata:
-  ollama:
-  clamavdb:
-  quarantine_data:
-
   prometheus:
     image: prom/prometheus:v3.5.0
     profiles: ["monitoring"]
@@ -170,7 +164,6 @@ volumes:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=15d
-      - --web.enable-lifecycle
     volumes:
       - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./config/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -179,3 +172,10 @@ volumes:
     depends_on:
       api: {condition: service_healthy}
     restart: unless-stopped
+
+volumes:
+  pgdata:
+  ollama:
+  clamavdb:
+  quarantine_data:
+  prometheus_data:
