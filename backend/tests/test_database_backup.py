@@ -78,7 +78,7 @@ def test_kms_envelope_round_trip_uses_wrapped_data_key(monkeypatch):
     payload = b"synthetic KMS protected database archive"
     digest, size = encrypt_stream(io.BytesIO(payload), archive, data_key, wrapped)
     archive.seek(0)
-    assert _envelope_decryption_key(archive) == b"\\x00" * 32
+    assert _envelope_decryption_key(archive) == bytes(32)
     archive.seek(0)
     restored = io.BytesIO()
     actual_digest, actual_size = decrypt_stream(archive, restored, b"ignored-for-kms-envelope")
