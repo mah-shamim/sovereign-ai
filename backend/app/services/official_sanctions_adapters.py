@@ -18,10 +18,11 @@ from lxml import etree
 UN_XML_URL = "https://scsanctions.un.org/resources/xml/en/consolidated.xml"
 OFAC_SDN_XML_URL = "https://www.treasury.gov/ofac/downloads/sdn.xml"
 CA_SANCTIONS_XML_URL = "https://international.gc.ca/world-monde/assets/office_docs/international_relations-relations_internationales/sanctions/sema-lmes.xml"
+EU_FINANCIAL_XML_URL = "https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw"
 UK_CSV_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv"
 MAX_SOURCE_BYTES = 40 * 1024 * 1024
 TIMEOUT = httpx.Timeout(45.0, connect=10.0)
-ALLOWED_HOSTS = {"scsanctions.un.org", "sanctionslist.fcdo.gov.uk", "www.treasury.gov", "treasury.gov", "international.gc.ca", "www.dfat.gov.au"}
+ALLOWED_HOSTS = {"scsanctions.un.org", "sanctionslist.fcdo.gov.uk", "www.treasury.gov", "treasury.gov", "international.gc.ca", "www.dfat.gov.au", "webgate.ec.europa.eu"}
 
 
 class OfficialSanctionsSourceError(ValueError):
@@ -505,6 +506,151 @@ def parse_australia_sanctions_xlsx(path: str) -> dict:
     finally:
         workbook.close()
 
+
+EU_XML_NAMESPACE = "http://eu.europa.ec/fpi/fsd/export"
+
+
+def _eu_attr(node, *names: str) -> str:
+    if node is None:
+        return ""
+    for name in names:
+        value = node.get(name)
+        if value is not None and str(value).strip():
+            return str(value).strip()
+    return ""
+
+
+def _eu_bool(value: str) -> bool:
+    return str(value or "").strip().casefold() in {"true", "1", "yes"}
+
+
+def parse_eu_financial_sanctions_xml(path: str) -> dict:
+    """Parse Commission FSF v1.1 XML; preserve source data and legal references.
+
+    Structural validation only: XSD validation is required before import activation.
+    """
+    tree = _safe_xml(path)
+    root = tree.getroot()
+    if _local(root).casefold() != "export" or etree.QName(root).namespace != EU_XML_NAMESPACE:
+        raise OfficialSanctionsSourceError("unexpected_eu_xml_root_or_namespace")
+    entities = _children(root, "sanctionEntity")
+    if not entities:
+        raise OfficialSanctionsSourceError("no_eu_sanction_entities")
+    entries, seen_ids, programmes = [], set(), set()
+    for entity in entities:
+        logical_id = _eu_attr(entity, "logicalId")
+        eu_reference = _eu_attr(entity, "euReferenceNumber")
+        source_id = logical_id or eu_reference
+        if not source_id:
+            raise OfficialSanctionsSourceError("eu_record_identifier_missing")
+        if source_id in seen_ids:
+            raise OfficialSanctionsSourceError("duplicate_eu_record_identifier")
+        seen_ids.add(source_id)
+        subject = next(iter(_children(entity, "subjectType")), None)
+        subject_code = _eu_attr(subject, "code").casefold()
+        entity_type = {"person": "person", "enterprise": "organization", "entity": "organization",
+                       "vessel": "vessel", "ship": "vessel", "aircraft": "aircraft"}.get(subject_code, "other")
+
+        names = []
+        for alias in _children(entity, "nameAlias"):
+            whole = _eu_attr(alias, "wholeName") or " ".join(part for part in (
+                _eu_attr(alias, "firstName"), _eu_attr(alias, "middleName"), _eu_attr(alias, "lastName")) if part)
+            if not whole:
+                continue
+            strong_value = _eu_attr(alias, "strong")
+            strong = _eu_bool(strong_value) if strong_value else True
+            names.append({"value": whole, "type": "source_name", "is_low_quality": not strong,
+                          "strong": strong, "first_name": _eu_attr(alias, "firstName"),
+                          "middle_name": _eu_attr(alias, "middleName"), "last_name": _eu_attr(alias, "lastName"),
+                          "gender": _eu_attr(alias, "gender"), "title": _eu_attr(alias, "title"),
+                          "function": _eu_attr(alias, "function"), "language": _eu_attr(alias, "nameLanguage")})
+        if not names:
+            raise OfficialSanctionsSourceError("eu_record_name_missing")
+
+        legal_basis, programme_values, effective_dates = [], [], []
+        for regulation in _children(entity, "regulation"):
+            publication_url = _text(next(iter(_children(regulation, "publicationUrl")), None))
+            item = {"regulation_type": _eu_attr(regulation, "regulationType"),
+                    "organisation_type": _eu_attr(regulation, "organisationType"),
+                    "publication_date": _eu_attr(regulation, "publicationDate"),
+                    "entry_into_force_date": _eu_attr(regulation, "entryIntoForceDate"),
+                    "number_title": _eu_attr(regulation, "numberTitle"),
+                    "programme": _eu_attr(regulation, "programme"), "publication_url": publication_url,
+                    "logical_id": _eu_attr(regulation, "logicalId")}
+            legal_basis.append(item)
+            if item["programme"]:
+                programme_values.append(item["programme"])
+            if item["entry_into_force_date"] or item["publication_date"]:
+                effective_dates.append(item["entry_into_force_date"] or item["publication_date"])
+        for alias in _children(entity, "nameAlias"):
+            for summary in _children(alias, "regulationSummary"):
+                summary_url = _eu_attr(summary, "publicationUrl") or _text(next(iter(_children(summary, "publicationUrl")), None))
+                item = {"regulation_type": _eu_attr(summary, "regulationType"),
+                        "publication_date": _eu_attr(summary, "publicationDate"),
+                        "number_title": _eu_attr(summary, "numberTitle"),
+                        "programme": _eu_attr(summary, "programme"), "publication_url": summary_url,
+                        "logical_id": _eu_attr(summary, "logicalId"), "scope": "name_alias"}
+                legal_basis.append(item)
+                if item["programme"]:
+                    programme_values.append(item["programme"])
+
+        identifiers = []
+        for doc in _children(entity, "identification"):
+            number = _eu_attr(doc, "number")
+            if number:
+                identifiers.append({"type": _eu_attr(doc, "identificationTypeDescription", "identificationTypeCode") or "unknown",
+                    "value": number, "issuing_country": _eu_attr(doc, "countryIso2Code"),
+                    "issued_by": _eu_attr(doc, "issuedBy"), "known_expired": _eu_bool(_eu_attr(doc, "knownExpired")),
+                    "known_false": _eu_bool(_eu_attr(doc, "knownFalse")), "reported_lost": _eu_bool(_eu_attr(doc, "reportedLost")),
+                    "revoked_by_issuer": _eu_bool(_eu_attr(doc, "revokedByIssuer")),
+                    "diplomatic": _eu_bool(_eu_attr(doc, "diplomatic"))})
+        addresses = []
+        for node in _children(entity, "address"):
+            item = {key: _eu_attr(node, key) for key in ("street", "city", "zipCode", "region", "place", "poBox",
+                    "countryIso2Code", "countryDescription", "asAtListingTime")}
+            if any(item.values()):
+                addresses.append(item)
+        births = []
+        for node in _children(entity, "birthdate"):
+            item = {key: _eu_attr(node, key) for key in ("birthdate", "year", "monthOfYear", "dayOfMonth",
+                    "circa", "calendarType", "city", "zipCode", "countryIso2Code")}
+            if any(item.values()):
+                births.append(item)
+        citizenships = []
+        for node in _children(entity, "citizenship"):
+            item = {"country_iso2": _eu_attr(node, "countryIso2Code"),
+                    "country": _eu_attr(node, "countryDescription")}
+            if any(item.values()):
+                citizenships.append(item)
+        contacts = [{"key": _eu_attr(node, "key"), "value": _eu_attr(node, "value")}
+                    for node in _children(entity, "contactInfo")
+                    if _eu_attr(node, "key") or _eu_attr(node, "value")]
+        programmes.update(programme_values)
+        remark = _text(next(iter(_children(entity, "remark")), None))
+        entries.append({
+            "source_id": source_id, "eu_reference_number": eu_reference,
+            "united_nation_id": _eu_attr(entity, "unitedNationId"), "entity_type": entity_type,
+            "primary_name": names[0]["value"], "names": names, "identifiers": identifiers,
+            "jurisdiction": "EU", "list_id": "EU_FINANCIAL_SANCTIONS",
+            "programme": "; ".join(dict.fromkeys(programme_values)), "measures": ["asset_freeze"],
+            "legal_basis": legal_basis,
+            "effective_from": _eu_attr(entity, "designationDate") or (min(effective_dates) if effective_dates else None),
+            "fields": {"addresses": addresses, "birth_dates": births, "citizenships": citizenships,
+                       "contact_info": contacts, "remarks": [remark] if remark else [],
+                       "designation_details": _eu_attr(entity, "designationDetails")},
+            "payload": _xml_value(entity),
+        })
+    generated, file_id = root.get("generationDate") or "", root.get("globalFileId") or ""
+    return {"schema_version": "eu-fsf-xml-v1.1", "source": "EU_FINANCIAL",
+            "validation": {"valid": True, "method": "secure_xml_structural_validation",
+                "root_element": _local(root), "namespace": EU_XML_NAMESPACE,
+                "data_as_of": generated, "global_file_id": file_id, "schema_verified": False},
+            "metadata": {"source_url": EU_FINANCIAL_XML_URL, "source_updated_at": generated,
+                "global_file_id": file_id, "programmes": sorted(programmes)},
+            "entry_count": len(entries), "entries": entries}
+
+
+
 def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
     sources = {
         "UN_SC_CONSOLIDATED": (UN_XML_URL, parse_un_consolidated_xml, "xml"),
@@ -512,6 +658,7 @@ def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
         "OFAC_SDN": (OFAC_SDN_XML_URL, parse_ofac_sdn_xml, "xml"),
         "CA_AUTONOMOUS": (CA_SANCTIONS_XML_URL, parse_canada_sanctions_xml, "xml"),
         "AU_CONSOLIDATED": (AU_XLSX_URL, parse_australia_sanctions_xlsx, "xlsx"),
+        "EU_FINANCIAL": (EU_FINANCIAL_XML_URL, parse_eu_financial_sanctions_xml, "xml"),
     }
     if source_id not in sources:
         raise OfficialSanctionsSourceError("source_adapter_not_implemented")
