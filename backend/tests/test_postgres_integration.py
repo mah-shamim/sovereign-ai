@@ -16,7 +16,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence",
                 "password_reset_tokens", "password_reset_attempts", "email_outbox", "oidc_mfa_challenges",
                 "sanctions_source_snapshots", "sanctions_records", "sanctions_screening_queries",
-                "model_releases", "active_model_releases", "model_governance_audit"}
+                "model_releases", "active_model_releases", "model_governance_audit", "data_lineage_events"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -510,3 +510,40 @@ def test_durable_model_registry_is_tenant_scoped_and_auditable():
         assert rows[0].previous_hash == "0" * 64
         assert rows[1].previous_hash == rows[0].event_hash
         assert rows[2].previous_hash == rows[1].event_hash
+
+
+def test_durable_data_lineage_persists_verifies_and_isolates_tenants():
+    from uuid import uuid4
+    from app.security.sqlalchemy_lineage import SQLAlchemyLineageChain
+
+    tenant_a = "lineage-a-" + uuid4().hex[:12]
+    tenant_b = "lineage-b-" + uuid4().hex[:12]
+    with engine.begin() as connection:
+        connection.execute(text(
+            "INSERT INTO tenants(id,name) VALUES (:a,:an),(:b,:bn)"
+        ), {"a": tenant_a, "an": "Lineage A", "b": tenant_b, "bn": "Lineage B"})
+
+    chain = SQLAlchemyLineageChain()
+    first = chain.append(tenant_id=tenant_a, dataset_id="dataset-1", action="ingest",
+                         source_ref="sha256:" + "a"*64, actor_id="operator-a")
+    second = chain.append(tenant_id=tenant_a, dataset_id="dataset-1", action="classify",
+                          source_ref="sha256:" + "b"*64, actor_id="operator-b")
+    chain.append(tenant_id=tenant_b, dataset_id="dataset-2", action="ingest",
+                 source_ref="sha256:" + "c"*64, actor_id="operator-c")
+
+    assert first.previous_hash == "0" * 64
+    assert second.previous_hash == first.event_hash
+    assert chain.verify(tenant_a) is True
+    assert chain.verify(tenant_b) is True
+    assert len(chain.events(tenant_a)) == 2
+    assert len(chain.events(tenant_a, "dataset-1")) == 2
+    assert chain.events(tenant_b)[0].tenant_id == tenant_b
+
+    with db_session(tenant_b) as db:
+        assert db.execute(text(
+            "SELECT count(*) FROM data_lineage_events WHERE tenant_id=:tenant"
+        ), {"tenant": tenant_a}).scalar_one() == 0
+
+    with pytest.raises(ValueError):
+        chain.append(tenant_id=tenant_a, dataset_id="dataset-1", action="",
+                     source_ref="opaque", actor_id="operator")
