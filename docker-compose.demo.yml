@@ -12,7 +12,7 @@ services:
     restart: "no"
 
   demo-seed:
-    build: ./backend
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
     profiles: ["demo"]
     env_file: .env.demo
     environment:
