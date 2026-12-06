@@ -3,6 +3,7 @@
 All records are fabricated. This script must never be used to seed production.
 """
 import json
+import os
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import text
@@ -33,9 +34,9 @@ def seed_demo() -> dict:
             raise RuntimeError("Bootstrap demo administrator is missing")
 
         demo_users = [
-            ("demo-risk-analyst", "risk.analyst@sovereigndemo.local", "DemoOnly-Risk-2026!", "risk_analyst"),
-            ("demo-fraud-analyst", "fraud.analyst@sovereigndemo.local", "DemoOnly-Fraud-2026!", "fraud_analyst"),
-            ("demo-compliance-officer", "compliance.officer@sovereigndemo.local", "DemoOnly-Compliance-2026!", "compliance_officer"),
+            ("demo-risk-analyst", "risk.analyst@sovereigndemo.local", os.environ["DEMO_RISK_PASSWORD"], "risk_analyst"),
+            ("demo-fraud-analyst", "fraud.analyst@sovereigndemo.local", os.environ["DEMO_FRAUD_PASSWORD"], "fraud_analyst"),
+            ("demo-compliance-officer", "compliance.officer@sovereigndemo.local", os.environ["DEMO_COMPLIANCE_PASSWORD"], "compliance_officer"),
         ]
         users_created = 0
         for user_id, email, password, role_key in demo_users:
