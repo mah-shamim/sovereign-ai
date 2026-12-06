@@ -292,6 +292,11 @@ def test_production_bootstrap_rejects_demo_tenant_and_identity():
     ]
     for variable, value, expected in cases:
         env = base.copy()
+        env.update({
+            "BOOTSTRAP_TENANT_ID": "institution-01",
+            "BOOTSTRAP_TENANT_NAME": "Example Bank",
+            "BOOTSTRAP_ADMIN_EMAIL": "bootstrap@example.com",
+        })
         env[variable] = value
         result = subprocess.run(
             [sys.executable, "-c", "import app.core.config"],
