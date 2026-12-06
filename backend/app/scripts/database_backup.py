@@ -135,6 +135,8 @@ def run_backup(dry_run: bool = False) -> dict:
             digest, restored_bytes = decrypt_stream(encrypted, verified, key)
             if digest != plaintext_sha256 or restored_bytes != plaintext_bytes:
                 raise RuntimeError("Local encrypted-backup authentication/checksum verification failed")
+        encrypted.seek(0, os.SEEK_END)
+        encrypted_bytes = encrypted.tell()
         encrypted.seek(0)
         object_name = datetime.now(timezone.utc).strftime("%Y/%m/%d/%H%M%S") + "-" + uuid4().hex + ".sqdb"
         object_key = f"{prefix}/{object_name}" if prefix else object_name
@@ -155,7 +157,7 @@ def run_backup(dry_run: bool = False) -> dict:
         "bucket": bucket,
         "object_key": None if dry_run else object_key,
         "plaintext_bytes": plaintext_bytes,
-        "encrypted_bytes": os.path.getsize(encrypted.name) if hasattr(encrypted, "name") and isinstance(encrypted.name, str) else None,
+        "encrypted_bytes": encrypted_bytes,
         "plaintext_sha256": plaintext_sha256,
         "client_side_encryption": "AES-256-GCM",
         "authenticated_local_round_trip": True,
