@@ -20,8 +20,7 @@ downloads.
 **macOS / Linux** (from repository root):
 
 ```bash
-chmod +x ./demo.sh
-./demo.sh
+sh ./demo.sh
 ```
 
 Both scripts create a local-only `.env.demo` with random cryptographic secrets, then run the
