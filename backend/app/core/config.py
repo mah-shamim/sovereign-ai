@@ -144,3 +144,38 @@ def validate_production_quarantine_storage(environ=None) -> bool:
 
 if settings.environment == "production":
     validate_production_quarantine_storage()
+
+
+def validate_production_database_backup(environ=None) -> bool:
+    """Require a separately encrypted PostgreSQL backup destination in production."""
+    env = os.environ if environ is None else environ
+    bucket = env.get("DATABASE_BACKUP_S3_BUCKET", "").strip()
+    if not bucket:
+        raise RuntimeError("Production requires DATABASE_BACKUP_S3_BUCKET.")
+    if bucket in {
+        env.get("QUARANTINE_S3_BUCKET", "").strip(),
+        env.get("QUARANTINE_S3_BACKUP_BUCKET", "").strip(),
+        env.get("QUARANTINE_S3_RESTORE_TEST_BUCKET", "").strip(),
+    }:
+        raise RuntimeError("PostgreSQL backup bucket must be separate from all quarantine evidence buckets.")
+    if env.get("DATABASE_BACKUP_S3_VERIFY_TLS", "true").strip().lower() not in {"1", "true", "yes"}:
+        raise RuntimeError("Production database backups require DATABASE_BACKUP_S3_VERIFY_TLS=true.")
+    endpoint = env.get("DATABASE_BACKUP_S3_ENDPOINT_URL", "").strip()
+    if endpoint and not endpoint.startswith("https://"):
+        raise RuntimeError("DATABASE_BACKUP_S3_ENDPOINT_URL must use HTTPS.")
+    try:
+        if len(base64.b64decode(env.get("DATABASE_BACKUP_ENCRYPTION_KEY", ""), validate=True)) != 32:
+            raise ValueError()
+    except Exception:
+        raise RuntimeError("Production requires DATABASE_BACKUP_ENCRYPTION_KEY (base64-encoded 32-byte key).")
+    try:
+        interval = int(env.get("DATABASE_BACKUP_INTERVAL_SECONDS", "86400"))
+    except ValueError as exc:
+        raise RuntimeError("DATABASE_BACKUP_INTERVAL_SECONDS must be an integer of at least 300.") from exc
+    if interval < 300:
+        raise RuntimeError("DATABASE_BACKUP_INTERVAL_SECONDS must be at least 300.")
+    return True
+
+
+if settings.environment == "production":
+    validate_production_database_backup()
