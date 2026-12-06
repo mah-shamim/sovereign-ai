@@ -56,3 +56,11 @@ def test_import_rejects_canada_snapshot_until_publisher_schema_is_verified(tmp_p
         validation={"valid": True, "schema_verified": False})
     with pytest.raises(ValueError, match="source_schema_not_verified"):
         import_snapshot(str(path), "CA_AUTONOMOUS", "postgresql://invalid")
+
+
+def test_import_rejects_australia_snapshot_until_live_workbook_schema_is_verified(tmp_path):
+    path = _write_snapshot(tmp_path / "australia.json", source="AU_CONSOLIDATED",
+        schema_version="au-dfat-consolidated-xlsx-v1",
+        validation={"valid": True, "schema_verified": False})
+    with pytest.raises(ValueError, match="source_schema_not_verified"):
+        import_snapshot(str(path), "AU_CONSOLIDATED", "postgresql://invalid")
