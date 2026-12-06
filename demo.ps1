@@ -52,6 +52,7 @@ CLAMAV_ENABLED=true
 }
 Write-Host "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
+if ($LASTEXITCODE -ne 0) { throw "Pulling the pinned Docker images failed." }
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
 if ($LASTEXITCODE -ne 0) { throw "Docker Compose startup failed." }
 Write-Host "Waiting for the local model download and synthetic demo seed to finish..."
