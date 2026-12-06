@@ -13,22 +13,22 @@ from app.core.db import db_session
 from app.core.audit import audit_event
 from app.core.security import hash_password
 
-TENANT = settings.bootstrap_tenant_id
 MARKER = "SYNTHETIC_DEMO_ONLY"
 
 
 def seed_demo() -> dict:
     if settings.environment == "production":
         raise RuntimeError("Demo seed is disabled in production")
-    if TENANT != "sovereign-demo-bank":
+    tenant_id = settings.bootstrap_tenant_id
+    if tenant_id != "sovereign-demo-bank":
         raise RuntimeError("Demo seed requires BOOTSTRAP_TENANT_ID=sovereign-demo-bank")
 
     counts = {}
     now = datetime.now(timezone.utc)
-    with db_session(TENANT) as db:
+    with db_session(tenant_id) as db:
         actor = db.execute(
             text("SELECT id FROM users WHERE lower(email)=lower(:email) AND tenant_id=:tenant"),
-            {"email": settings.bootstrap_admin_email, "tenant": TENANT},
+            {"email": settings.bootstrap_admin_email, "tenant": tenant_id},
         ).scalar_one_or_none()
         if not actor:
             raise RuntimeError("Bootstrap demo administrator is missing")
@@ -72,7 +72,7 @@ def seed_demo() -> dict:
                   (id,tenant_id,external_ref,account_type,currency,metadata,created_by)
                 VALUES (:id,:tenant,:ref,:kind,:currency,CAST(:metadata AS jsonb),:actor)
                 ON CONFLICT (tenant_id,external_ref) DO NOTHING RETURNING id
-            """), {"id": account_id, "tenant": TENANT, "ref": ref, "kind": kind,
+            """), {"id": account_id, "tenant": tenant_id, "ref": ref, "kind": kind,
                    "currency": currency, "metadata": json.dumps({"demo_marker": MARKER}),
                    "actor": actor}).scalar_one_or_none()
             inserted += int(result is not None)
@@ -128,7 +128,7 @@ def seed_demo() -> dict:
                     'Demo: transaction statement request',
                     'Synthetic support request. No real customer data.', 'normal',:actor)
             ON CONFLICT (id) DO NOTHING RETURNING id
-        """), {"tenant": TENANT, "actor": actor}).scalar_one_or_none()
+        """), {"tenant": tenant_id, "actor": actor}).scalar_one_or_none()
         counts["support_tickets_created"] = int(result is not None)
 
         result = db.execute(text("""
@@ -153,7 +153,7 @@ def seed_demo() -> dict:
 
         audit_event("demo.synthetic_data.seeded", actor, TENANT,
                     {"marker": MARKER, "counts": counts}, db=db)
-    return {"tenant_id": TENANT, "tenant_name": settings.bootstrap_tenant_name,
+    return {"tenant_id": tenant_id, "tenant_name": settings.bootstrap_tenant_name,
             "synthetic_only": True, "marker": MARKER, "counts": counts}
 
 
