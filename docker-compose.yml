@@ -68,6 +68,18 @@ services:
     depends_on: [api]
     restart: unless-stopped
 
+  sanctions-freshness-monitor:
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
+    build: ./backend
+    command: ["python", "-m", "app.scripts.sanctions_freshness_monitor"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
+      SANCTIONS_FRESHNESS_INTERVAL_SECONDS: ${SANCTIONS_FRESHNESS_INTERVAL_SECONDS:-21600}
+    depends_on:
+      db: {condition: service_healthy}
+    restart: unless-stopped
+
   quarantine-retention-worker:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
