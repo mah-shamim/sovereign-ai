@@ -37,6 +37,13 @@ Login:
 - Email: `admin@sovereigndemo.local`
 - Password: `DemoOnly-SDB-2026!`
 
+Role-specific demo accounts (all passwords are local-only):
+- Risk analyst: `risk.analyst@sovereigndemo.local` / `DemoOnly-Risk-2026!`
+- Fraud analyst: `fraud.analyst@sovereigndemo.local` / `DemoOnly-Fraud-2026!`
+- Compliance officer: `compliance.officer@sovereigndemo.local` / `DemoOnly-Compliance-2026!`
+
+Use the separate analyst accounts to demonstrate permission boundaries and maker-checker review.
+
 The first startup downloads container images and the Ollama `qwen2.5:3b` model. This can take
 several minutes. The seed job waits for the API and model download, then inserts demo records
 idempotently. Check progress with `docker compose --env-file .env.demo -f docker-compose.yml -f
