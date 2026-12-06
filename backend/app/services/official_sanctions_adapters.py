@@ -466,14 +466,19 @@ def parse_australia_sanctions_xlsx(path: str) -> dict:
             if not reference or not display_name:
                 continue
             name_type = row.get("name type", "").strip().casefold()
-            if name_type in {"primary name", "primary", "original script", "original_script"}:
+            if name_type in {"primary name", "primary"}:
                 if not re.fullmatch(r"\d+", reference):
                     raise OfficialSanctionsSourceError("au_xlsx_invalid_primary_reference")
                 parent_ref = reference
             elif name_type == "alias":
-                match = re.fullmatch(r"(\\d+)([a-z]+)", reference, flags=re.IGNORECASE)
+                match = re.fullmatch(r"(\d+)([a-z]+)", reference, flags=re.IGNORECASE)
                 if not match:
                     raise OfficialSanctionsSourceError("au_xlsx_invalid_alias_reference")
+                parent_ref = match.group(1)
+            elif name_type in {"original script", "original_script"}:
+                match = re.fullmatch(r"(\d+)([a-z]*)", reference, flags=re.IGNORECASE)
+                if not match:
+                    raise OfficialSanctionsSourceError("au_xlsx_invalid_original_script_reference")
                 parent_ref = match.group(1)
             else:
                 raise OfficialSanctionsSourceError("au_xlsx_unknown_name_type")
