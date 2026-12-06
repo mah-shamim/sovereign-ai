@@ -15,7 +15,13 @@ class HttpMetrics:
 
     def observe(self, method: str, route: str, status: int, duration_seconds: float) -> None:
         # Callers must pass a framework route template, never a raw URL.
-        key = (method.upper(), route, str(int(status)))
+        method_label = method.upper() if method.upper() in {
+            "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"
+        } else "OTHER"
+        route_label = route if isinstance(route, str) and route.startswith("/") and len(route) <= 256 else "__other__"
+        status_value = int(status)
+        status_label = str(status_value if 100 <= status_value <= 599 else 500)
+        key = (method_label, route_label, status_label)
         with self._lock:
             self._counts[key] += 1
             self._duration_sum[key] += max(0.0, float(duration_seconds))
