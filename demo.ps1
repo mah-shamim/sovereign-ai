@@ -56,6 +56,12 @@ if ($LASTEXITCODE -ne 0) { throw "Docker Compose startup failed." }
 Write-Host "Waiting for the local model download and synthetic demo seed to finish..."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
 if ($LASTEXITCODE -ne 0) { throw "Demo data seeding failed." }
+$seedId = docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo ps --all -q demo-seed
+$seedExit = docker inspect --format '{{.State.ExitCode}}' $seedId
+if ($seedExit -ne "0") {
+  docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo logs demo-seed
+  throw "Synthetic demo data seeding failed."
+}
 Write-Host ""
 Write-Host "Frontend: http://localhost:3000"
 Write-Host "API docs: http://localhost:8000/docs"
