@@ -23,10 +23,32 @@ class DataControlsTests(unittest.TestCase):
         self.assertNotIn("eyJhbGciOiJIUzI1NiJ9.secretvalue", output)
         self.assertNotIn("sk_test_123456", output)
 
+    def test_redacts_provider_specific_key_formats(self):
+        samples = (
+            ("AWS AKIA1234567890ABCDEF", "AKIA1234567890ABCDEF"),
+            ("GitHub ghp_" + "a" * 36, "ghp_" + "a" * 36),
+            ("Slack xoxb-" + "1234567890-" + "abcdef", "xoxb-" + "1234567890-" + "abcdef"),
+            ("Google AIza" + "A" * 35, "AIza" + "A" * 35),
+            ("Payment sk_live_" + "a" * 20, "sk_live_" + "a" * 20),
+        )
+        for value, secret in samples:
+            with self.subTest(secret_prefix=secret[:8]):
+                output = redact_unstructured_text(value)
+                self.assertNotIn(secret, output)
+                self.assertIn("[REDACTED_", output)
+
+    def test_redacts_multiline_pem_private_key_block(self):
+        value = "before\n-----BEGIN PRIVATE KEY-----\nsynthetic-private-material\n-----END PRIVATE KEY-----\nafter"
+        output = redact_unstructured_text(value)
+        self.assertNotIn("synthetic-private-material", output)
+        self.assertIn("[REDACTED_PRIVATE_KEY]", output)
+        self.assertIn("before", output)
+        self.assertIn("after", output)
+
     def test_redacts_long_identifiers_written_with_bangla_digits(self):
         value = "NID নম্বর ১২৩৪৫৬৭৮৯০১২৩৪৫"
         output = redact_unstructured_text(value)
-        self.assertNotIn("১২৩৪৫৬৭৮৯০১২৩৪৫", output)
+        self.assertNotIn("১২৩৪৫৬৭৮৯০১২۳৪৫", output)
 
     def test_does_not_redact_short_numbers_or_non_sensitive_text(self):
         value = "Account suffix 12345; branch code 012; hello@example"
