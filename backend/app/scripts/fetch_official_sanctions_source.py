@@ -43,7 +43,7 @@ def _append_attempt_record(path, record):
     fd = os.open(str(target), flags, 0o600)
     try:
         os.fchmod(fd, 0o600)
-        payload = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\\n").encode("utf-8")
+        payload = (json.dumps(record, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
         os.write(fd, payload)
         os.fsync(fd)
     finally:
