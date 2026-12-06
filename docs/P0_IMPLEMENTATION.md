@@ -21,6 +21,10 @@ python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)
 
 Set `POSTGRES_APP_PASSWORD`, `JWT_SECRET`, `MFA_ENCRYPTION_KEY`, `POSTGRES_PASSWORD` and `BOOTSTRAP_ADMIN_PASSWORD` before starting. Do not use example values in production.
 
+## Institution bootstrap
+
+Development defaults use `demo-bank` and `admin@example.local` only for local/demo environments. Production startup now requires explicit `BOOTSTRAP_TENANT_ID` (not `demo-bank`), `BOOTSTRAP_TENANT_NAME` (not the demo label), and a real `BOOTSTRAP_ADMIN_EMAIL`. The bootstrap user and role assignment are created under that configured tenant. Set these values through the deployment secret/configuration manager; do not commit institution identifiers or credentials.
+
 ## Migration and startup
 
 The container provisions/updates the least-privilege runtime DB role, runs `alembic upgrade head` using `MIGRATION_DATABASE_URL`, then starts Uvicorn using `DATABASE_URL` (the non-superuser app role).
