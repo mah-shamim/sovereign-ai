@@ -23,8 +23,9 @@ downloads.
 sh ./demo.sh
 ```
 
-Both scripts create a local-only `.env.demo` with random cryptographic secrets, then run the
-Compose demo overlay. They never overwrite an existing `.env.demo`. The demo admin credentials
+Both scripts create a local-only `.env.demo` with random cryptographic secrets, pull immutable
+Docker Hub images pinned to the demo release commit, then start the Compose demo overlay without
+building source locally. They never overwrite an existing `.env.demo`. The demo admin credentials
 are deliberately fixed for the local showcase and are printed by the script; change them before
 sharing a machine or exposing any port beyond localhost.
 
@@ -38,7 +39,7 @@ stores them only in the ignored local `.env.demo`, and prints them in the termin
 printed password with the corresponding email address. Never commit or share `.env.demo`.
 
 
-The first startup downloads container images and the Ollama `qwen2.5:3b` model. This can take
+The first startup downloads the pinned application images and the Ollama `qwen2.5:3b` model. This can take
 several minutes. The seed job waits for the API and model download, then inserts demo records
 idempotently. Check progress with `docker compose --env-file .env.demo -f docker-compose.yml -f
 docker-compose.demo.yml --profile demo logs -f ollama-model-init demo-seed`.
