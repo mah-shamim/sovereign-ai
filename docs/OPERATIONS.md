@@ -124,3 +124,43 @@ completion and a basic user-table check only. It does not prove application-leve
 correctness, row-count reconciliation, tenant RLS policy correctness, point-in-time
 recovery, object-store replication, retention or a measured RPO/RTO. Run institution-
 specific row-count, migration, RLS and workflow checks and retain signed evidence.
+
+
+### Dedicated PostgreSQL backup role
+
+Do not run the backup worker with the application owner or migration superuser.
+Provision a dedicated login role once, using a database administrator connection.
+The role is NOSUPERUSER, cannot create databases or roles, has no write grants,
+and is granted BYPASSRLS so institution-wide logical dumps include rows hidden
+by tenant row-level security. Treat this role as a sensitive read-only credential:
+it can read all tenant data. Restrict network access to the backup worker, store
+its password in a secret manager, rotate it, and audit every use.
+
+Set these variables in the protected operator environment (do not pass the
+password with psql -v, where it may appear in process arguments):
+
+- MIGRATION_DATABASE_URL: administrator connection used only for provisioning
+- BACKUP_ROLE_NAME: dedicated role name, for example sovereign_backup
+- BACKUP_ROLE_PASSWORD: randomly generated high-entropy password
+- DB_OBJECT_OWNER: role that owns application tables and creates future objects
+
+Run once from the repository root:
+
+```bash
+psql "$MIGRATION_DATABASE_URL" -f backend/app/scripts/provision_backup_role.sql
+```
+
+Then set the backup worker's MIGRATION_DATABASE_URL (or DATABASE_URL) to
+the dedicated backup role URL. Keep the application runtime URL separate.
+The SQL grants SELECT on existing public-schema tables/sequences and configures
+default SELECT privileges for objects created by DB_OBJECT_OWNER. If the
+institution uses additional schemas or multiple object owners, review and extend
+the grants explicitly before use. BYPASSRLS is intentionally powerful; it is
+not least-privilege in the sense of tenant isolation, but is the minimum database
+capability needed for a complete all-tenant logical backup under RLS. Do not use
+this role for application queries or restore operations.
+
+This provisioning script is a template and has not been executed against a
+customer database. Validate grants with the institution DBA, confirm pg_dump
+completeness, and retain an access-review record before enabling scheduled
+backups.
