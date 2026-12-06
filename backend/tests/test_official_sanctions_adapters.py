@@ -270,3 +270,55 @@ def test_australia_xlsx_rejects_unknown_boolean_values(tmp_path):
     _au_minimal_workbook(path, [["1000", "Person", "Jane Example", "Primary Name", "", "MAYBE"]])
     with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_invalid_boolean"):
         parse_australia_sanctions_xlsx(str(path))
+
+
+def test_official_snapshot_records_retrieval_provenance(tmp_path, monkeypatch):
+    from contextlib import contextmanager
+    import json
+    import hashlib
+    import httpx
+    import app.services.official_sanctions_adapters as adapters
+
+    payload = b"fixture-publisher-payload"
+
+    class FakeResponse:
+        url = httpx.URL("https://www.dfat.gov.au/fixture.xlsx")
+        headers = {
+            "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "content-length": str(len(payload)),
+            "etag": '"fixture-etag"',
+            "last-modified": "Sun, 06 Dec 2026 08:00:00 GMT",
+        }
+
+        def raise_for_status(self):
+            return None
+
+        def iter_bytes(self, chunk_size):
+            yield payload
+
+    @contextmanager
+    def fake_stream(*args, **kwargs):
+        yield FakeResponse()
+
+    monkeypatch.setattr(adapters.httpx, "stream", fake_stream)
+    monkeypatch.setattr(adapters, "parse_australia_sanctions_xlsx", lambda path: {
+        "metadata": {}, "validation": {"valid": True, "schema_verified": False},
+        "entry_count": 1, "entries": [{"source_id": "1000"}],
+    })
+
+    output = tmp_path / "au-snapshot.json"
+    result = adapters.fetch_official_snapshot("AU_CONSOLIDATED", str(output))
+    snapshot = json.loads(output.read_text(encoding="utf-8"))
+
+    assert result["payload_sha256"] == hashlib.sha256(payload).hexdigest()
+    assert snapshot["metadata"]["payload_sha256"] == result["payload_sha256"]
+    retrieval = snapshot["metadata"]["retrieval"]
+    assert retrieval["requested_url"] == adapters.AU_XLSX_URL
+    assert retrieval["final_url"] == "https://www.dfat.gov.au/fixture.xlsx"
+    assert retrieval["content_type"].startswith("application/vnd.openxmlformats")
+    assert retrieval["content_length_header"] == str(len(payload))
+    assert retrieval["etag"] == '"fixture-etag"'
+    assert retrieval["last_modified"] == "Sun, 06 Dec 2026 08:00:00 GMT"
+    assert retrieval["payload_size_bytes"] == len(payload)
+    assert retrieval["downloaded_at"].endswith("+00:00")
+    assert snapshot["validation"]["schema_verified"] is False
