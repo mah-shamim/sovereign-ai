@@ -56,3 +56,20 @@ This is bounded client-side retry, not durable attempt history or a background
 scheduler. Failed attempts are not yet persisted to the database; use the
 freshness monitor to identify stale/missing snapshots and container logs to
 inspect the fetch command failure.
+
+
+## Retrieval attempt ledger
+
+The fetch CLI accepts `--attempt-log` or `SANCTIONS_FETCH_ATTEMPT_LOG` to append
+PII-free JSONL attempt records. Each record includes UTC timestamp, source ID,
+attempt number, outcome, bounded error category, HTTP status when applicable,
+retry delay, and successful snapshot hash/entry count. It deliberately excludes
+request URLs, response bodies, credentials, exception messages, and subject data.
+The file is created with mode 0600, symlink targets are rejected, and each append
+is fsynced. Place it on a private persistent volume with restricted operator access
+and an explicit retention/rotation policy.
+
+This ledger is local operational evidence, not tamper-proof WORM: a privileged host
+operator can alter or delete it. It is not automatically shipped to SIEM/WORM and
+does not create a tenant-facing database audit table. If the path is omitted,
+stdout/container-log behavior remains unchanged.
