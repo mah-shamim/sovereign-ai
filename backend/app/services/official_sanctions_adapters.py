@@ -21,7 +21,7 @@ CA_SANCTIONS_XML_URL = "https://international.gc.ca/world-monde/assets/office_do
 UK_CSV_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv"
 MAX_SOURCE_BYTES = 40 * 1024 * 1024
 TIMEOUT = httpx.Timeout(45.0, connect=10.0)
-ALLOWED_HOSTS = {"scsanctions.un.org", "sanctionslist.fcdo.gov.uk", "www.treasury.gov", "treasury.gov", "international.gc.ca"}
+ALLOWED_HOSTS = {"scsanctions.un.org", "sanctionslist.fcdo.gov.uk", "www.treasury.gov", "treasury.gov", "international.gc.ca", "www.dfat.gov.au"}
 
 
 class OfficialSanctionsSourceError(ValueError):
@@ -348,12 +348,170 @@ def parse_canada_sanctions_xml(path: str) -> dict:
         "metadata": {"source_url": CA_SANCTIONS_XML_URL}, "entry_count": len(entries), "entries": entries}
 
 
+
+# DFAT's published workbook is documented by the publisher's column guide.
+# Keep the exact source row and only activate after the live workbook header is verified.
+AU_XLSX_URL = "https://www.dfat.gov.au/sites/default/files/Australian_Sanctions_Consolidated_List.xlsx"
+AU_SOURCE_PAGE = "https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list"
+MAX_XLSX_ROWS = 500_000
+AU_REQUIRED_COLUMNS = {
+    "reference", "type", "name of individual or entity", "name type", "alias strength"
+}
+
+
+def _cell_value(value):
+    if value is None:
+        return ""
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value).strip()
+
+
+def _truthy_cell(value):
+    return str(value or "").strip().casefold() in {"true", "yes", "y", "1"}
+
+
+def parse_australia_sanctions_xlsx(path: str) -> dict:
+    """Parse the DFAT XLSX using the documented Consolidated List columns.
+
+    The workbook header is checked at runtime; unknown layouts fail closed.
+    A successful fixture parse is not proof of current live-publisher compatibility.
+    """
+    from openpyxl import load_workbook
+    from openpyxl.utils.exceptions import InvalidFileException
+    import re
+
+    source = Path(path)
+    if source.stat().st_size <= 0 or source.stat().st_size > MAX_SOURCE_BYTES:
+        raise OfficialSanctionsSourceError("au_xlsx_size_invalid")
+    try:
+        workbook = load_workbook(filename=str(source), read_only=True, data_only=True,
+                                 keep_links=False)
+    except (OSError, InvalidFileException, ValueError) as exc:
+        raise OfficialSanctionsSourceError("au_xlsx_invalid_or_unsupported") from exc
+
+    try:
+        worksheet = next((sheet for sheet in workbook.worksheets if sheet.sheet_state == "visible"), None)
+        if worksheet is None:
+            raise OfficialSanctionsSourceError("au_xlsx_no_visible_worksheet")
+        header_row = None
+        headers = None
+        for row_number, values in enumerate(worksheet.iter_rows(min_row=1, max_row=20, values_only=True), 1):
+            normalized = [str(value or "").strip().casefold() for value in values]
+            if AU_REQUIRED_COLUMNS.issubset(set(normalized)):
+                header_row = row_number
+                headers = normalized
+                break
+        if header_row is None:
+            raise OfficialSanctionsSourceError("au_xlsx_required_columns_missing")
+        indexes = {name: index for index, name in enumerate(headers) if name}
+        grouped = OrderedDict()
+        raw_row_count = 0
+        control_dates = []
+
+        for values in worksheet.iter_rows(min_row=header_row + 1, values_only=True):
+            if not any(value is not None and str(value).strip() for value in values):
+                continue
+            raw_row_count += 1
+            if raw_row_count > MAX_XLSX_ROWS:
+                raise OfficialSanctionsSourceError("au_xlsx_row_limit_exceeded")
+            row = {name: _cell_value(values[index] if index < len(values) else None)
+                   for name, index in indexes.items()}
+            reference = row.get("reference", "").strip()
+            display_name = row.get("name of individual or entity", "").strip()
+            if not reference or not display_name:
+                continue
+            name_type = row.get("name type", "").strip().casefold()
+            parent_ref = re.sub(r"[a-z]+$", "", reference, flags=re.IGNORECASE) if name_type == "alias" else reference
+            if not parent_ref:
+                raise OfficialSanctionsSourceError("au_xlsx_invalid_reference")
+            entry = grouped.setdefault(parent_ref, {
+                "source_id": parent_ref, "primary_name": "", "entity_type": "other",
+                "names": [], "identifiers": [], "jurisdiction": "AU", "list_id": "AU_CONSOLIDATED",
+                "programme": "", "measures": [], "effective_from": None,
+                "fields": {"addresses": [], "dates_of_birth": [], "places_of_birth": [],
+                           "citizenships": [], "additional_information": [], "listing_information": [],
+                           "committees": [], "instrument_of_designation": "", "control_date": "",
+                           "reference_numbers": []},
+                "payload": {"source_rows": []},
+            })
+            type_value = row.get("type", "").strip().casefold()
+            if type_value in {"person", "individual"}:
+                entry["entity_type"] = "person"
+            elif type_value == "vessel":
+                entry["entity_type"] = "vessel"
+            elif type_value == "entity":
+                entry["entity_type"] = "organization"
+            if name_type in {"primary name", "primary"} or not entry["primary_name"]:
+                if name_type in {"primary name", "primary"}:
+                    entry["primary_name"] = display_name
+                elif not entry["primary_name"] and name_type != "alias":
+                    entry["primary_name"] = display_name
+            alias_strength = row.get("alias strength", "").strip().casefold()
+            name_kind = "original_script" if "original" in name_type else "primary" if name_type in {"primary name", "primary"} else "alias"
+            name_item = {"value": display_name, "type": name_kind,
+                         "is_low_quality": name_kind == "alias" and alias_strength in {"weak", "low", "weak alias"}}
+            if not any(item["value"] == display_name and item["type"] == name_kind for item in entry["names"]):
+                entry["names"].append(name_item)
+            for column, target in (("date of birth", "dates_of_birth"),
+                                   ("place of birth", "places_of_birth"),
+                                   ("citizenship", "citizenships"),
+                                   ("address", "addresses"),
+                                   ("additional information", "additional_information"),
+                                   ("listing information", "listing_information"),
+                                   ("committees", "committees")):
+                value = row.get(column, "").strip()
+                if value and value not in entry["fields"][target]:
+                    entry["fields"][target].append(value)
+            imo = row.get("imo number", "").strip()
+            if imo and not any(item["type"] == "IMO" and item["value"] == imo for item in entry["identifiers"]):
+                entry["identifiers"].append({"type": "IMO", "value": imo, "issuing_country": ""})
+            for column, measure in (("targeted financial sanction", "targeted_financial_sanction"),
+                                    ("travel ban", "travel_ban"), ("arms embargo", "arms_embargo"),
+                                    ("maritime restriction", "maritime_restriction")):
+                if _truthy_cell(row.get(column)):
+                    if measure not in entry["measures"]:
+                        entry["measures"].append(measure)
+            control_date = row.get("control date", "").strip()
+            if control_date:
+                control_dates.append(control_date)
+                entry["fields"]["control_date"] = max(control_date, entry["fields"]["control_date"])
+            instrument = row.get("instrument of designation", "").strip()
+            if instrument:
+                entry["fields"]["instrument_of_designation"] = instrument
+            entry["fields"]["reference_numbers"].append(reference)
+            entry["payload"]["source_rows"].append(row)
+
+        entries = []
+        for entry in grouped.values():
+            if not entry["primary_name"]:
+                entry["primary_name"] = next((item["value"] for item in entry["names"] if item["type"] != "alias"), "")
+            if not entry["primary_name"]:
+                continue
+            entry["programme"] = "; ".join(dict.fromkeys(entry["fields"]["committees"]))
+            entries.append(entry)
+        if not entries:
+            raise OfficialSanctionsSourceError("au_xlsx_no_usable_designations")
+        data_as_of = max(control_dates) if control_dates else ""
+        return {
+            "schema_version": "au-dfat-consolidated-xlsx-v1", "source": "AU_CONSOLIDATED",
+            "validation": {"valid": True, "method": "documented_column_header_validation",
+                           "header_row": header_row, "data_as_of": data_as_of,
+                           "schema_verified": False},
+            "metadata": {"source_url": AU_XLSX_URL, "source_page": AU_SOURCE_PAGE,
+                         "source_updated_at": data_as_of},
+            "entry_count": len(entries), "entries": entries,
+        }
+    finally:
+        workbook.close()
+
 def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
     sources = {
         "UN_SC_CONSOLIDATED": (UN_XML_URL, parse_un_consolidated_xml, "xml"),
         "UK_SANCTIONS": (UK_CSV_URL, parse_uk_sanctions_csv, "csv"),
         "OFAC_SDN": (OFAC_SDN_XML_URL, parse_ofac_sdn_xml, "xml"),
         "CA_AUTONOMOUS": (CA_SANCTIONS_XML_URL, parse_canada_sanctions_xml, "xml"),
+        "AU_CONSOLIDATED": (AU_XLSX_URL, parse_australia_sanctions_xlsx, "xlsx"),
     }
     if source_id not in sources:
         raise OfficialSanctionsSourceError("source_adapter_not_implemented")

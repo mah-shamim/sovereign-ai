@@ -16,7 +16,7 @@ Sanctions are jurisdiction-specific. A consolidated name match is a screening le
 | EU_FINANCIAL | EU | European Commission consolidated financial list | PDF + Official Journal acts | Catalogued; legal-act-aware importer pending |
 | UK_SANCTIONS | UK | UK Sanctions List | CSV/XML/ODS/ODT/PDF | CSV adapter based on official format guide; importer CLI available |
 | CA_AUTONOMOUS | Canada | Global Affairs Canada autonomous list | XML/PDF | Fixed XML endpoint identified; parser/validation pending |
-| AU_CONSOLIDATED | Australia | DFAT Consolidated List | XLSX | Catalogued; XLSX parser pending |
+| AU_CONSOLIDATED | Australia | DFAT Consolidated List | XLSX | Documented-column parser + fixture tests; live workbook verification required |
 | BD_BFIU_DESIGNATIONS | Bangladesh | BFIU official notices/designations | Notices/circulars | Discovery required; no stable public machine-readable feed verified |
 | OPENSANCTIONS_GLOBAL | Global aggregator | OpenSanctions Consolidated Sanctions | JSON/CSV | Licence required for commercial use; optional, never primary law |
 
@@ -67,7 +67,7 @@ Use allowlisted publisher hosts, no user-supplied URLs, no arbitrary redirects, 
 
 The repository now contains source-specific importers for OFAC Non-SDN Enhanced XML, OFAC SDN XML, UN Security Council Consolidated XML, UK Sanctions List CSV and a conservative Canada XML adapter. OFAC SDN and Canada are enabled in the fixed-source fetch CLI; their live publisher schema compatibility must still be verified against current official downloads before production activation. It also contains the shared sanctions database, tenant-isolated screening API and normalized snapshot importer.
 
-EU, Australia and Bangladesh still require source-specific adapters or verified feeds. Canada XML parsing is intentionally marked schema-unverified until the live publisher document and official schema/field guide are checked; an unknown or changed root/record shape fails closed. Bangladesh source discovery must be confirmed with BFIU/regulatory authorities; OpenSanctions commercial use requires a suitable licence.
+EU and Bangladesh still require source-specific adapters or verified feeds. Canada XML and Australia XLSX parsers are intentionally marked schema-unverified until current live publisher files are independently checked; unknown or changed layouts fail closed and the importer refuses activation. Bangladesh source discovery must be confirmed with BFIU/regulatory authorities; OpenSanctions commercial use requires a suitable licence.
 
 No automated refresh scheduler, stale-feed alerting, publisher signature verification, calibrated entity-resolution model, or production activation is included. The source catalogue must not be interpreted as a statement that every listed jurisdiction has been imported. The screening endpoint explicitly reports the sources actually loaded and never claims a global no-match.
 
@@ -80,6 +80,7 @@ No automated refresh scheduler, stale-feed alerting, publisher signature verific
 - UK Sanctions List: https://www.gov.uk/government/publications/the-uk-sanctions-list
 - Canada Consolidated Autonomous Sanctions List: https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng
 - Australia Consolidated List: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list
+- Australia Consolidated List field guide: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list/guide-australias-consolidated-list
 - OpenSanctions dataset and licensing: https://www.opensanctions.org/datasets/sanctions/
 
 
