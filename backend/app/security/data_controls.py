@@ -9,6 +9,13 @@ import re
 # trained DLP classifier, document-level inspection, or human review.
 _BD_DIGITS = "0-9০-৯"
 _PATTERNS = (
+    # PEM blocks must be matched before single-line patterns; DOTALL is intentional.
+    (re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----.*?-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----", re.DOTALL), "[REDACTED_PRIVATE_KEY]"),
+    (re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"), "[REDACTED_AWS_ACCESS_KEY_ID]"),
+    (re.compile(r"\bgh[pousr]_[A-Za-z0-9]{20,}\b"), "[REDACTED_GITHUB_TOKEN]"),
+    (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), "[REDACTED_SLACK_TOKEN]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"), "[REDACTED_GOOGLE_API_KEY]"),
+    (re.compile(r"(?i)\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{12,}\b"), "[REDACTED_PAYMENT_SECRET]"),
     (re.compile(r"(?i)\b(?:access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password|api[_ -]?key|private[_ -]?key)\s*[:=]\s*[^\s,;]+"), "[REDACTED_SECRET]"),
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"), "[REDACTED_BEARER_TOKEN]"),
     (re.compile(rf"(?<![{_BD_DIGITS}])(?:\+?(?:880|৮৮০))?(?:0|০)?[1১][3-9৩-৯][{_BD_DIGITS}]{{8}}(?![{_BD_DIGITS}])"), "[REDACTED_PHONE]"),
