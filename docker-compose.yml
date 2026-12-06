@@ -18,9 +18,15 @@ services:
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
     volumes: [quarantine_data:/var/lib/sovereign/quarantine]
     ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     depends_on:
       db: {condition: service_healthy}
-      ollama: {condition: service_started}
+      ollama: {condition: service_healthy}
       clamav: {condition: service_started}
     restart: unless-stopped
   document-worker:
@@ -65,7 +71,8 @@ services:
     environment:
       NUXT_PUBLIC_API_BASE: http://localhost:8000/api/v1
     ports: ["3000:3000"]
-    depends_on: [api]
+    depends_on:
+      api: {condition: service_healthy}
     restart: unless-stopped
 
   sanctions-freshness-monitor:
@@ -117,6 +124,12 @@ services:
     image: ollama/ollama:latest
     volumes: [ollama:/root/.ollama]
     ports: ["127.0.0.1:11434:11434"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 20s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     restart: unless-stopped
 volumes:
   pgdata:
