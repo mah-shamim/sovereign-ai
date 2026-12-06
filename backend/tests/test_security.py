@@ -305,3 +305,73 @@ def test_production_bootstrap_rejects_demo_tenant_and_identity():
         )
         assert result.returncode != 0
         assert expected in result.stderr
+
+
+
+def test_mfa_rotation_report_counts_legacy_and_old_v2_key_ids(monkeypatch):
+    from contextlib import contextmanager
+    from app.scripts import rotate_mfa_keys as rotation
+
+    class Result:
+        def __init__(self, rows=None, values=None):
+            self.rows = rows or []
+            self.values = values or []
+        def scalars(self):
+            return self
+        def all(self):
+            return self.values if self.values else self.rows
+        def mappings(self):
+            return self
+
+    class FakeDB:
+        def __init__(self):
+            self.updates = []
+        def execute(self, statement, params=None):
+            sql = str(statement)
+            if "SELECT id FROM tenants" in sql:
+                return Result(values=["tenant-a"])
+            if "SELECT id,mfa_secret,mfa_pending_secret" in sql:
+                return Result(rows=[{
+                    "id": "user-1",
+                    "mfa_secret": "SMA2.old-key.ciphertext",
+                    "mfa_pending_secret": "legacy-v1-ciphertext",
+                }, {
+                    "id": "user-2",
+                    "mfa_secret": "SMA2.active-key.ciphertext",
+                    "mfa_pending_secret": None,
+                }])
+            if "UPDATE users" in sql:
+                self.updates.append(params)
+            return Result()
+
+    db = FakeDB()
+
+    @contextmanager
+    def fake_db_session(tenant=None):
+        yield db
+
+    monkeypatch.setattr(rotation, "db_session", fake_db_session)
+    monkeypatch.setattr(rotation, "_mfa_keyring", lambda: (
+        {"old-key": b"o" * 32, "active-key": b"a" * 32}, "active-key"
+    ))
+    monkeypatch.setattr(rotation, "decrypt_mfa_secret", lambda value: "decrypted")
+    monkeypatch.setattr(rotation, "encrypt_mfa_secret", lambda value: "SMA2.active-key.reencrypted")
+    audit_calls = []
+    monkeypatch.setattr(rotation, "audit_event", lambda *args, **kwargs: audit_calls.append((args, kwargs)))
+
+    dry_run = rotation.rotate(apply=False)
+    assert dry_run["legacy_v1_remaining_before_rotation"] == 1
+    assert dry_run["non_active_v2_remaining_before_rotation"] == 1
+    assert dry_run["old_key_ids_remaining_before_rotation"] == {"old-key": 1}
+    assert dry_run["already_active"] == 1
+    assert dry_run["secrets_rotated"] == 0
+    assert dry_run["database_changed"] is False
+    assert not db.updates
+    assert not audit_calls
+
+    applied = rotation.rotate(apply=True)
+    assert applied["secrets_rotated"] == 2
+    assert applied["database_changed"] is True
+    assert len(db.updates) == 1
+    assert len(audit_calls) == 1
+    assert applied["old_keys_removed"] is False
