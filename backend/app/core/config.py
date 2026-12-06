@@ -46,6 +46,8 @@ class Settings:
     ollama_url: str = os.getenv("OLLAMA_URL", "http://ollama:11434")
     ollama_model: str = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
     cors_origins: tuple = tuple(x.strip() for x in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",") if x.strip())
+    bootstrap_tenant_id: str = os.getenv("BOOTSTRAP_TENANT_ID", "demo-bank")
+    bootstrap_tenant_name: str = os.getenv("BOOTSTRAP_TENANT_NAME", "Demo Financial Institution")
     bootstrap_admin_email: str = os.getenv("BOOTSTRAP_ADMIN_EMAIL", "admin@example.local")
     bootstrap_admin_password: str = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "ChangeThis-Immediately-123!")
 
@@ -54,6 +56,12 @@ settings = Settings()
 if settings.environment == "production":
     if settings.jwt_secret.startswith("dev-") or len(settings.jwt_secret) < 32:
         raise RuntimeError("Production requires a randomly generated JWT_SECRET of at least 32 characters.")
+    if not settings.bootstrap_tenant_id or len(settings.bootstrap_tenant_id) > 64 or settings.bootstrap_tenant_id == "demo-bank":
+        raise RuntimeError("Production requires a unique BOOTSTRAP_TENANT_ID (not demo-bank, max 64 characters).")
+    if not settings.bootstrap_tenant_name.strip() or len(settings.bootstrap_tenant_name) > 200 or settings.bootstrap_tenant_name == "Demo Financial Institution":
+        raise RuntimeError("Production requires a real BOOTSTRAP_TENANT_NAME (max 200 characters).")
+    if settings.bootstrap_admin_email.endswith(".example.local"):
+        raise RuntimeError("Production requires a real BOOTSTRAP_ADMIN_EMAIL address.")
     if len(settings.bootstrap_admin_password) < 16 or settings.bootstrap_admin_password == "ChangeThis-Immediately-123!":
         raise RuntimeError("Production requires a unique BOOTSTRAP_ADMIN_PASSWORD (16+ characters).")
     if not settings.postgres_app_password or len(settings.postgres_app_password) < 24:

@@ -49,21 +49,25 @@ app.add_middleware(
 @app.on_event("startup")
 def startup():
     # Schema is managed exclusively by Alembic. Bootstrap is idempotent.
+    tenant_id = settings.bootstrap_tenant_id
     with db_session() as db:
-        db.execute(text("INSERT INTO tenants(id,name) VALUES ('demo-bank','Demo Financial Institution') ON CONFLICT DO NOTHING"))
-    with db_session("demo-bank") as db:
+        db.execute(
+            text("INSERT INTO tenants(id,name) VALUES (:id,:name) ON CONFLICT (id) DO NOTHING"),
+            {"id": tenant_id, "name": settings.bootstrap_tenant_name},
+        )
+    with db_session(tenant_id) as db:
         row = db.execute(text("SELECT id FROM users WHERE lower(email)=lower(:e)"),
                          {"e": settings.bootstrap_admin_email}).first()
         if not row:
             user_id = str(uuid4())
             db.execute(text("""
                 INSERT INTO users(id,email,password_hash,role,tenant_id,active)
-                VALUES (:id,:email,:password,'platform_admin','demo-bank',true)
+                VALUES (:id,:email,:password,'platform_admin',:tenant,true)
             """), {"id": user_id, "email": settings.bootstrap_admin_email,
-                    "password": hash_password(settings.bootstrap_admin_password)})
+                    "password": hash_password(settings.bootstrap_admin_password), "tenant": tenant_id})
             role_id = db.execute(text("SELECT id FROM roles WHERE role_key='platform_admin' AND tenant_id IS NULL")).scalar_one()
-            db.execute(text("INSERT INTO user_roles(user_id,role_id,tenant_id) VALUES (:u,:r,'demo-bank') ON CONFLICT DO NOTHING"),
-                       {"u": user_id, "r": role_id})
+            db.execute(text("INSERT INTO user_roles(user_id,role_id,tenant_id) VALUES (:u,:r,:tenant) ON CONFLICT DO NOTHING"),
+                       {"u": user_id, "r": role_id, "tenant": tenant_id})
 
 @app.get("/health")
 def health():
