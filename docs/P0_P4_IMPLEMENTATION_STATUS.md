@@ -354,3 +354,27 @@ rotation, bucket versioning/Object Lock/replication, retention policy, monitored
 backup freshness, and an isolated full PostgreSQL/application restore with
 measured RPO/RTO. The backup worker is opt-in and requires operator-provisioned
 cloud credentials and storage; no external cloud resources were created here.
+
+
+## Red Team continuation — isolated encrypted database restore verification
+
+- PR #63 hardened the PostgreSQL 16 backup worker image after Trivy reported inherited
+  gosu, Debian package and Python setuptools findings. The merge commit
+  68757252e64d01743d2ea2306cbc8804139c358e passed the full CI workflow, including
+  backup-worker image Trivy scan; the master Docker Hub publication workflow also
+  completed successfully.
+- The follow-up restore verifier authenticates the complete AES-256-GCM object before
+  starting pg_restore, streams plaintext through stdin (never a plaintext disk file),
+  requires a separately provisioned database name ending in _restore_test, does not
+  drop/clean the target, and checks that restored user tables exist.
+- Tests cover target database isolation naming, credentials excluded from process
+  arguments, no destructive pg_restore flags, and tampered ciphertext rejected before
+  pg_restore is invoked.
+- Operator instructions are in docs/OPERATIONS.md.
+
+This is an operator-run restore verification primitive, not evidence that a restore has
+actually been performed against an institution's cloud bucket. It does not prove
+row-count reconciliation, tenant RLS correctness, application workflow recovery,
+point-in-time recovery, replication, retention, measured RPO/RTO, or KMS/HSM custody.
+A real isolated restore exercise and signed evidence remain mandatory before P4 DR
+acceptance. No production deployment is authorized.
