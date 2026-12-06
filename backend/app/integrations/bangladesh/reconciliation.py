@@ -40,13 +40,16 @@ class ReconciliationResult:
     amount_mismatches: list[dict[str, str]] = field(default_factory=list)
     currency_mismatches: list[dict[str, str]] = field(default_factory=list)
     status_mismatches: list[dict[str, str]] = field(default_factory=list)
+    reference_mismatches: list[dict[str, str]] = field(default_factory=list)
     duplicate_ledger_ids: list[str] = field(default_factory=list)
     duplicate_statement_ids: list[str] = field(default_factory=list)
 
     @property
     def clean(self) -> bool:
-        return not any((self.missing_in_statement,self.missing_in_ledger,self.amount_mismatches,
-            self.currency_mismatches,self.status_mismatches,self.duplicate_ledger_ids,self.duplicate_statement_ids))
+        return not any((self.missing_in_statement, self.missing_in_ledger, self.amount_mismatches,
+            self.currency_mismatches, self.status_mismatches, self.reference_mismatches,
+            self.duplicate_ledger_ids, self.duplicate_statement_ids))
+
     @property
     def requires_review(self) -> bool:
         return not self.clean
@@ -71,15 +74,15 @@ def reconcile_transactions(ledger_rows: Iterable[Mapping[str, Any] | Transaction
     result.missing_in_statement.extend(sorted(set(left)-set(right)))
     result.missing_in_ledger.extend(sorted(set(right)-set(left)))
     for txid in sorted(set(left)&set(right)):
-        a,b = left[txid],right[txid]
+        a, b = left[txid], right[txid]
         if a.currency != b.currency:
-            result.currency_mismatches.append({"transaction_id":txid,"ledger":a.currency,"statement":b.currency})
+            result.currency_mismatches.append({"transaction_id": txid, "ledger": a.currency, "statement": b.currency})
         if a.amount != b.amount:
-            result.amount_mismatches.append({"transaction_id":txid,"ledger":str(a.amount),"statement":str(b.amount)})
+            result.amount_mismatches.append({"transaction_id": txid, "ledger": str(a.amount), "statement": str(b.amount)})
         if a.status != b.status:
-            result.status_mismatches.append({"transaction_id":txid,"ledger":a.status,"statement":b.status})
+            result.status_mismatches.append({"transaction_id": txid, "ledger": a.status, "statement": b.status})
         if a.reference and b.reference and a.reference != b.reference:
-            result.status_mismatches.append({"transaction_id":txid,"ledger":f"REFERENCE:{a.reference}","statement":f"REFERENCE:{b.reference}"})
+            result.reference_mismatches.append({"transaction_id": txid, "ledger": a.reference, "statement": b.reference})
         if (a.currency == b.currency and a.amount == b.amount and a.status == b.status and
             (not a.reference or not b.reference or a.reference == b.reference)):
             result.matched.append(txid)
