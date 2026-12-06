@@ -51,7 +51,7 @@ SOURCES = (
         "Consolidated Canadian Autonomous Sanctions List",
         "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng",
         "https://international.gc.ca/world-monde/assets/office_docs/international_relations-relations_internationales/sanctions/sema-lmes.xml",
-        "XML/PDF", "as needed", "Canadian SEMA and JVCFOA regulations", "download_ready",
+        "XML/PDF", "as needed", "Canadian SEMA and JVCFOA regulations", "schema_verification_required",
         "Administrative reference only; verify the underlying regulation for applicable measures."),
     SanctionsSource("AU_CONSOLIDATED", "Australian Sanctions Office / DFAT", "AU",
         "Australian Sanctions Consolidated List",
