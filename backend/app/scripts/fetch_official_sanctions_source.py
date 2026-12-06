@@ -7,7 +7,6 @@ import time
 import httpx
 
 from app.services.official_sanctions_adapters import (
-    OfficialSanctionsSourceError,
     fetch_official_snapshot,
 )
 
