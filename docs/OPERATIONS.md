@@ -85,3 +85,42 @@ must be provisioned and verified separately. A restore drill must restore into
 an isolated PostgreSQL instance and validate migrations, row counts, tenant RLS,
 and application workflows before claiming disaster-recovery readiness. Do not
 use the synthetic demo database as a production backup test.
+
+
+### Isolated encrypted-backup restore verification
+
+The backup worker image also contains an operator-run restore verifier. It downloads
+one selected encrypted object, authenticates the complete AES-256-GCM archive
+before starting pg_restore, then decrypts directly into pg_restore over stdin.
+No plaintext archive is written to disk. The target database must be a separately
+provisioned empty database on a different PostgreSQL host whose name ends in _restore_test. The tool never drops
+or cleans the target; conflicting objects cause pg_restore to fail. It then checks
+that at least one user table exists and reports the plaintext SHA-256, byte count,
+and user-table count.
+
+Provision an isolated PostgreSQL 16 instance and empty database, with network
+access only from the operator's backup container. The verifier compares the target host against the configured source DATABASE_URL and rejects the same host. Use a dedicated restore role
+with only the permissions needed to create and populate objects in that test
+database. Do not point this at production or the live demo database.
+
+Example (PowerShell):
+
+```powershell
+$env:DATABASE_RESTORE_TARGET_URL = "postgresql://restore_user:REDACTED@restore-db:5432/sovereign_restore_test?sslmode=verify-full"
+docker compose --profile backup run --rm -e DATABASE_RESTORE_TARGET_URL --entrypoint python database-backup -m app.scripts.database_restore_verify --bucket "$env:DATABASE_BACKUP_S3_BUCKET" --object-key "postgresql/YYYY/MM/DD/backup-id.sqdb"
+```
+
+Example (Bash):
+
+```bash
+export DATABASE_RESTORE_TARGET_URL='postgresql://restore_user:REDACTED@restore-db:5432/sovereign_restore_test?sslmode=verify-full'
+docker compose --profile backup run --rm -e DATABASE_RESTORE_TARGET_URL --entrypoint python database-backup -m app.scripts.database_restore_verify --bucket "$DATABASE_BACKUP_S3_BUCKET" --object-key 'postgresql/YYYY/MM/DD/backup-id.sqdb'
+```
+
+The URL is passed to the process only through environment variables; use shell
+history controls and a secret manager rather than embedding real credentials in
+shared scripts. The verifier's success proves archive authentication, pg_restore
+completion and a basic user-table check only. It does not prove application-level
+correctness, row-count reconciliation, tenant RLS policy correctness, point-in-time
+recovery, object-store replication, retention or a measured RPO/RTO. Run institution-
+specific row-count, migration, RLS and workflow checks and retain signed evidence.
