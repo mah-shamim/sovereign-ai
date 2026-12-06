@@ -18,7 +18,7 @@ from lxml import etree
 UN_XML_URL = "https://scsanctions.un.org/resources/xml/en/consolidated.xml"
 OFAC_SDN_XML_URL = "https://www.treasury.gov/ofac/downloads/sdn.xml"
 CA_SANCTIONS_XML_URL = "https://international.gc.ca/world-monde/assets/office_docs/international_relations-relations_internationales/sanctions/sema-lmes.xml"
-EU_FINANCIAL_XML_URL = "https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw"
+EU_FINANCIAL_XML_URL = "https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content"
 UK_CSV_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv"
 MAX_SOURCE_BYTES = 40 * 1024 * 1024
 TIMEOUT = httpx.Timeout(45.0, connect=10.0)
