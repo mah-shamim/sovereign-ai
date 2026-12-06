@@ -127,3 +127,32 @@ Do not merge or deploy until the branch CI is green and the PR diff is reviewed.
 - Configure `AUDIT_SIEM_WEBHOOK_URL`, `AUDIT_EXPORT_SIGNING_PRIVATE_KEY` and `AUDIT_EXPORT_SIGNING_KEY_ID` through deployment secrets. With no endpoint or signing key, the worker remains idle and rows accumulate for later delivery.
 - This is at-least-once delivery: a gateway may receive duplicates if the remote side accepted a request but the worker did not record the response. The receiver must verify Ed25519 signatures and deduplicate idempotency keys.
 - No vendor-specific SIEM adapter, receiver implementation, WORM retention policy, delivery SLA, alerting integration, or proof of immutable storage is included. Operators must monitor queued/dead row counts and protect signing keys.
+
+
+## Red-team continuation — sanctions retrieval history (December 2026)
+
+### P1 — bounded official-source retrieval and attempt history
+- PR #45 adds bounded retries for transient network failures and HTTP 429/500/502/503/504 responses, using bounded exponential backoff. Permanent HTTP failures and parser/schema validation failures are not retried. Retrieval remains separate from import.
+- PR #46 adds an optional JSONL attempt ledger via `--attempt-log` or `SANCTIONS_FETCH_ATTEMPT_LOG`. Entries record UTC timestamp, source ID, attempt number, outcome, error category, HTTP status and retry delay. Successful retrieval records payload SHA-256 and entry count. URL, response body, exception text, credentials and screened subject data are excluded. The file is created with restrictive permissions, symlink rejection, append and fsync.
+- PR #47 fixes the JSONL record delimiter regression found by the red-team test run. Backend unit tests, PostgreSQL integration tests, Nuxt production build, dependency/source security scan and Chromium/Firefox/WebKit compatibility checks passed on the PR head. The merge commit is `42aaf89818393d2ef77f3e20020822701c457183`. The merge-commit CI and Docker Hub publication must be checked independently before release claims are made.
+- The JSONL ledger is optional local operational evidence, not tamper-proof or centrally durable audit storage. Production operators must use a protected persistent volume, strict access controls, rotation/retention and independent integrity monitoring. Do not log raw sanctions payloads or subject data.
+
+## Updated P0–P4 acceptance gates
+
+| Priority | Acceptance gate still required before production | Evidence required |
+|---|---|---|
+| P0 Security | Independent penetration test; threat-model sign-off; KMS/HSM-backed key custody and rotation drill; external audit/WORM retention verification; tested incident response | Signed reports, key-rotation evidence, immutable retention proof, approved runbooks |
+| P1 AI/data | Approved model/prompt registry and change control; bilingual benchmark and regression suite; data lineage/retention/DLP controls; operational observability and freshness alert routing | Versioned benchmark results, approval records, lineage evidence, alert delivery tests |
+| P1 Sanctions | Jurisdiction-by-jurisdiction source-owner review; schema and legal update validation; protected durable attempt/audit storage; monitored freshness and manual escalation | Source register approvals, schema fixtures from authoritative publishers, monitoring evidence, analyst SOP |
+| P2 Financial domains | Institution-approved CBS/ledger interfaces, reconciliation, idempotency under replay, customer/channel integration and regulatory reporting validation | Contract tests against institution sandbox, reconciliation reports, control-owner sign-off |
+| P3 Decision support | Independent model validation, representative approved datasets, calibration/backtesting, fairness and drift monitoring, human override analysis | Model cards, validation reports, monitoring thresholds and human decision policy |
+| P4 Release/operations | Full application+database+object-store DR exercise; load/chaos tests; SLO/alert validation; external security review; explicit release authorization | Restore evidence with measured RPO/RTO, test reports, on-call runbooks and owner approval |
+
+## Sanctions legal and operational boundaries
+- The source registry is not proof of exhaustive global coverage. There is no single universal sanctions list; jurisdictional and program scope must be explicitly governed.
+- Screening matches are potential matches requiring trained human review. No automatic transaction rejection, account freeze, asset blocking or legal determination is authorized by these integrations.
+- `downloaded_at` is retrieval time, not publisher content-update time. ETag and Last-Modified are publisher metadata, not cryptographic authenticity proofs. Freshness windows are operational warnings, not legal deadlines.
+- A source marked `discovery_required` remains unresolved; absence of a verified public machine-readable feed does not prove that no official controlled-channel source exists.
+
+## Release decision
+P0–P4 remain **in progress**. A merged PR or green CI proves only the code and checks exercised by that workflow. External certification, legal review, operational resilience and institution-specific acceptance cannot be marked complete from repository evidence alone. No production deployment is authorized by this document.
