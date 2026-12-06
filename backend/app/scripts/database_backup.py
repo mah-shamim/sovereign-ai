@@ -53,6 +53,15 @@ def encrypt_stream(source, destination, key: bytes) -> tuple[str, int]:
     return digest.hexdigest(), total
 
 
+class _DiscardWriter:
+    """Consume verified plaintext chunks without persisting plaintext to disk."""
+    def write(self, payload: bytes) -> int:
+        return len(payload)
+
+    def flush(self) -> None:
+        return None
+
+
 def decrypt_stream(source, destination, key: bytes) -> tuple[str, int]:
     header = source.read(len(MAGIC) + 12)
     if len(header) != len(MAGIC) + 12 or not header.startswith(MAGIC):
@@ -131,9 +140,8 @@ def run_backup(dry_run: bool = False) -> dict:
             raise RuntimeError(f"pg_dump failed with exit code {return_code}: {detail}")
         encrypted.seek(0)
         # Authenticate the complete archive before any remote upload.
-        with tempfile.TemporaryFile() as verified:
-            digest, restored_bytes = decrypt_stream(encrypted, verified, key)
-            if digest != plaintext_sha256 or restored_bytes != plaintext_bytes:
+        digest, restored_bytes = decrypt_stream(encrypted, _DiscardWriter(), key)
+        if digest != plaintext_sha256 or restored_bytes != plaintext_bytes:
                 raise RuntimeError("Local encrypted-backup authentication/checksum verification failed")
         encrypted.seek(0, os.SEEK_END)
         encrypted_bytes = encrypted.tell()
