@@ -37,6 +37,21 @@ class BangladeshRegistryTests(unittest.TestCase):
         self.assertEqual(len(result.currency_mismatches), 1)
         self.assertEqual(len(result.status_mismatches), 1)
         self.assertTrue(result.requires_review)
+    def test_reference_mismatch_has_own_category(self):
+        ledger = [{"transaction_id":"T9","amount":"12.50","currency":"BDT","status":"SUCCESS","reference":"BANK-REF-1"}]
+        statement = [{"transaction_id":"T9","amount":"12.50","currency":"BDT","status":"SUCCESS","reference":"BANK-REF-2"}]
+        result = reconcile_transactions(ledger, statement)
+        self.assertEqual(result.reference_mismatches, [{"transaction_id":"T9","ledger":"BANK-REF-1","statement":"BANK-REF-2"}])
+        self.assertEqual(result.status_mismatches, [])
+        self.assertEqual(result.matched, [])
+        self.assertFalse(result.clean)
+        self.assertTrue(result.requires_review)
+    def test_reference_mismatch_does_not_hide_real_status_mismatch(self):
+        ledger = [{"transaction_id":"T10","amount":"2.00","currency":"BDT","status":"SUCCESS","reference":"L-1"}]
+        statement = [{"transaction_id":"T10","amount":"2.00","currency":"BDT","status":"FAILED","reference":"S-1"}]
+        result = reconcile_transactions(ledger, statement)
+        self.assertEqual(len(result.reference_mismatches), 1)
+        self.assertEqual(len(result.status_mismatches), 1)
     def test_invalid_amount_rejected(self):
         with self.assertRaises(ValueError):
             Transaction.from_mapping({"transaction_id":"T","amount":"NaN","currency":"BDT","status":"SUCCESS"})
