@@ -1,14 +1,14 @@
 # P0-P4 next acceptance increment
 
 ## P0 — access and key governance
-- All provider integrations fail closed by default.
-- Provider credentials are references to an institution-approved secret manager; raw secrets are rejected.
-- Production enablement requires signed agreement, sandbox UAT, security approval and production approval evidence.
+- Provider contract metadata now rejects malformed identifiers, unsafe sandbox URLs, incomplete/raw secret references, invalid capabilities, malformed/injected HTTP header names, duplicate signature/idempotency headers, and invalid clock-skew values.
+- Payment command envelope validation rejects non-string fields, non-ASCII currency codes, and unbounded/non-printable idempotency keys.
+- These checks are local validation only; they do not resolve secret references or enable live provider access.
 - KMS/HSM custody, independent rotation/recovery drill, external penetration test and WORM audit proof remain external acceptance requirements.
 
 ## P1 — data governance
 - Added a baseline bilingual text redactor and expanded format heuristics for common provider credentials, multiline PEM private keys, Bangladesh mobile numbers (Bangla and ASCII digits), email addresses and long numeric identifiers.
-- Added a synthetic regression corpus (16 positive / 10 negative fixtures) with explicit scope limits; this is not a representative institutional DLP benchmark; the expanded cases remain deterministic regex regression fixtures.
+- Added a synthetic regression corpus (16 positive / 10 negative fixtures) with explicit scope limits; this is not a representative institutional DLP benchmark.
 - Added a hash-chained dataset lineage reference implementation and durable tenant-scoped PostgreSQL lineage store.
 - Production acceptance still requires an approved representative corpus, independently reviewed precision/recall and false-positive/negative measurement, durable operational integration, and external WORM retention evidence.
 
@@ -21,12 +21,13 @@
 
 ## P3 — model governance
 - Added versioned model release metadata, SHA-256 artifact/prompt hashes, benchmark gate, maker-checker approval, activation and rollback logic.
-- Audit hash chain is implemented in the in-memory reference store only.
-- Durable database persistence, database-enforced tenant RLS, migrations, independent model validation and production audit retention remain required.
+- Durable governance store and tenant RLS exist; production caller wiring and independent model validation remain separate acceptance gates.
+- Approved datasets, temporal backtesting, calibration/fairness/drift and production audit retention remain outstanding.
 
 ## P4 — operational resilience
-- This increment does not claim measured load, chaos, RPO/RTO or disaster recovery acceptance.
-- Execute institution-approved load/chaos tests and full backup restore drill in isolated environment; record measured outcomes before acceptance.
+- A bounded localhost-only synthetic load harness and authenticated low-cardinality HTTP metrics endpoint are implemented.
+- This does not claim measured capacity, chaos, RPO/RTO or disaster recovery acceptance.
+- Execute institution-approved load/chaos tests and a full backup restore drill in an isolated environment; record measured outcomes before acceptance.
 
 ## Directory accuracy notes
 - Bangladesh Bank's current public Banks & FCs page reports 63 scheduled banks and 35 finance companies.
