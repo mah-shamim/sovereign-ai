@@ -2,7 +2,7 @@ services:
   api:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
-    env_file: .env
+    env_file: ${SOVEREIGN_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
       MIGRATION_DATABASE_URL: postgresql+psycopg://sovereign:${POSTGRES_PASSWORD}@db:5432/sovereign
@@ -33,7 +33,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.ai.worker"]
-    env_file: .env
+    env_file: ${SOVEREIGN_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
       OLLAMA_URL: http://ollama:11434
@@ -47,7 +47,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.services.email_worker"]
-    env_file: .env
+    env_file: ${SOVEREIGN_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
       EMAIL_OUTBOX_POLL_SECONDS: ${EMAIL_OUTBOX_POLL_SECONDS:-2}
@@ -58,7 +58,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.services.audit_delivery_worker"]
-    env_file: .env
+    env_file: ${SOVEREIGN_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
       AUDIT_DELIVERY_POLL_SECONDS: ${AUDIT_DELIVERY_POLL_SECONDS:-3}
@@ -79,7 +79,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.scripts.sanctions_freshness_monitor"]
-    env_file: .env
+    env_file: ${SOVEREIGN_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
       SANCTIONS_FRESHNESS_INTERVAL_SECONDS: ${SANCTIONS_FRESHNESS_INTERVAL_SECONDS:-21600}
@@ -91,7 +91,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
     build: ./backend
     command: ["python", "-m", "app.core.quarantine_retention"]
-    env_file: .env
+    env_file: ${SOVEREIGN_ENV_FILE:-.env}
     environment:
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
       QUARANTINE_STORAGE_DIR: /var/lib/sovereign/quarantine
