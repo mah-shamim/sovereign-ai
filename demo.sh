@@ -14,6 +14,7 @@ if [ ! -f .env.demo ]; then
   QUARANTINE_KEY="$(openssl rand -base64 32 | tr -d '\n')"
   EMAIL_KEY="$(openssl rand -base64 32 | tr -d '\n')"
   cat > .env.demo <<EOF
+SOVEREIGN_ENV_FILE=.env.demo
 SOVEREIGN_AI_VERSION=sha-c89eb6b2cb56
 API_IMAGE=docker.io/mahshamim/sovereign-ai-api
 WEB_IMAGE=docker.io/mahshamim/sovereign-ai-web
