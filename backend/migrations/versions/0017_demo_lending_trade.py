@@ -12,7 +12,7 @@ def upgrade():
       id VARCHAR(64) PRIMARY KEY, tenant_id VARCHAR(64) NOT NULL REFERENCES tenants(id),
       application_ref VARCHAR(120) NOT NULL, customer_ref VARCHAR(120) NOT NULL,
       account_id VARCHAR(64), product_type VARCHAR(40) NOT NULL CHECK(product_type IN
-        ('personal','home','auto',' SME','agriculture','working_capital','term_loan')),
+        ('personal','home','auto','sme','agriculture','working_capital','term_loan')),
       requested_amount NUMERIC(20,2) NOT NULL CHECK(requested_amount > 0),
       currency CHAR(3) NOT NULL, tenor_months INTEGER NOT NULL CHECK(tenor_months BETWEEN 1 AND 480),
       annual_rate NUMERIC(7,4) NOT NULL CHECK(annual_rate BETWEEN 0 AND 100),
