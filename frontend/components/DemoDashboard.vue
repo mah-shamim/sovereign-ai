@@ -18,10 +18,11 @@ async function refresh() {
   error.value = ''
   try {
     const paths = await Promise.all([
-      list('/banking/accounts'), list('/banking/transactions'),
-      list('/compliance/cases'), list('/support/tickets'),
-      list('/risk/assessments'), list('/fraud/cases'),
-    ])
+      '/banking/accounts', '/banking/transactions', '/compliance/cases',
+      '/support/tickets', '/risk/assessments', '/fraud/cases',
+    ].map(async path => {
+      try { return await list(path) } catch { return [] }
+    }))
     ;[data.accounts, data.transactions, data.compliance, data.support, data.risk, data.fraud] = paths
   } catch {
     error.value = 'Could not load institution data. Verify API availability and account permissions.'
