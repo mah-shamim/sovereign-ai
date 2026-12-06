@@ -113,7 +113,7 @@ def validate_binary_predictions(
         "precision": _rate(tp, tp + fp),
         "recall": _rate(tp, tp + fn),
         "specificity": _rate(tn, tn + fp),
-        "f1": _rate(2 * tp, 2 * tp + fp + fn),
+        "f1": (round((2 * tp) / (2 * tp + fp + fn), 6) if (2 * tp + fp + fn) else 0.0),
         "accuracy": round((tp + tn) / total, 6),
         "brier_score": round(brier_total / total, 6),
         "expected_calibration_error": round(ece, 6),
