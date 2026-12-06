@@ -49,3 +49,10 @@ def test_import_rejects_non_object_metadata_before_database_connection(tmp_path)
     path = _write_snapshot(tmp_path / "metadata.json", metadata=["not", "an", "object"])
     with pytest.raises(ValueError, match="snapshot_metadata_must_be_object"):
         import_snapshot(str(path), "UN_SC_CONSOLIDATED", "postgresql://invalid")
+
+
+def test_import_rejects_canada_snapshot_until_publisher_schema_is_verified(tmp_path):
+    path = _write_snapshot(tmp_path / "canada.json", source="CA_AUTONOMOUS",
+        validation={"valid": True, "schema_verified": False})
+    with pytest.raises(ValueError, match="source_schema_not_verified"):
+        import_snapshot(str(path), "CA_AUTONOMOUS", "postgresql://invalid")
