@@ -10,6 +10,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.db import db_session
 from app.core.audit import audit_event
+from app.core.security import hash_password
 
 TENANT = settings.bootstrap_tenant_id
 MARKER = "SYNTHETIC_DEMO_ONLY"
@@ -30,6 +31,33 @@ def seed_demo() -> dict:
         ).scalar_one_or_none()
         if not actor:
             raise RuntimeError("Bootstrap demo administrator is missing")
+
+        demo_users = [
+            ("demo-risk-analyst", "risk.analyst@sovereigndemo.local", "DemoOnly-Risk-2026!", "risk_analyst"),
+            ("demo-fraud-analyst", "fraud.analyst@sovereigndemo.local", "DemoOnly-Fraud-2026!", "fraud_analyst"),
+            ("demo-compliance-officer", "compliance.officer@sovereigndemo.local", "DemoOnly-Compliance-2026!", "compliance_officer"),
+        ]
+        users_created = 0
+        for user_id, email, password, role_key in demo_users:
+            existing = db.execute(text(
+                "SELECT id FROM users WHERE lower(email)=lower(:email) AND tenant_id=:tenant"
+            ), {"email": email, "tenant": TENANT}).scalar_one_or_none()
+            if existing:
+                continue
+            role_id = db.execute(text(
+                "SELECT id FROM roles WHERE role_key=:role AND tenant_id IS NULL"
+            ), {"role": role_key}).scalar_one()
+            db.execute(text("""
+                INSERT INTO users(id,email,password_hash,role,tenant_id,active)
+                VALUES (:id,:email,:password,:role,:tenant,true)
+            """), {"id": user_id, "email": email, "password": hash_password(password),
+                   "role": role_key, "tenant": TENANT})
+            db.execute(text("""
+                INSERT INTO user_roles(user_id,role_id,tenant_id)
+                VALUES (:user,:role,:tenant) ON CONFLICT DO NOTHING
+            """), {"user": user_id, "role": role_id, "tenant": TENANT})
+            users_created += 1
+        counts["demo_users_created"] = users_created
 
         accounts = [
             ("demo-account-001", "SDB-CUST-0001-CHK", "checking", "BDT"),
