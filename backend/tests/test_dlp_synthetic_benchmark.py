@@ -8,7 +8,7 @@ from app.security.data_controls import redact_unstructured_text
 POSITIVE_CASES = (
     ("email", "Contact demo.user@example.test", "demo.user@example.test"),
     ("bangla_phone", "যোগাযোগ ০১৭১২৩৪৫৬৭৮", "০১৭১২৩৪৫৬৭৮"),
-    ("numeric_identifier", "Synthetic ID ১২৩৪৫৬৭৮৯০১২৩৪৫", "১২৩৪৫৬৭৮৯০১২۳৪۵"),
+    ("numeric_identifier", "Synthetic ID ১২৩৪৫৬৭৮৯০১২৩৪৫", "১২৩৪৫৬৭৮৯০১২৩৪৫"),
     ("aws_key_id", "AWS AKIA1234567890ABCDEF", "AKIA1234567890ABCDEF"),
     ("github_token", "GitHub ghp_" + "a" * 36, "ghp_" + "a" * 36),
     ("slack_token", "Slack xoxb-1234567890-abcdef", "xoxb-1234567890-abcdef"),
