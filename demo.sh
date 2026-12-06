@@ -51,6 +51,8 @@ EOF
 fi
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up --build -d
+echo "Waiting for the local model download and synthetic demo seed to finish..."
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
 echo ""
 echo "Frontend: http://localhost:3000"
 echo "API docs: http://localhost:8000/docs"
