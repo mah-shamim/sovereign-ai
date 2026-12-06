@@ -259,3 +259,65 @@ Repository P0–P4 engineering foundations and a demonstrable synthetic environm
 advanced substantially, but **P0–P4 institutional production acceptance is not complete**.
 External evidence listed above must be obtained before real financial/customer data,
 production integrations or autonomous decisions are enabled.
+
+
+---
+
+## Release evidence update — 2026-12-06 (PR #59)
+
+This update records the verified release state after merging the demo image-pin
+compatibility fix. It does not change the production acceptance decision above.
+
+### Verified repository and CI state
+
+- PR #59 is merged into `master` at
+  `37a054541292f79e9f5a185f72df6a52555b24cf`.
+- PR #59 updates an existing local `.env.demo` image pin to the immutable
+  demo image tag without rotating or replacing generated database, JWT, MFA,
+  quarantine, or role-account secrets.
+- The merge-commit CI run #263 completed successfully: backend unit tests,
+  PostgreSQL integration tests, Nuxt production build, Chromium/Firefox/WebKit
+  browser checks, dependency/source security scan, Docker image build/scan,
+  and GHCR image publication all succeeded.
+- The separate Docker Hub publication workflow run #39 completed successfully.
+- The production deployment job was skipped. No production deployment occurred.
+- There are no open pull requests at the time this evidence was recorded.
+
+### Demo image references
+
+The one-command demo launcher remains pinned to the immutable Docker Hub image
+release `sha-151c7ed0c182`, produced from the demo application merge commit.
+PR #59 makes existing local demo environment files converge to that pin while
+preserving local secrets. The PR #59 master CI also published the current
+master API and web images to GHCR under the merge commit SHA.
+
+### P0–P4 decision
+
+The latest merge and green CI increase repository evidence but do not close
+institutional acceptance gates:
+
+- **P0:** KMS/HSM custody, independent penetration test, approved threat model,
+  external WORM/SIEM retention proof, and incident-response exercise remain
+  institution/operator evidence.
+- **P1:** scheduled encrypted database/object-store backup, provider replication
+  and Object Lock evidence, DLP, approved model/prompt registry, and a
+  representative Bengali/English benchmark remain outstanding.
+- **P2:** CBS/ledger sandbox contract tests, reconciliation, statement/channel
+  integration, and regulatory-report sign-off require an actual institution.
+- **P3:** independent model validation, approved representative datasets,
+  calibration/backtesting, fairness/drift evidence, and human decision policy
+  remain outstanding.
+- **P4:** full application/database/object-store restore with measured RPO/RTO,
+  load/chaos testing, operational SLO/alert routing, external security review,
+  and explicit release-owner approval remain outstanding.
+
+### Operational guardrails
+
+- Keep the demo bound to localhost and use only synthetic records.
+- Do not import real customer, identity, payment, or regulated financial data.
+- Do not treat a successful CI run or container publication as regulatory,
+  security, model-risk, or disaster-recovery certification.
+- Do not automatically reject transactions, freeze accounts, or block assets
+  based solely on AI or sanctions potential matches.
+- Production deployment remains disabled until the institution supplies and
+  approves the required external evidence and explicitly authorizes release.
