@@ -142,7 +142,7 @@ def run_backup(dry_run: bool = False) -> dict:
         # Authenticate the complete archive before any remote upload.
         digest, restored_bytes = decrypt_stream(encrypted, _DiscardWriter(), key)
         if digest != plaintext_sha256 or restored_bytes != plaintext_bytes:
-                raise RuntimeError("Local encrypted-backup authentication/checksum verification failed")
+            raise RuntimeError("Local encrypted-backup authentication/checksum verification failed")
         encrypted.seek(0, os.SEEK_END)
         encrypted_bytes = encrypted.tell()
         encrypted.seek(0)
