@@ -49,6 +49,9 @@ CLAMAV_ENABLED=true
 EOF
   chmod 600 .env.demo 2>/dev/null || true
 fi
+# Upgrade the image pin without replacing local secrets or demo passwords.
+awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-151c7ed0c182" } { print }' .env.demo > .env.demo.tmp
+mv .env.demo.tmp .env.demo
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
