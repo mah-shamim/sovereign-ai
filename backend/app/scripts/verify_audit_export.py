@@ -1,33 +1,65 @@
-"""Verify audit export hash chain and optional Ed25519 signature offline."""
+"""Independent, read-only verifier for portable signed audit exports."""
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from app.core.audit_export import verify_audit_export
 from app.core.audit_export_signature import verify_export_signature
 
+MAX_EXPORT_BYTES = 64 * 1024 * 1024
+MAX_KEYRING_BYTES = 1024 * 1024
 
-def main():
-    parser = argparse.ArgumentParser(description="Verify a Sovereign AI audit export offline")
-    parser.add_argument("file", type=Path)
-    parser.add_argument("--public-key-base64", help="Trusted Ed25519 public key (base64)")
-    parser.add_argument("--allow-unsigned", action="store_true", help="Permit legacy unsigned exports")
-    args = parser.parse_args()
-    payload = json.loads(args.file.read_text(encoding="utf-8"))
-    chain = verify_audit_export(payload)
-    if payload.get("signature"):
-        signature = (verify_export_signature(payload, args.public_key_base64)
-                     if args.public_key_base64 else
-                     {"valid": False, "status": "public_key_required"})
+
+def _read_json(path: str, maximum: int):
+    target = Path(path)
+    if target.is_symlink() or not target.is_file():
+        raise ValueError(f"Input must be a regular non-symlink file: {path}")
+    if target.stat().st_size > maximum:
+        raise ValueError(f"Input exceeds the {maximum}-byte safety limit: {path}")
+    with target.open("r", encoding="utf-8") as stream:
+        return json.load(stream)
+
+
+def verify_files(export_path: str, keyring_path: str) -> dict:
+    payload = _read_json(export_path, MAX_EXPORT_BYTES)
+    keyring = _read_json(keyring_path, MAX_KEYRING_BYTES)
+    if not isinstance(keyring, dict) or not keyring:
+        raise ValueError("Trusted keyring must be a non-empty JSON object")
+
+    signature = payload.get("signature") if isinstance(payload, dict) else None
+    key_id = signature.get("key_id") if isinstance(signature, dict) else None
+    if not isinstance(key_id, str) or not key_id:
+        signature_result = {"valid": False, "status": "missing_or_invalid_key_id"}
+    elif key_id not in keyring:
+        signature_result = {"valid": False, "status": "untrusted_key_id", "key_id": key_id}
+    elif not isinstance(keyring[key_id], str):
+        signature_result = {"valid": False, "status": "invalid_trusted_key", "key_id": key_id}
     else:
-        signature = {"valid": False, "status": "missing"}
-    result = {"chain": chain, "signature": signature}
-    print(json.dumps(result, indent=2, sort_keys=True))
-    chain_ok = chain["valid"] is True
-    signature_ok = signature["valid"] is True
-    unsigned_ok = args.allow_unsigned and signature["status"] == "missing"
-    raise SystemExit(0 if chain_ok and (signature_ok or unsigned_ok) else 2)
+        signature_result = verify_export_signature(payload, keyring[key_id])
+
+    chain_result = verify_audit_export(payload)
+    accepted = chain_result.get("valid") is True and signature_result.get("valid") is True
+    return {"accepted": accepted, "chain": chain_result, "signature": signature_result,
+            "trust_source": "external_keyring_file"}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Verify a signed tenant-scoped audit export using an external trusted keyring."
+    )
+    parser.add_argument("export", help="Path to the portable audit export JSON")
+    parser.add_argument("--trusted-keyring", required=True,
+                        help="Out-of-band JSON mapping key_id to base64 Ed25519 public key")
+    args = parser.parse_args(argv)
+    try:
+        report = verify_files(args.export, args.trusted_keyring)
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        print(json.dumps({"accepted": False, "status": "input_error", "error": str(exc)}))
+        return 2
+    print(json.dumps(report, ensure_ascii=False, sort_keys=True))
+    return 0 if report["accepted"] else 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
