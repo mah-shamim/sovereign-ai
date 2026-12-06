@@ -20,7 +20,7 @@ if (-not (Test-Path ".env.demo")) {
   $compliancePassword = New-HexSecret 16
   @"
 SOVEREIGN_ENV_FILE=.env.demo
-SOVEREIGN_AI_VERSION=sha-c89eb6b2cb56
+SOVEREIGN_AI_VERSION=sha-151c7ed0c182
 API_IMAGE=docker.io/mahshamim/sovereign-ai-api
 WEB_IMAGE=docker.io/mahshamim/sovereign-ai-web
 ENVIRONMENT=development
@@ -51,7 +51,8 @@ CLAMAV_ENABLED=true
   $rng.Dispose()
 }
 Write-Host "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
-docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up --build -d
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
 if ($LASTEXITCODE -ne 0) { throw "Docker Compose startup failed." }
 Write-Host "Waiting for the local model download and synthetic demo seed to finish..."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
