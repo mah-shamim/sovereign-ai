@@ -80,3 +80,38 @@ def test_uk_csv_parser_rejects_unexpected_header(tmp_path):
     path.write_text("id,name\n1,test\n", encoding="utf-8")
     with pytest.raises(OfficialSanctionsSourceError, match="uk_csv_required_columns_missing"):
         parse_uk_sanctions_csv(str(path))
+
+
+from app.services.official_sanctions_adapters import parse_ofac_sdn_xml, parse_canada_sanctions_xml
+
+
+def test_ofac_sdn_xml_parser_preserves_program_alias_identifier_and_entity_type(tmp_path):
+    path = tmp_path / "sdn.xml"
+    path.write_text("""<sdnList><sdnEntry><uid>123</uid><firstName>Jane</firstName>
+    <lastName>Doe</lastName><sdnType>Individual</sdnType><program>TEST</program>
+    <akaList><aka><lastName>J Doe</lastName></aka></akaList>
+    <idList><id><idType>Passport</idType><idNumber>P-123</idNumber><idCountry>BD</idCountry></id></idList>
+    </sdnEntry></sdnList>""", encoding="utf-8")
+    snapshot = parse_ofac_sdn_xml(str(path))
+    item = snapshot["entries"][0]
+    assert snapshot["source"] == "OFAC_SDN"
+    assert item["source_id"] == "123" and item["entity_type"] == "person"
+    assert item["programme"] == "TEST"
+    assert any(alias["value"] == "J Doe" for alias in item["names"])
+    assert item["identifiers"][0]["value"] == "P-123"
+
+
+def test_canada_xml_parser_preserves_designation_and_rejects_unknown_schema(tmp_path):
+    path = tmp_path / "canada.xml"
+    path.write_text("""<SanctionsList><Record><UniqueId>CA-1</UniqueId>
+    <Name>Example Organization</Name><Type>Entity</Type><Regulation>SEMA</Regulation>
+    <Alias>Example Org</Alias></Record></SanctionsList>""", encoding="utf-8")
+    snapshot = parse_canada_sanctions_xml(str(path))
+    item = snapshot["entries"][0]
+    assert item["source_id"] == "CA-1" and item["entity_type"] == "organization"
+    assert item["programme"] == "SEMA"
+    assert any(alias["value"] == "Example Org" for alias in item["names"])
+    bad = tmp_path / "bad.xml"
+    bad.write_text("<html><body>not sanctions</body></html>", encoding="utf-8")
+    with pytest.raises(OfficialSanctionsSourceError, match="unexpected_canada_xml_root"):
+        parse_canada_sanctions_xml(str(bad))

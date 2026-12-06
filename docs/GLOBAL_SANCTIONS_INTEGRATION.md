@@ -65,9 +65,9 @@ Use allowlisted publisher hosts, no user-supplied URLs, no arbitrary redirects, 
 
 ## Current limitations
 
-The repository now contains source-specific importers for OFAC Non-SDN Enhanced XML, UN Security Council Consolidated XML and UK Sanctions List CSV. It also contains the shared sanctions database, tenant-isolated screening API and normalized snapshot importer.
+The repository now contains source-specific importers for OFAC Non-SDN Enhanced XML, OFAC SDN XML, UN Security Council Consolidated XML, UK Sanctions List CSV and a conservative Canada XML adapter. OFAC SDN and Canada are enabled in the fixed-source fetch CLI; their live publisher schema compatibility must still be verified against current official downloads before production activation. It also contains the shared sanctions database, tenant-isolated screening API and normalized snapshot importer.
 
-Canada has an official XML endpoint identified but no dedicated parser yet. OFAC SDN, EU, Australia and Bangladesh still require source-specific adapters or verified feeds. Bangladesh source discovery must be confirmed with BFIU/regulatory authorities; OpenSanctions commercial use requires a suitable licence.
+EU, Australia and Bangladesh still require source-specific adapters or verified feeds. Canada XML parsing is intentionally marked schema-unverified until the live publisher document and official schema/field guide are checked; an unknown or changed root/record shape fails closed. Bangladesh source discovery must be confirmed with BFIU/regulatory authorities; OpenSanctions commercial use requires a suitable licence.
 
 No automated refresh scheduler, stale-feed alerting, publisher signature verification, calibrated entity-resolution model, or production activation is included. The source catalogue must not be interpreted as a statement that every listed jurisdiction has been imported. The screening endpoint explicitly reports the sources actually loaded and never claims a global no-match.
 

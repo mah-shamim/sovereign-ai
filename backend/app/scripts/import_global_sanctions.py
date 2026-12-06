@@ -39,6 +39,8 @@ def import_snapshot(path: str, source_id: str, database_url: str) -> dict:
     validation = snapshot.get("validation")
     if not isinstance(validation, dict) or validation.get("valid") is not True:
         raise ValueError("snapshot_must_be_validated")
+    if source_id == "CA_AUTONOMOUS" and validation.get("schema_verified") is not True:
+        raise ValueError("source_schema_not_verified")
     metadata = snapshot.get("metadata") or {}
     if not isinstance(metadata, dict):
         raise ValueError("snapshot_metadata_must_be_object")
