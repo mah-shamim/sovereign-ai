@@ -214,3 +214,59 @@ def test_eu_fsf_parser_rejects_wrong_namespace_and_duplicate_ids(tmp_path):
     </export>""", encoding="utf-8")
     with pytest.raises(OfficialSanctionsSourceError, match="duplicate_eu_record_identifier"):
         parse_eu_financial_sanctions_xml(str(duplicate))
+
+
+def _au_minimal_workbook(path, rows, headers=None):
+    from openpyxl import Workbook
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(headers or ["Reference", "Type", "Name of Individual or Entity",
+                             "Name Type", "Alias Strength", "Targeted Financial Sanction"])
+    for row in rows:
+        sheet.append(row)
+    workbook.save(path)
+
+
+def test_australia_xlsx_rejects_zip_bomb_compression_ratio(tmp_path):
+    import zipfile
+    path = tmp_path / "compressed.xlsx"
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr("xl/workbook.xml", "<workbook/>")
+        archive.writestr("xl/large.xml", "0" * 500_000)
+    with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_compression_ratio_exceeded"):
+        parse_australia_sanctions_xlsx(str(path))
+
+
+def test_australia_xlsx_rejects_duplicate_headers(tmp_path):
+    path = tmp_path / "duplicate-headers.xlsx"
+    _au_minimal_workbook(path, [["1000", "Person", "Jane Example", "Primary Name", "", "TRUE"]],
+                         ["Reference", "reference", "Type", "Name of Individual or Entity",
+                          "Name Type", "Alias Strength", "Targeted Financial Sanction"])
+    with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_duplicate_columns"):
+        parse_australia_sanctions_xlsx(str(path))
+
+
+def test_australia_xlsx_rejects_malformed_alias_reference_and_type_conflict(tmp_path):
+    malformed = tmp_path / "malformed-alias.xlsx"
+    _au_minimal_workbook(malformed, [
+        ["1000", "Person", "Jane Example", "Primary Name", "", "TRUE"],
+        ["bad-ref", "Person", "J Example", "Alias", "Weak", "TRUE"],
+    ])
+    with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_invalid_alias_reference"):
+        parse_australia_sanctions_xlsx(str(malformed))
+
+    conflict = tmp_path / "type-conflict.xlsx"
+    _au_minimal_workbook(conflict, [
+        ["1000", "Person", "Jane Example", "Primary Name", "", "TRUE"],
+        ["1000a", "Entity", "Jane Group", "Alias", "Weak", "TRUE"],
+    ])
+    with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_entity_type_conflict"):
+        parse_australia_sanctions_xlsx(str(conflict))
+
+
+def test_australia_xlsx_rejects_unknown_boolean_values(tmp_path):
+    path = tmp_path / "invalid-boolean.xlsx"
+    _au_minimal_workbook(path, [["1000", "Person", "Jane Example", "Primary Name", "", "MAYBE"]])
+    with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_invalid_boolean"):
+        parse_australia_sanctions_xlsx(str(path))

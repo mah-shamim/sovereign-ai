@@ -8,6 +8,7 @@ import csv
 import hashlib
 import hmac
 import json
+import zipfile
 from collections import OrderedDict
 from datetime import datetime
 from pathlib import Path
@@ -373,6 +374,43 @@ def _truthy_cell(value):
     return str(value or "").strip().casefold() in {"true", "yes", "y", "1"}
 
 
+def _validate_au_xlsx_container(path: str) -> None:
+    """Reject malformed or resource-exhausting XLSX ZIP containers before parsing."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            members = archive.infolist()
+            if not members or len(members) > 10_000:
+                raise OfficialSanctionsSourceError("au_xlsx_archive_member_count_invalid")
+            names = {item.filename for item in members}
+            if "[Content_Types].xml" not in names or "xl/workbook.xml" not in names:
+                raise OfficialSanctionsSourceError("au_xlsx_archive_structure_invalid")
+            total_uncompressed = 0
+            for item in members:
+                if item.flag_bits & 0x1:
+                    raise OfficialSanctionsSourceError("au_xlsx_encrypted_member_not_supported")
+                total_uncompressed += item.file_size
+                if total_uncompressed > 200 * 1024 * 1024:
+                    raise OfficialSanctionsSourceError("au_xlsx_uncompressed_size_limit_exceeded")
+                if item.file_size and (item.compress_size == 0 or
+                                       item.file_size / item.compress_size > 200):
+                    raise OfficialSanctionsSourceError("au_xlsx_compression_ratio_exceeded")
+    except OfficialSanctionsSourceError:
+        raise
+    except (OSError, zipfile.BadZipFile, ValueError) as exc:
+        raise OfficialSanctionsSourceError("au_xlsx_invalid_or_unsupported") from exc
+
+
+def _au_boolean_cell(value: str, column: str) -> bool:
+    normalized = str(value or "").strip().casefold()
+    if not normalized:
+        return False
+    if normalized in {"true", "yes", "y", "1"}:
+        return True
+    if normalized in {"false", "no", "n", "0"}:
+        return False
+    raise OfficialSanctionsSourceError(f"au_xlsx_invalid_boolean:{column}")
+
+
 def parse_australia_sanctions_xlsx(path: str) -> dict:
     """Parse the DFAT XLSX using the documented Consolidated List columns.
 
@@ -386,6 +424,7 @@ def parse_australia_sanctions_xlsx(path: str) -> dict:
     source = Path(path)
     if source.stat().st_size <= 0 or source.stat().st_size > MAX_SOURCE_BYTES:
         raise OfficialSanctionsSourceError("au_xlsx_size_invalid")
+    _validate_au_xlsx_container(str(source))
     try:
         workbook = load_workbook(filename=str(source), read_only=True, data_only=True,
                                  keep_links=False)
@@ -406,6 +445,9 @@ def parse_australia_sanctions_xlsx(path: str) -> dict:
                 break
         if header_row is None:
             raise OfficialSanctionsSourceError("au_xlsx_required_columns_missing")
+        nonempty_headers = [name for name in headers if name]
+        if len(nonempty_headers) != len(set(nonempty_headers)):
+            raise OfficialSanctionsSourceError("au_xlsx_duplicate_columns")
         indexes = {name: index for index, name in enumerate(headers) if name}
         grouped = OrderedDict()
         raw_row_count = 0
@@ -424,9 +466,22 @@ def parse_australia_sanctions_xlsx(path: str) -> dict:
             if not reference or not display_name:
                 continue
             name_type = row.get("name type", "").strip().casefold()
-            parent_ref = re.sub(r"[a-z]+$", "", reference, flags=re.IGNORECASE) if name_type == "alias" else reference
-            if not parent_ref:
-                raise OfficialSanctionsSourceError("au_xlsx_invalid_reference")
+            if name_type in {"primary name", "primary"}:
+                if not re.fullmatch(r"\d+", reference):
+                    raise OfficialSanctionsSourceError("au_xlsx_invalid_primary_reference")
+                parent_ref = reference
+            elif name_type == "alias":
+                match = re.fullmatch(r"(\d+)([a-z]+)", reference, flags=re.IGNORECASE)
+                if not match:
+                    raise OfficialSanctionsSourceError("au_xlsx_invalid_alias_reference")
+                parent_ref = match.group(1)
+            elif name_type in {"original script", "original_script"}:
+                match = re.fullmatch(r"(\d+)([a-z]*)", reference, flags=re.IGNORECASE)
+                if not match:
+                    raise OfficialSanctionsSourceError("au_xlsx_invalid_original_script_reference")
+                parent_ref = match.group(1)
+            else:
+                raise OfficialSanctionsSourceError("au_xlsx_unknown_name_type")
             entry = grouped.setdefault(parent_ref, {
                 "source_id": parent_ref, "primary_name": "", "entity_type": "other",
                 "names": [], "identifiers": [], "jurisdiction": "AU", "list_id": "AU_CONSOLIDATED",
@@ -438,12 +493,13 @@ def parse_australia_sanctions_xlsx(path: str) -> dict:
                 "payload": {"source_rows": []},
             })
             type_value = row.get("type", "").strip().casefold()
-            if type_value in {"person", "individual"}:
-                entry["entity_type"] = "person"
-            elif type_value == "vessel":
-                entry["entity_type"] = "vessel"
-            elif type_value == "entity":
-                entry["entity_type"] = "organization"
+            normalized_type = {"person": "person", "individual": "person",
+                               "entity": "organization", "vessel": "vessel"}.get(type_value)
+            if normalized_type is None:
+                raise OfficialSanctionsSourceError("au_xlsx_unknown_entity_type")
+            if entry["entity_type"] not in {"other", normalized_type}:
+                raise OfficialSanctionsSourceError("au_xlsx_entity_type_conflict")
+            entry["entity_type"] = normalized_type
             if name_type in {"primary name", "primary"} or not entry["primary_name"]:
                 if name_type in {"primary name", "primary"}:
                     entry["primary_name"] = display_name
@@ -471,7 +527,7 @@ def parse_australia_sanctions_xlsx(path: str) -> dict:
             for column, measure in (("targeted financial sanction", "targeted_financial_sanction"),
                                     ("travel ban", "travel_ban"), ("arms embargo", "arms_embargo"),
                                     ("maritime restriction", "maritime_restriction")):
-                if _truthy_cell(row.get(column)):
+                if _au_boolean_cell(row.get(column), column):
                     if measure not in entry["measures"]:
                         entry["measures"].append(measure)
             control_date = row.get("control date", "").strip()
