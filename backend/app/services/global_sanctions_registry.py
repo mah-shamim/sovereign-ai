@@ -40,7 +40,7 @@ SOURCES = (
     SanctionsSource("EU_FINANCIAL", "European Commission DG FISMA", "EU",
         "EU Consolidated Financial Sanctions List",
         "https://finance.ec.europa.eu/eu-and-world/sanctions-restrictive-measures/overview-sanctions-and-related-resources_en",
-        "https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content?token=dG9rZW4tMjAxNw",
+        "https://webgate.ec.europa.eu/fsd/fsf/public/files/xmlFullSanctionsList_1_1/content",
         "XML v1.1", "updated when necessary / Official Journal publication",
         "EU financial restrictive measures (principally asset freezes)",
         "schema_verification_required", "FSF is a financial-sanctions subset; Official Journal legal acts remain authoritative. XSD verification is required before activation."),
