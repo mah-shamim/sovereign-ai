@@ -41,7 +41,7 @@ services:
       WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-2}
     depends_on:
       db: {condition: service_healthy}
-      ollama: {condition: service_started}
+      ollama: {condition: service_healthy}
     restart: unless-stopped
   email-worker:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-263038c4c7f9}
