@@ -33,16 +33,10 @@ Open:
 - API health: http://localhost:8000/health
 - API explorer: http://localhost:8000/docs
 
-Login:
-- Email: `admin@sovereigndemo.local`
-- Password: `DemoOnly-SDB-2026!`
+The launcher generates unique random passwords for the admin and role-specific demo accounts,
+stores them only in the ignored local `.env.demo`, and prints them in the terminal. Use the
+printed password with the corresponding email address. Never commit or share `.env.demo`.
 
-Role-specific demo accounts (all passwords are local-only):
-- Risk analyst: `risk.analyst@sovereigndemo.local` / `DemoOnly-Risk-2026!`
-- Fraud analyst: `fraud.analyst@sovereigndemo.local` / `DemoOnly-Fraud-2026!`
-- Compliance officer: `compliance.officer@sovereigndemo.local` / `DemoOnly-Compliance-2026!`
-
-Use the separate analyst accounts to demonstrate permission boundaries and maker-checker review.
 
 The first startup downloads container images and the Ollama `qwen2.5:3b` model. This can take
 several minutes. The seed job waits for the API and model download, then inserts demo records
