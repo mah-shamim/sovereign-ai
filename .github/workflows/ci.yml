@@ -210,6 +210,11 @@ jobs:
         run: |
           cp .env.example .env
           docker compose config --quiet
+      - name: Validate one-command demo Compose overlay
+        run: |
+          cp .env.example .env.demo
+          echo "SOVEREIGN_ENV_FILE=.env.demo" >> .env.demo
+          docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo config --quiet
       - name: Build backend image
         run: docker build --pull -t sovereign-ai-api:ci ./backend
       - name: Build frontend production image
