@@ -42,7 +42,7 @@ def seed_demo() -> dict:
         for user_id, email, password, role_key in demo_users:
             existing = db.execute(text(
                 "SELECT id FROM users WHERE lower(email)=lower(:email) AND tenant_id=:tenant"
-            ), {"email": email, "tenant": TENANT}).scalar_one_or_none()
+            ), {"email": email, "tenant": tenant_id}).scalar_one_or_none()
             if existing:
                 continue
             role_id = db.execute(text(
@@ -52,11 +52,11 @@ def seed_demo() -> dict:
                 INSERT INTO users(id,email,password_hash,role,tenant_id,active)
                 VALUES (:id,:email,:password,:role,:tenant,true)
             """), {"id": user_id, "email": email, "password": hash_password(password),
-                   "role": role_key, "tenant": TENANT})
+                   "role": role_key, "tenant": tenant_id})
             db.execute(text("""
                 INSERT INTO user_roles(user_id,role_id,tenant_id)
                 VALUES (:user,:role,:tenant) ON CONFLICT DO NOTHING
-            """), {"user": user_id, "role": role_id, "tenant": TENANT})
+            """), {"user": user_id, "role": role_id, "tenant": tenant_id})
             users_created += 1
         counts["demo_users_created"] = users_created
 
@@ -95,7 +95,7 @@ def seed_demo() -> dict:
                 VALUES (:id,:tenant,:account,:ref,:amount,'BDT',:direction,:occurred,
                         :channel,:counterparty,CAST(:metadata AS jsonb),:actor)
                 ON CONFLICT (tenant_id,external_ref) DO NOTHING RETURNING id
-            """), {"id": tx_id, "tenant": TENANT, "account": account, "ref": ref,
+            """), {"id": tx_id, "tenant": tenant_id, "account": account, "ref": ref,
                    "amount": amount, "direction": direction, "occurred": now - timedelta(days=days_ago),
                    "channel": channel, "counterparty": f"SDB-COUNTERPARTY-{days_ago:04d}",
                    "metadata": json.dumps({"demo_marker": MARKER}), "actor": actor}).scalar_one_or_none()
@@ -115,7 +115,7 @@ def seed_demo() -> dict:
                   (id,tenant_id,case_type,subject_ref,severity,summary,evidence,created_by)
                 VALUES (:id,:tenant,:kind,:subject,:severity,:summary,CAST(:evidence AS jsonb),:actor)
                 ON CONFLICT (id) DO NOTHING RETURNING id
-            """), {"id": case_id, "tenant": TENANT, "kind": kind, "subject": subject,
+            """), {"id": case_id, "tenant": tenant_id, "kind": kind, "subject": subject,
                    "severity": severity, "summary": summary,
                    "evidence": json.dumps([{"type":"demo_note","marker":MARKER}]), "actor": actor}).scalar_one_or_none()
             inserted += int(result is not None)
@@ -137,7 +137,7 @@ def seed_demo() -> dict:
             VALUES ('demo-risk-001',:tenant,'transaction','SDB-TXN-2026-0004','transactional',
                     72.00,'high',CAST(:reasons AS jsonb),'demo-heuristic-0.1',:actor)
             ON CONFLICT (id) DO NOTHING RETURNING id
-        """), {"tenant": TENANT, "actor": actor,
+        """), {"tenant": tenant_id, "actor": actor,
                "reasons": json.dumps(["Synthetic large-value transaction", "Demo review required"])}).scalar_one_or_none()
         counts["risk_assessments_created"] = int(result is not None)
 
@@ -147,11 +147,11 @@ def seed_demo() -> dict:
             VALUES ('demo-fraud-001',:tenant,'SDB-TXN-2026-0004',72.00,
                     CAST(:reasons AS jsonb),:actor)
             ON CONFLICT (id) DO NOTHING RETURNING id
-        """), {"tenant": TENANT, "actor": actor,
+        """), {"tenant": tenant_id, "actor": actor,
                "reasons": json.dumps(["Synthetic pattern for analyst training", MARKER])}).scalar_one_or_none()
         counts["fraud_cases_created"] = int(result is not None)
 
-        audit_event("demo.synthetic_data.seeded", actor, TENANT,
+        audit_event("demo.synthetic_data.seeded", actor, tenant_id,
                     {"marker": MARKER, "counts": counts}, db=db)
     return {"tenant_id": tenant_id, "tenant_name": settings.bootstrap_tenant_name,
             "synthetic_only": True, "marker": MARKER, "counts": counts}
