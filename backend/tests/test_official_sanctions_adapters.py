@@ -115,3 +115,45 @@ def test_canada_xml_parser_preserves_designation_and_rejects_unknown_schema(tmp_
     bad.write_text("<html><body>not sanctions</body></html>", encoding="utf-8")
     with pytest.raises(OfficialSanctionsSourceError, match="unexpected_canada_xml_root"):
         parse_canada_sanctions_xml(str(bad))
+
+
+from app.services.official_sanctions_adapters import parse_australia_sanctions_xlsx
+
+
+def test_australia_xlsx_parser_groups_aliases_and_preserves_sanctions_measures(tmp_path):
+    from openpyxl import Workbook
+    path = tmp_path / "au.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Consolidated List"
+    sheet.append(["Reference", "Type", "Name of Individual or Entity", "Name Type", "Alias Strength",
+                  "Date of Birth", "Place of Birth", "Citizenship", "Address", "Additional Information",
+                  "Listing Information", "IMO Number", "Committees", "Control Date",
+                  "Instrument of Designation", "Targeted Financial Sanction", "Travel Ban",
+                  "Arms Embargo", "Maritime Restriction"])
+    sheet.append(["1000", "Person", "Jane Example", "Primary Name", "", "1980-01-02", "Dhaka",
+                  "Bangladesh", "Dhaka", "Additional", "Listing", "", "UNSC", "2026-11-27",
+                  "Instrument A", "TRUE", "TRUE", "FALSE", "FALSE"])
+    sheet.append(["1000a", "Person", "J Example", "Alias", "Weak", "", "", "", "", "", "", "",
+                  "UNSC", "2026-11-27", "", "TRUE", "TRUE", "FALSE", "FALSE"])
+    workbook.save(path)
+    snapshot = parse_australia_sanctions_xlsx(str(path))
+    entry = snapshot["entries"][0]
+    assert snapshot["source"] == "AU_CONSOLIDATED"
+    assert entry["source_id"] == "1000"
+    assert entry["primary_name"] == "Jane Example"
+    assert any(name["value"] == "J Example" and name["is_low_quality"] for name in entry["names"])
+    assert "targeted_financial_sanction" in entry["measures"]
+    assert entry["fields"]["instrument_of_designation"] == "Instrument A"
+    assert snapshot["validation"]["schema_verified"] is False
+
+
+def test_australia_xlsx_parser_fails_closed_on_unknown_headers(tmp_path):
+    from openpyxl import Workbook
+    path = tmp_path / "bad.xlsx"
+    workbook = Workbook()
+    workbook.active.append(["id", "name"])
+    workbook.active.append(["1", "not a sanctions record"])
+    workbook.save(path)
+    with pytest.raises(OfficialSanctionsSourceError, match="au_xlsx_required_columns_missing"):
+        parse_australia_sanctions_xlsx(str(path))
