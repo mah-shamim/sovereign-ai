@@ -16,6 +16,7 @@ concurrency:
 env:
   API_IMAGE: docker.io/mahshamim/sovereign-ai-api
   WEB_IMAGE: docker.io/mahshamim/sovereign-ai-web
+  BACKUP_IMAGE: docker.io/mahshamim/sovereign-ai-database-backup
 
 jobs:
   validate-and-scan:
@@ -27,6 +28,8 @@ jobs:
         run: docker build --pull --tag sovereign-ai-api:scan ./backend
       - name: Build web image
         run: docker build --pull --tag sovereign-ai-web:scan ./frontend
+      - name: Build PostgreSQL backup worker image
+        run: docker build --pull --file backend/Backup.Dockerfile --tag sovereign-ai-database-backup:scan ./backend
       - name: Scan API image
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -42,6 +45,16 @@ jobs:
         with:
           version: v0.76.2
           image-ref: sovereign-ai-web:scan
+          scan-type: image
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH
+      - name: Scan PostgreSQL backup worker image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          version: v0.76.2
+          image-ref: sovereign-ai-database-backup:scan
           scan-type: image
           format: table
           exit-code: "1"
@@ -101,3 +114,14 @@ jobs:
           tags: |
             ${{ env.WEB_IMAGE }}:latest
             ${{ env.WEB_IMAGE }}:${{ steps.meta.outputs.version }}
+      - name: Publish PostgreSQL backup worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Backup.Dockerfile
+          push: true
+          provenance: true
+          sbom: true
+          tags: |
+            ${{ env.BACKUP_IMAGE }}:latest
+            ${{ env.BACKUP_IMAGE }}:${{ steps.meta.outputs.version }}
