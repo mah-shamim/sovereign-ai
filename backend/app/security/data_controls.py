@@ -5,20 +5,31 @@ import hashlib
 import json
 import re
 
+# Deliberately conservative utility patterns. This is not a substitute for a
+# trained DLP classifier, document-level inspection, or human review.
+_BD_DIGITS = "0-9০-৯"
 _PATTERNS = (
-    (re.compile(r"(?i)\b(?:access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password)\s*[:=]\s*[^\s,;]+"), "[REDACTED_SECRET]"),
-    (re.compile(r"(?<!\d)\+?8801[3-9]\d{8}(?!\d)"), "[REDACTED_PHONE]"),
-    (re.compile(r"(?<!\d)\d{13,17}(?!\d)"), "[REDACTED_IDENTIFIER]"),
+    (re.compile(r"(?i)\b(?:access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password|api[_ -]?key|private[_ -]?key)\s*[:=]\s*[^\s,;]+"), "[REDACTED_SECRET]"),
+    (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"), "[REDACTED_BEARER_TOKEN]"),
+    (re.compile(rf"(?<![{_BD_DIGITS}])(?:\+?(?:880|৮৮০))?(?:0|০)?[1১][3-9৩-৯][{_BD_DIGITS}]{{8}}(?![{_BD_DIGITS}])"), "[REDACTED_PHONE]"),
+    (re.compile(rf"(?<![{_BD_DIGITS}])[{_BD_DIGITS}]{{13,17}}(?![{_BD_DIGITS}])"), "[REDACTED_IDENTIFIER]"),
     (re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"), "[REDACTED_EMAIL]"),
 )
 
+
 def redact_unstructured_text(value: str) -> str:
+    """Redact common secrets and identifiers in English/Bangla text.
+
+    Returns a transformed string; callers must not interpret this as proof that
+    all personal or confidential data has been detected.
+    """
     if not isinstance(value, str):
         raise TypeError("value must be text")
     output = value
     for pattern, replacement in _PATTERNS:
         output = pattern.sub(replacement, output)
     return output
+
 
 @dataclass(frozen=True)
 class LineageEvent:
@@ -30,30 +41,34 @@ class LineageEvent:
     previous_hash: str
     event_hash: str
 
+
 class LineageChain:
     """In-memory reference implementation; production requires durable WORM-backed storage."""
     def __init__(self):
         self._events: list[LineageEvent] = []
+
     def append(self, *, tenant_id: str, dataset_id: str, action: str, source_ref: str, actor_id: str) -> LineageEvent:
-        if not all((tenant_id,dataset_id,action,source_ref,actor_id)):
+        if not all((tenant_id, dataset_id, action, source_ref, actor_id)):
             raise ValueError("tenant, dataset, action, source and actor are required")
-        previous = self._events[-1].event_hash if self._events else "0"*64
-        body = {"tenant_id":tenant_id,"dataset_id":dataset_id,"action":action,
-            "source_ref":source_ref,"actor_id":actor_id,"previous_hash":previous}
-        digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(",",":")).encode()).hexdigest()
-        event = LineageEvent(tenant_id,dataset_id,action,source_ref,actor_id,previous,digest)
+        previous = self._events[-1].event_hash if self._events else "0" * 64
+        body = {"tenant_id": tenant_id, "dataset_id": dataset_id, "action": action,
+                "source_ref": source_ref, "actor_id": actor_id, "previous_hash": previous}
+        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        event = LineageEvent(tenant_id, dataset_id, action, source_ref, actor_id, previous, digest)
         self._events.append(event)
         return event
+
     def verify(self) -> bool:
-        previous = "0"*64
+        previous = "0" * 64
         for event in self._events:
-            body = {"tenant_id":event.tenant_id,"dataset_id":event.dataset_id,"action":event.action,
-                "source_ref":event.source_ref,"actor_id":event.actor_id,"previous_hash":previous}
-            digest = hashlib.sha256(json.dumps(body,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+            body = {"tenant_id": event.tenant_id, "dataset_id": event.dataset_id, "action": event.action,
+                    "source_ref": event.source_ref, "actor_id": event.actor_id, "previous_hash": previous}
+            digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
             if event.previous_hash != previous or event.event_hash != digest:
                 return False
             previous = event.event_hash
         return True
+
     @property
     def events(self) -> tuple[LineageEvent, ...]:
         return tuple(self._events)

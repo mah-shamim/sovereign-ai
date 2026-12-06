@@ -1,22 +1,52 @@
 import unittest
-from app.security.data_controls import redact_unstructured_text, LineageChain
+
+from app.security.data_controls import LineageChain, redact_unstructured_text
+
 
 class DataControlsTests(unittest.TestCase):
-    def test_redacts_sensitive_values(self):
-        text = "email ariful@example.com phone +8801712345678 password=abc123"
-        output = redact_unstructured_text(text)
-        self.assertNotIn("ariful@example.com", output)
-        self.assertNotIn("+8801712345678", output)
-        self.assertNotIn("abc123", output)
+    def test_redacts_sensitive_values_in_english(self):
+        value = "email ariful@example.com phone +8801712345678 password=abc123"
+        output = redact_unstructured_text(value)
+        for secret in ("ariful@example.com", "+8801712345678", "abc123"):
+            self.assertNotIn(secret, output)
+
+    def test_redacts_bangladesh_phone_in_bangla_digits(self):
+        value = "যোগাযোগ: ০১৭১২৩৪৫৬৭৮ অথবা +৮৮০১৭১২৩৪৫৬৭৮"
+        output = redact_unstructured_text(value)
+        self.assertNotIn("০১৭১২৩৪৫৬৭৮", output)
+        self.assertNotIn("+৮৮০১৭১২৩৪৫৬৭৮", output)
+        self.assertEqual(output.count("[REDACTED_PHONE]"), 2)
+
+    def test_redacts_bearer_and_api_credentials(self):
+        value = "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secretvalue api_key=sk_test_123456"
+        output = redact_unstructured_text(value)
+        self.assertNotIn("eyJhbGciOiJIUzI1NiJ9.secretvalue", output)
+        self.assertNotIn("sk_test_123456", output)
+
+    def test_redacts_long_identifiers_written_with_bangla_digits(self):
+        value = "NID নম্বর ১২৩৪৫৬৭৮৯০১২৩৪৫"
+        output = redact_unstructured_text(value)
+        self.assertNotIn("১২৩৪৫৬৭৮৯০১২৩৪৫", output)
+
+    def test_does_not_redact_short_numbers_or_non_sensitive_text(self):
+        value = "Account suffix 12345; branch code 012; hello@example"
+        self.assertEqual(redact_unstructured_text(value), value)
+
+    def test_rejects_non_text_input(self):
+        with self.assertRaises(TypeError):
+            redact_unstructured_text(None)
+
     def test_lineage_chain_verifies(self):
         chain = LineageChain()
-        chain.append(tenant_id="t1",dataset_id="d1",action="ingest",source_ref="sha256:abc",actor_id="u1")
-        chain.append(tenant_id="t1",dataset_id="d1",action="classify",source_ref="sha256:def",actor_id="u2")
+        chain.append(tenant_id="t1", dataset_id="d1", action="ingest", source_ref="sha256:abc", actor_id="u1")
+        chain.append(tenant_id="t1", dataset_id="d1", action="classify", source_ref="sha256:def", actor_id="u2")
         self.assertTrue(chain.verify())
-        self.assertEqual(chain.events[1].previous_hash,chain.events[0].event_hash)
+        self.assertEqual(chain.events[1].previous_hash, chain.events[0].event_hash)
+
     def test_lineage_requires_actor(self):
         with self.assertRaises(ValueError):
-            LineageChain().append(tenant_id="t",dataset_id="d",action="ingest",source_ref="x",actor_id="")
+            LineageChain().append(tenant_id="t", dataset_id="d", action="ingest", source_ref="x", actor_id="")
+
 
 if __name__ == "__main__":
     unittest.main()
