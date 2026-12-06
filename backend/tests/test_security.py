@@ -283,6 +283,7 @@ def test_production_bootstrap_rejects_demo_tenant_and_identity():
         "BOOTSTRAP_TENANT_ID": "demo-bank",
         "BOOTSTRAP_TENANT_NAME": "Demo Financial Institution",
         "BOOTSTRAP_ADMIN_EMAIL": "admin@example.local",
+        "BOOTSTRAP_ADMIN_PASSWORD": "production-only-unique-password-123",
     })
 
     cases = [
