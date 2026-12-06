@@ -4,10 +4,13 @@ import json
 import hashlib
 import secrets
 from urllib.parse import urlencode
+import os
+import time
 
 import pyotp
 from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -19,6 +22,7 @@ from app.core.security import (
 from app.core.audit import audit_event
 from app.core.audit_verify import verify_audit_rows
 from app.core.audit_export_signature import sign_audit_export
+from app.core.http_metrics import http_metrics
 from app.core.login_guard import is_login_limited, record_login_failure, clear_login_failures
 from app.core.password_reset import (
     request_keys, completion_key, record_attempts,
@@ -45,6 +49,35 @@ app.add_middleware(
     CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+
+@app.middleware("http")
+async def collect_http_metrics(request: Request, call_next):
+    started = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        if request.url.path != "/metrics":
+            route = request.scope.get("route")
+            # Never use the raw URL as a metric label.
+            route_template = getattr(route, "path", None) or "__unmatched__"
+            http_metrics.observe(
+                request.method, route_template, status_code,
+                time.perf_counter() - started,
+            )
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics_endpoint(request: Request):
+    expected = os.getenv("METRICS_BEARER_TOKEN", "").strip()
+    if not expected:
+        raise HTTPException(404, "Not found")
+    supplied = request.headers.get("authorization", "")
+    if not secrets.compare_digest(supplied, "Bearer " + expected):
+        raise HTTPException(401, "Unauthorized", headers={"WWW-Authenticate": "Bearer"})
+    return PlainTextResponse(http_metrics.render(), media_type="text/plain; version=0.0.4; charset=utf-8")
 
 @app.on_event("startup")
 def startup():
