@@ -53,6 +53,13 @@ echo "Starting Sovereign Demo Bank. Initial image/model downloads may take sever
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up --build -d
 echo "Waiting for the local model download and synthetic demo seed to finish..."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
+SEED_ID="$(docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo ps --all -q demo-seed)"
+SEED_EXIT="$(docker inspect --format '{{.State.ExitCode}}' "$SEED_ID")"
+if [ "$SEED_EXIT" -ne 0 ]; then
+  docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo logs demo-seed
+  echo "Synthetic demo data seeding failed." >&2
+  exit 1
+fi
 echo ""
 echo "Frontend: http://localhost:3000"
 echo "API docs: http://localhost:8000/docs"
