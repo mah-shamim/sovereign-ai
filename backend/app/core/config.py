@@ -115,3 +115,32 @@ if settings.environment == "production":
             raise ValueError()
     except Exception:
         raise RuntimeError("Production requires QUARANTINE_ENCRYPTION_KEY (base64-encoded 32-byte key).")
+
+
+
+def validate_production_quarantine_storage(environ=None) -> bool:
+    """Fail closed unless production quarantine has isolated, TLS-protected S3 targets."""
+    env = os.environ if environ is None else environ
+    backend = env.get("QUARANTINE_STORAGE_BACKEND", "filesystem").strip().lower()
+    if backend != "s3":
+        raise RuntimeError("Production requires QUARANTINE_STORAGE_BACKEND=s3; filesystem quarantine is not a durable backup target.")
+    if env.get("QUARANTINE_S3_VERIFY_TLS", "true").strip().lower() not in {"1", "true", "yes"}:
+        raise RuntimeError("Production S3 quarantine requires QUARANTINE_S3_VERIFY_TLS=true.")
+    endpoint = env.get("QUARANTINE_S3_ENDPOINT_URL", "").strip()
+    if endpoint and not endpoint.startswith("https://"):
+        raise RuntimeError("Production QUARANTINE_S3_ENDPOINT_URL must use HTTPS.")
+    for name in ("QUARANTINE_S3_BUCKET", "QUARANTINE_S3_ACCESS_KEY", "QUARANTINE_S3_SECRET_KEY"):
+        if not env.get(name, "").strip():
+            raise RuntimeError(f"Production requires {name}.")
+    primary = env["QUARANTINE_S3_BUCKET"].strip()
+    backup = env.get("QUARANTINE_S3_BACKUP_BUCKET", "").strip()
+    restore = env.get("QUARANTINE_S3_RESTORE_TEST_BUCKET", "").strip()
+    if not backup or not restore:
+        raise RuntimeError("Production requires distinct QUARANTINE_S3_BACKUP_BUCKET and QUARANTINE_S3_RESTORE_TEST_BUCKET targets.")
+    if len({primary, backup, restore}) != 3:
+        raise RuntimeError("Primary, backup and isolated restore-test S3 buckets must all be different.")
+    return True
+
+
+if settings.environment == "production":
+    validate_production_quarantine_storage()

@@ -321,3 +321,16 @@ institutional acceptance gates:
   based solely on AI or sanctions potential matches.
 - Production deployment remains disabled until the institution supplies and
   approves the required external evidence and explicitly authorizes release.
+
+
+## Red Team follow-up — production quarantine storage gate
+
+The production configuration now fails closed unless quarantine evidence storage is
+configured for S3 with TLS verification enabled. It requires non-empty primary,
+backup, and isolated restore-test bucket names, and rejects any bucket aliasing.
+An optional S3-compatible endpoint must use HTTPS. This gate does not create
+buckets, configure IAM/Object Lock/replication, schedule backups, or prove restore
+success; operators must provision and independently verify those controls.
+
+Automated tests cover filesystem rejection, disabled TLS, insecure endpoints,
+missing bucket targets, bucket aliasing, and the AWS-managed endpoint case.
