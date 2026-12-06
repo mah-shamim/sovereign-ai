@@ -267,3 +267,41 @@ def test_mfa_keyring_rejects_invalid_active_key(monkeypatch):
     with pytest.raises(HTTPException) as exc:
         security.encrypt_mfa_secret("secret")
     assert exc.value.status_code == 503
+
+
+def test_production_bootstrap_rejects_demo_tenant_and_identity():
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend_dir = Path(__file__).resolve().parents[1]
+    base = os.environ.copy()
+    base.update({
+        "ENVIRONMENT": "production",
+        "JWT_SECRET": "p" * 48,
+        "BOOTSTRAP_TENANT_ID": "demo-bank",
+        "BOOTSTRAP_TENANT_NAME": "Demo Financial Institution",
+        "BOOTSTRAP_ADMIN_EMAIL": "admin@example.local",
+        "BOOTSTRAP_ADMIN_PASSWORD": "production-only-unique-password-123",
+    })
+
+    cases = [
+        ("BOOTSTRAP_TENANT_ID", "demo-bank", "BOOTSTRAP_TENANT_ID"),
+        ("BOOTSTRAP_TENANT_NAME", "Demo Financial Institution", "BOOTSTRAP_TENANT_NAME"),
+        ("BOOTSTRAP_ADMIN_EMAIL", "admin@example.local", "BOOTSTRAP_ADMIN_EMAIL"),
+    ]
+    for variable, value, expected in cases:
+        env = base.copy()
+        env.update({
+            "BOOTSTRAP_TENANT_ID": "institution-01",
+            "BOOTSTRAP_TENANT_NAME": "Example Bank",
+            "BOOTSTRAP_ADMIN_EMAIL": "bootstrap@example.com",
+        })
+        env[variable] = value
+        result = subprocess.run(
+            [sys.executable, "-c", "import app.core.config"],
+            cwd=backend_dir, env=env, capture_output=True, text=True, check=False,
+        )
+        assert result.returncode != 0
+        assert expected in result.stderr

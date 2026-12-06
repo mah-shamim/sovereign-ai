@@ -60,7 +60,7 @@ if settings.environment == "production":
         raise RuntimeError("Production requires a unique BOOTSTRAP_TENANT_ID (not demo-bank, max 64 characters).")
     if not settings.bootstrap_tenant_name.strip() or len(settings.bootstrap_tenant_name) > 200 or settings.bootstrap_tenant_name == "Demo Financial Institution":
         raise RuntimeError("Production requires a real BOOTSTRAP_TENANT_NAME (max 200 characters).")
-    if settings.bootstrap_admin_email.endswith(".example.local"):
+    if settings.bootstrap_admin_email.strip().lower().endswith("@example.local"):
         raise RuntimeError("Production requires a real BOOTSTRAP_ADMIN_EMAIL address.")
     if len(settings.bootstrap_admin_password) < 16 or settings.bootstrap_admin_password == "ChangeThis-Immediately-123!":
         raise RuntimeError("Production requires a unique BOOTSTRAP_ADMIN_PASSWORD (16+ characters).")

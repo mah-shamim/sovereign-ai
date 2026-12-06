@@ -156,3 +156,23 @@ Do not merge or deploy until the branch CI is green and the PR diff is reviewed.
 
 ## Release decision
 P0–P4 remain **in progress**. A merged PR or green CI proves only the code and checks exercised by that workflow. External certification, legal review, operational resilience and institution-specific acceptance cannot be marked complete from repository evidence alone. No production deployment is authorized by this document.
+
+
+## Latest red-team increments (2026-12-06)
+
+The following follow-up changes landed after the original roadmap branch:
+
+- PR #47 fixed the JSONL attempt-ledger record delimiter regression.
+- PR #48 merged the current P0–P4 acceptance gates and clarified external evidence required for release.
+- PR #49 replaced hard-coded production demo-bank bootstrap with configured BOOTSTRAP_TENANT_ID and BOOTSTRAP_TENANT_NAME; production configuration rejects demo tenant/name and the example-local bootstrap email. The bootstrap user and role assignment use the configured tenant.
+- PR #50 adds regression tests for the production bootstrap guard and documents the production environment variables (pending CI/merge at the time this change was authored).
+
+These are incremental controls, not a declaration that P0–P4 are complete. In particular:
+- A configured application key ring is not equivalent to KMS/HSM custody, dual control, external key rotation drills or recovery validation.
+- A signed SIEM outbox is not equivalent to independently verified WORM retention or an institution-operated SIEM acceptance test.
+- Passing CI is not a penetration test, threat-model signoff, regulatory approval, DR exercise, or institution acceptance.
+- Banking, compliance and risk workflows remain integration foundations until tested against approved institution sandbox systems and representative datasets.
+- AI risk outputs remain decision support only until independent model validation, calibration, fairness/drift evaluation and approved human decision policies are evidenced.
+- P4 requires reproducible app/database/object-store restore, load/chaos evidence, SLO alerting, security review and explicit release authorization.
+
+**Release decision:** not production approved. No production deployment is authorized by these repository changes.
