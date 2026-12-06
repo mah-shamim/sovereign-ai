@@ -53,6 +53,9 @@ CLAMAV_ENABLED=true
 Write-Host "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up --build -d
 if ($LASTEXITCODE -ne 0) { throw "Docker Compose startup failed." }
+Write-Host "Waiting for the local model download and synthetic demo seed to finish..."
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
+if ($LASTEXITCODE -ne 0) { throw "Demo data seeding failed." }
 Write-Host ""
 Write-Host "Frontend: http://localhost:3000"
 Write-Host "API docs: http://localhost:8000/docs"
