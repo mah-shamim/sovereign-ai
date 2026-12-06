@@ -44,7 +44,7 @@ Review the counts, then run the explicit write mode:
 python -m app.scripts.rotate_mfa_keys --apply
 ```
 
-The script re-encrypts existing MFA and pending MFA secrets per tenant and writes an audit event. Re-run dry-run until `legacy_remaining` is zero. Keep prior key IDs available until no ciphertext references them, and retain a tested database backup before retiring any key. This is an operator-run procedure; it does not automatically rotate secrets or remove old keys.
+The script re-encrypts existing MFA and pending MFA secrets per tenant and writes an audit event. Dry-run validates decryptability without changing the database and reports `legacy_v1_remaining_before_rotation`, `non_active_v2_remaining_before_rotation`, and counts grouped by `old_key_ids_remaining_before_rotation`. In apply mode, the counts describe the state before that run; run dry-run again afterward and require both remaining counts to be zero before retiring any old key. Keep every prior key configured until no ciphertext references it, and retain a tested database backup before retiring any key. This is an operator-run procedure; it does not automatically rotate secrets or remove old keys.
 
 
 ## Password recovery
