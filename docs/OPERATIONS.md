@@ -93,13 +93,13 @@ The backup worker image also contains an operator-run restore verifier. It downl
 one selected encrypted object, authenticates the complete AES-256-GCM archive
 before starting pg_restore, then decrypts directly into pg_restore over stdin.
 No plaintext archive is written to disk. The target database must be a separately
-provisioned empty database whose name ends in _restore_test. The tool never drops
+provisioned empty database on a different PostgreSQL host whose name ends in _restore_test. The tool never drops
 or cleans the target; conflicting objects cause pg_restore to fail. It then checks
 that at least one user table exists and reports the plaintext SHA-256, byte count,
 and user-table count.
 
 Provision an isolated PostgreSQL 16 instance and empty database, with network
-access only from the operator's backup container. Use a dedicated restore role
+access only from the operator's backup container. The verifier compares the target host against the configured source DATABASE_URL and rejects the same host. Use a dedicated restore role
 with only the permissions needed to create and populate objects in that test
 database. Do not point this at production or the live demo database.
 
