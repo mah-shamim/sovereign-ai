@@ -420,6 +420,7 @@ def test_synthetic_demo_seed_is_idempotent_and_tenant_scoped(monkeypatch):
         environment="development",
         bootstrap_tenant_id=tenant,
         bootstrap_admin_email=admin_email,
+        bootstrap_tenant_name="Sovereign Demo Bank (Synthetic)",
     ))
     monkeypatch.setenv("DEMO_RISK_PASSWORD", "integration-risk-demo-password")
     monkeypatch.setenv("DEMO_FRAUD_PASSWORD", "integration-fraud-demo-password")
