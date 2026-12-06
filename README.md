@@ -15,6 +15,14 @@ Docker-first bilingual (English/Bangla) financial AI platform foundation built w
 - Encrypted quarantine storage, retention/legal-hold controls, encrypted email outbox and operational scripts.
 - Docker Compose, CI/CD, backend unit/integration tests, Nuxt production build, browser smoke tests and image vulnerability scanning.
 
+## One-command fictional institution demo
+
+For a fully synthetic showcase using Docker Desktop, run **`./demo.ps1`** in Windows PowerShell
+or **`sh ./demo.sh`** on macOS/Linux. The launcher creates local random secrets, starts the
+Compose stack, downloads the local Ollama model and seeds the fictional Sovereign Demo Bank.
+Demo credentials, reset steps and workflow details are in [docs/DEMO.md](docs/DEMO.md).
+This demo is isolated from real banks, customers, payment rails and sanctions subjects.
+
 ## Quick start — source build
 
 1. Install Docker Engine/Desktop and Docker Compose.
