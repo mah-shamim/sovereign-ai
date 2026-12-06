@@ -7,7 +7,7 @@ from app.services.official_sanctions_adapters import fetch_official_snapshot
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", required=True, choices=["UN_SC_CONSOLIDATED", "UK_SANCTIONS"])
+    parser.add_argument("--source", required=True, choices=["UN_SC_CONSOLIDATED", "UK_SANCTIONS", "OFAC_SDN", "CA_AUTONOMOUS"])
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     print(json.dumps(fetch_official_snapshot(args.source, args.output), indent=2))
