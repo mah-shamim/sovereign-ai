@@ -48,7 +48,7 @@ class DataControlsTests(unittest.TestCase):
     def test_redacts_long_identifiers_written_with_bangla_digits(self):
         value = "NID নম্বর ১২৩৪৫৬৭৮৯০১২৩৪৫"
         output = redact_unstructured_text(value)
-        self.assertNotIn("১২৩৪৫৬৭৮৯০১২۳৪৫", output)
+        self.assertNotIn("১২৩৪৫৬৭৮৯০১২৩৪৫", output)
 
     def test_does_not_redact_short_numbers_or_non_sensitive_text(self):
         value = "Account suffix 12345; branch code 012; hello@example"
