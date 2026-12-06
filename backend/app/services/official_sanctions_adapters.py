@@ -10,7 +10,7 @@ import hmac
 import json
 import zipfile
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -772,6 +772,7 @@ def fetch_official_snapshot(source_id: str, output_path: str, eu_xsd_path: str |
     snapshot_temp = output.with_suffix(output.suffix + ".snapshot.tmp")
     digest = hashlib.sha256()
     total = 0
+    response_provenance = {}
     try:
         with httpx.stream("GET", url, timeout=TIMEOUT, follow_redirects=True,
                           headers={"User-Agent": "SovereignAI-SanctionsImporter/1.0"}) as response:
@@ -780,6 +781,14 @@ def fetch_official_snapshot(source_id: str, output_path: str, eu_xsd_path: str |
                 raise OfficialSanctionsSourceError("publisher_redirect_host_not_allowed")
             if "text/html" in response.headers.get("content-type", "").lower():
                 raise OfficialSanctionsSourceError("publisher_returned_html")
+            response_provenance = {
+                "requested_url": url,
+                "final_url": str(response.url),
+                "content_type": response.headers.get("content-type", ""),
+                "content_length_header": response.headers.get("content-length", ""),
+                "etag": response.headers.get("etag", ""),
+                "last_modified": response.headers.get("last-modified", ""),
+            }
             with temp.open("wb") as stream:
                 for chunk in response.iter_bytes(64 * 1024):
                     total += len(chunk)
@@ -792,6 +801,11 @@ def fetch_official_snapshot(source_id: str, output_path: str, eu_xsd_path: str |
         snapshot = (parser(str(temp), xsd_path=eu_xsd_path, xsd_sha256=eu_xsd_sha256)
                     if source_id == "EU_FINANCIAL" else parser(str(temp)))
         snapshot["metadata"]["payload_sha256"] = digest.hexdigest()
+        snapshot["metadata"]["retrieval"] = {
+            **response_provenance,
+            "downloaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "payload_size_bytes": total,
+        }
         snapshot_temp.write_text(json.dumps(snapshot, ensure_ascii=False, sort_keys=True), encoding="utf-8")
         snapshot_temp.replace(output)
         temp.unlink(missing_ok=True)
