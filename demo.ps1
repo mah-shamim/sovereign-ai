@@ -51,7 +51,12 @@ CLAMAV_ENABLED=true
   $rng.Dispose()
 }
 $envContent = Get-Content ".env.demo"
-$envContent = $envContent -replace '^SOVEREIGN_AI_VERSION=.*
+if ($envContent | Where-Object { $_ -like 'SOVEREIGN_AI_VERSION=*' }) {
+  $envContent = $envContent -replace '^SOVEREIGN_AI_VERSION=.*', 'SOVEREIGN_AI_VERSION=sha-151c7ed0c182'
+} else {
+  $envContent += 'SOVEREIGN_AI_VERSION=sha-151c7ed0c182'
+}
+Set-Content -Encoding ascii ".env.demo" $envContent
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
 if ($LASTEXITCODE -ne 0) { throw "Pulling the pinned Docker images failed." }
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
