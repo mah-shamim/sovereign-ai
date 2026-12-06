@@ -406,3 +406,56 @@ def test_global_sanctions_reference_data_is_shared_readonly_and_history_is_tenan
     with db_session("rls-a") as db:
         assert db.execute(text("SELECT count(*) FROM sanctions_screening_queries WHERE id=:id"),
                           {"id": screening_id}).scalar_one() == 1
+
+
+def test_synthetic_demo_seed_is_idempotent_and_tenant_scoped(monkeypatch):
+    import os
+    from types import SimpleNamespace
+    from app.core.security import hash_password
+    from app.scripts import seed_demo
+
+    tenant = "sovereign-demo-bank"
+    admin_email = "admin@sovereigndemo.local"
+    monkeypatch.setattr(seed_demo, "settings", SimpleNamespace(
+        environment="development",
+        bootstrap_tenant_id=tenant,
+        bootstrap_admin_email=admin_email,
+    ))
+    monkeypatch.setenv("DEMO_RISK_PASSWORD", "integration-risk-demo-password")
+    monkeypatch.setenv("DEMO_FRAUD_PASSWORD", "integration-fraud-demo-password")
+    monkeypatch.setenv("DEMO_COMPLIANCE_PASSWORD", "integration-compliance-demo-password")
+
+    with db_session() as db:
+        db.execute(text("""
+            INSERT INTO tenants(id,name) VALUES (:tenant,'Sovereign Demo Bank (Synthetic)')
+            ON CONFLICT (id) DO NOTHING
+        """), {"tenant": tenant})
+    with db_session(tenant) as db:
+        role_id = db.execute(text(
+            "SELECT id FROM roles WHERE role_key='platform_admin' AND tenant_id IS NULL"
+        )).scalar_one()
+        db.execute(text("""
+            INSERT INTO users(id,email,password_hash,role,tenant_id,active)
+            VALUES ('demo-seed-admin',:email,:password,'platform_admin',:tenant,true)
+            ON CONFLICT DO NOTHING
+        """), {"email": admin_email, "password": hash_password("integration-admin-demo-password"),
+               "tenant": tenant})
+        db.execute(text("""
+            INSERT INTO user_roles(user_id,role_id,tenant_id)
+            VALUES ('demo-seed-admin',:role,:tenant) ON CONFLICT DO NOTHING
+        """), {"role": role_id, "tenant": tenant})
+
+    first = seed_demo.seed_demo()
+    second = seed_demo.seed_demo()
+    assert first["synthetic_only"] is True
+    assert first["marker"] == "SYNTHETIC_DEMO_ONLY"
+    assert second["counts"]["accounts_created"] == 0
+    assert second["counts"]["transactions_created"] == 0
+    with db_session(tenant) as db:
+        assert db.execute(text("SELECT count(*) FROM banking_accounts")).scalar_one() == 3
+        assert db.execute(text("SELECT count(*) FROM banking_transactions")).scalar_one() == 6
+        assert db.execute(text("SELECT count(*) FROM compliance_cases")).scalar_one() == 2
+        assert db.execute(text("SELECT count(*) FROM support_tickets")).scalar_one() == 1
+        assert db.execute(text("SELECT count(*) FROM risk_assessments")).scalar_one() == 1
+        assert db.execute(text("SELECT count(*) FROM fraud_cases")).scalar_one() == 1
+        assert db.execute(text("SELECT count(*) FROM users WHERE email LIKE '%@sovereigndemo.local'")).scalar_one() == 4
