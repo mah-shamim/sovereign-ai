@@ -17,7 +17,7 @@ Sanctions are jurisdiction-specific. A consolidated name match is a screening le
 | UK_SANCTIONS | UK | UK Sanctions List | CSV/XML/ODS/ODT/PDF | CSV adapter based on official format guide; importer CLI available |
 | CA_AUTONOMOUS | Canada | Global Affairs Canada autonomous list | XML/PDF | Conservative parser; schema verification required before import |
 | AU_CONSOLIDATED | Australia | DFAT Consolidated List | XLSX | Documented-column parser + fixture tests; live workbook verification required |
-| BD_BFIU_DESIGNATIONS | Bangladesh | BFIU official notices/designations | Notices/circulars | Discovery required; no stable public machine-readable feed verified |
+| BD_BFIU_DESIGNATIONS | Bangladesh | BFIU / competent domestic designation authorities | Official notices/schedules; format and access not verified | Discovery-only; no public stable machine-readable domestic designation feed verified; no importer |
 | OPENSANCTIONS_GLOBAL | Global aggregator | OpenSanctions Consolidated Sanctions | JSON/CSV | Licence required for commercial use; optional, never primary law |
 
 OpenSanctions reports 94 source datasets in its global collection, but business use requires a suitable licence. Preserve original publisher/source identifiers and URLs. Do not treat an aggregator match score as a legal determination.
@@ -30,7 +30,7 @@ OpenSanctions reports 94 source datasets in its global collection, but business 
 4. Since 2026-01-28 the UK Sanctions List is the only current UK designation source. The old OFSI Consolidated List is retired and must not be polled as a current feed.
 5. Canada's consolidated list is an administrative reference; the applicable regulation is authoritative.
 6. Australia's list covers Australian sanctions law, not all other countries' lists.
-7. Bangladesh source discovery must be confirmed with BFIU/Bangladesh law and regulatory counsel before a machine feed is implemented.
+7. Bangladesh domestic designations require confirmation from BFIU / Bangladesh Bank and the legally competent focal authority. Public BFIU circular and guidance pages are regulatory materials, not a verified normalized designation feed. See [Bangladesh sanctions-source discovery](BANGLADESH_SANCTIONS_SOURCE_RESEARCH.md).
 8. Third-party aggregator records are supplementary. Preserve provenance, licensing metadata, source timestamps and delisting/revocation history.
 
 ## Normalized record contract (target)
@@ -67,7 +67,7 @@ Use allowlisted publisher hosts, no user-supplied URLs, no arbitrary redirects, 
 
 The repository now contains source-specific parsers for OFAC Non-SDN Enhanced XML, OFAC SDN XML, UN Security Council Consolidated XML, UK Sanctions List CSV, Canada XML, Australia DFAT XLSX and EU Financial Sanctions Files XML v1.1. The EU parser preserves logical IDs, EU reference numbers, aliases/strength, subject type, identifiers, addresses, birth data, citizenship, contact information and Official Journal regulation references. EU FSF import is intentionally blocked until the current publisher XSD is independently obtained and validated. The fixed-source fetch CLI supports EU_FINANCIAL. The shared sanctions database, tenant-isolated screening API and normalized snapshot importer remain in place.
 
-EU FSF, Canada XML and Australia XLSX parsers are intentionally marked schema-unverified until current publisher XSD/workbook schemas are independently checked; unknown or changed layouts fail closed and their importers refuse activation. EU FSF is a financial-sanctions list (principally asset freezes), not the complete EU restrictive-measures universe; relevant Official Journal legal acts remain authoritative and may include measures not represented in FSF. The first EU name is retained as a display primary only; the source does not label it as legally primary. Bangladesh source discovery must be confirmed with BFIU/regulatory authorities; OpenSanctions commercial use requires a suitable licence.
+EU FSF, Canada XML and Australia XLSX parsers are intentionally marked schema-unverified until current publisher XSD/workbook schemas are independently checked; unknown or changed layouts fail closed and their importers refuse activation. EU FSF is a financial-sanctions list (principally asset freezes), not the complete EU restrictive-measures universe; relevant Official Journal legal acts remain authoritative and may include measures not represented in FSF. The first EU name is retained as a display primary only; the source does not label it as legally primary. Bangladesh is discovery-only: the reviewed public BFIU pages expose circulars, guidance and general downloads, but no stable public machine-readable domestic designation feed or schema was verified. The detailed evidence and acceptance gates are documented in [BANGLADESH_SANCTIONS_SOURCE_RESEARCH.md](BANGLADESH_SANCTIONS_SOURCE_RESEARCH.md). OpenSanctions commercial use requires a suitable licence.
 
 No automated refresh scheduler, stale-feed alerting, publisher signature verification, calibrated entity-resolution model, or production activation is included. The source catalogue must not be interpreted as a statement that every listed jurisdiction has been imported. The screening endpoint explicitly reports the sources actually loaded and never claims a global no-match.
 
@@ -83,6 +83,9 @@ No automated refresh scheduler, stale-feed alerting, publisher signature verific
 - Canada Consolidated Autonomous Sanctions List: https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng
 - Australia Consolidated List: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list
 - Australia Consolidated List field guide: https://www.dfat.gov.au/international-relations/security/sanctions/consolidated-list/guide-australias-consolidated-list
+- BFIU official circular archive: https://bfiu.org.bd/index.php/legislation/circular
+- BFIU guidance index: https://bfiu.org.bd/index.php/legislation/guidanceNote
+- Bangladesh Bank / BFIU guideline on implementation of UNSC resolutions: https://www.bb.org.bd/aboutus/regulationguideline/aml/mofa_bfiu_guideline.pdf
 - OpenSanctions dataset and licensing: https://www.opensanctions.org/datasets/sanctions/
 
 
