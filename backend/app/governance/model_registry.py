@@ -79,6 +79,16 @@ class ModelRegistry:
     def __init__(self, store: RegistryStore):
         self.store = store
 
+    def _commit(self, release: ModelRelease, event: dict, active_version=...):
+        atomic = getattr(self.store, "save_and_audit", None)
+        if callable(atomic):
+            atomic(release, event, active_version=active_version)
+            return
+        self.store.save(release)
+        if active_version is not ...:
+            self.store.set_active(release.tenant_id, release.model_name, active_version)
+        self.store.append_audit(event)
+
     def register(self, release: ModelRelease) -> None:
         release.validate()
         if self.store.get(release.tenant_id, release.model_name, release.version):
