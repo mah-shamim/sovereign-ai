@@ -16,10 +16,12 @@ import httpx
 from lxml import etree
 
 UN_XML_URL = "https://scsanctions.un.org/resources/xml/en/consolidated.xml"
+OFAC_SDN_XML_URL = "https://www.treasury.gov/ofac/downloads/sdn.xml"
+CA_SANCTIONS_XML_URL = "https://international.gc.ca/world-monde/assets/office_docs/international_relations-relations_internationales/sanctions/sema-lmes.xml"
 UK_CSV_URL = "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv"
 MAX_SOURCE_BYTES = 40 * 1024 * 1024
 TIMEOUT = httpx.Timeout(45.0, connect=10.0)
-ALLOWED_HOSTS = {"scsanctions.un.org", "sanctionslist.fcdo.gov.uk"}
+ALLOWED_HOSTS = {"scsanctions.un.org", "sanctionslist.fcdo.gov.uk", "www.treasury.gov", "treasury.gov", "international.gc.ca"}
 
 
 class OfficialSanctionsSourceError(ValueError):
@@ -258,10 +260,100 @@ def parse_uk_sanctions_csv(path: str) -> dict:
     }
 
 
+
+def _descendant_text(node, *names: str) -> str:
+    wanted = {name.casefold() for name in names}
+    for child in node.iter():
+        if child is not node and _local(child).casefold() in wanted:
+            value = _text(child)
+            if value:
+                return value
+    return ""
+
+
+def parse_ofac_sdn_xml(path: str) -> dict:
+    tree = _safe_xml(path)
+    root = tree.getroot()
+    if _local(root).casefold() not in {"sdnlist", "sdn_list"}:
+        raise OfficialSanctionsSourceError("unexpected_ofac_sdn_xml_root")
+    entries = []
+    for node in root.iter():
+        if _local(node).casefold() != "sdnentry":
+            continue
+        uid = _descendant_text(node, "uid")
+        first = _descendant_text(node, "firstName", "first_name")
+        last = _descendant_text(node, "lastName", "last_name")
+        name = " ".join(part for part in (first, last) if part).strip() or _descendant_text(node, "name")
+        if not uid or not name:
+            continue
+        raw_type = _descendant_text(node, "sdnType", "type").casefold()
+        entity_type = "vessel" if "vessel" in raw_type else "aircraft" if "aircraft" in raw_type else "person" if "individual" in raw_type else "organization"
+        names = [{"value": name, "type": "primary", "is_low_quality": False}]
+        identifiers, programs = [], []
+        for child in node.iter():
+            tag, value = _local(child).casefold(), _text(child)
+            if tag in {"aka", "aka_name"}:
+                alias = _descendant_text(child, "lastName", "last_name", "firstName", "first_name", "name")
+                if alias and not any(item["value"] == alias for item in names):
+                    names.append({"value": alias, "type": "alias", "is_low_quality": False})
+            elif tag == "id":
+                id_number = _descendant_text(child, "idNumber", "id_number")
+                if id_number:
+                    identifiers.append({"type": _descendant_text(child, "idType", "id_type") or "document", "value": id_number, "issuing_country": _descendant_text(child, "idCountry", "id_country")})
+            elif tag == "program" and value:
+                programs.append(value)
+        entries.append({"source_id": uid, "primary_name": name, "entity_type": entity_type,
+            "names": names, "identifiers": identifiers, "jurisdiction": "US", "list_id": "SDN",
+            "programme": "; ".join(dict.fromkeys(programs)),
+            "measures": ["SDN designation; verify applicable OFAC program and law"],
+            "effective_from": None, "fields": {"sdn_type": raw_type}, "payload": _xml_value(node)})
+    if not entries:
+        raise OfficialSanctionsSourceError("no_ofac_sdn_designations_found")
+    return {"schema_version": "ofac-sdn-xml-v1", "source": "OFAC_SDN",
+        "validation": {"valid": True, "method": "secure_xml_structural_validation", "root_element": _local(root)},
+        "metadata": {"source_url": OFAC_SDN_XML_URL}, "entry_count": len(entries), "entries": entries}
+
+
+def parse_canada_sanctions_xml(path: str) -> dict:
+    tree = _safe_xml(path)
+    root = tree.getroot()
+    if _local(root).casefold() not in {"sanctionslist", "sanctions_list", "consolidatedlist", "consolidated_list", "sema"}:
+        raise OfficialSanctionsSourceError("unexpected_canada_xml_root")
+    entries = []
+    record_tags = {"record", "entity", "individual", "listedperson", "listedentity", "designation"}
+    for node in root.iter():
+        if node is root or _local(node).casefold() not in record_tags:
+            continue
+        source_id = _descendant_text(node, "id", "uniqueid", "unique_id", "reference", "referencenumber")
+        name = _descendant_text(node, "name", "fullname", "full_name", "entityname", "individualname")
+        if not source_id or not name:
+            continue
+        type_hint = _descendant_text(node, "type", "entitytype", "entity_type").casefold()
+        entity_type = "person" if any(x in type_hint for x in ("individual", "person")) else "organization"
+        names = [{"value": name, "type": "primary", "is_low_quality": False}]
+        for child in node.iter():
+            if child is not node and _local(child).casefold() in {"alias", "aka", "alternatename"}:
+                alias = _text(child)
+                if alias and alias != name:
+                    names.append({"value": alias, "type": "alias", "is_low_quality": False})
+        entries.append({"source_id": source_id, "primary_name": name, "entity_type": entity_type,
+            "names": names, "identifiers": [], "jurisdiction": "CA", "list_id": "CA_AUTONOMOUS",
+            "programme": _descendant_text(node, "regulation", "program", "regime"), "measures": [],
+            "effective_from": None, "fields": {"note": "Administrative reference; verify underlying Canadian regulation."},
+            "payload": _xml_value(node)})
+    if not entries:
+        raise OfficialSanctionsSourceError("no_canada_designations_found_or_schema_unrecognized")
+    return {"schema_version": "canada-autonomous-xml-v1", "source": "CA_AUTONOMOUS",
+        "validation": {"valid": True, "method": "secure_xml_structural_validation", "root_element": _local(root), "schema_verified": False},
+        "metadata": {"source_url": CA_SANCTIONS_XML_URL}, "entry_count": len(entries), "entries": entries}
+
+
 def fetch_official_snapshot(source_id: str, output_path: str) -> dict:
     sources = {
         "UN_SC_CONSOLIDATED": (UN_XML_URL, parse_un_consolidated_xml, "xml"),
         "UK_SANCTIONS": (UK_CSV_URL, parse_uk_sanctions_csv, "csv"),
+        "OFAC_SDN": (OFAC_SDN_XML_URL, parse_ofac_sdn_xml, "xml"),
+        "CA_AUTONOMOUS": (CA_SANCTIONS_XML_URL, parse_canada_sanctions_xml, "xml"),
     }
     if source_id not in sources:
         raise OfficialSanctionsSourceError("source_adapter_not_implemented")
