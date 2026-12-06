@@ -43,3 +43,20 @@ def test_pg_dump_uses_environment_for_password_not_command_line():
     assert env["PGPASSWORD"] == "p@ss"
     assert env["PGSSLMODE"] == "require"
     assert command[0] == "pg_dump"
+
+
+def test_backup_role_provisioning_is_read_only_and_non_superuser():
+    from pathlib import Path
+
+    sql = (Path(__file__).parents[1] / "app" / "scripts" / "provision_backup_role.sql").read_text()
+    normalized = " ".join(sql.lower().split())
+    assert "nosuperuser" in normalized
+    assert "nocreatedb" in normalized and "nocreaterole" in normalized
+    assert "bypassrls" in normalized
+    assert "grant select on all tables" in normalized
+    assert "grant select on all sequences" in normalized
+    assert "grant insert" not in normalized
+    assert "grant update" not in normalized
+    assert "grant delete" not in normalized
+    assert "\\getenv backup_password backup_role_password" in normalized
+    assert "alter default privileges for role" in normalized
