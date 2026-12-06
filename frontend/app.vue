@@ -95,6 +95,7 @@ async function ask() {
         <div v-if="answer" class="answer"><strong>AI response</strong><p>{{ answer }}</p></div>
       </article>
     </section>
+    <DemoDashboard v-if="token" :token="token || ''" />
     <section class="foot"><span>SECURE BY DESIGN · TENANT-AWARE · HUMAN OVERSIGHT</span><span>DEVELOPMENT STARTER · v0.1</span></section>
   </main>
 </template>
