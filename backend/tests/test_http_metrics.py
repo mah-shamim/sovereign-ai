@@ -27,3 +27,10 @@ def test_metrics_do_not_expose_unobserved_or_sensitive_fields():
     assert "email" not in rendered
     assert "Authorization" not in rendered
     assert "query" not in rendered
+
+
+def test_metrics_bound_method_and_route_cardinality():
+    metrics = HttpMetrics()
+    metrics.observe("UNTRUSTED-CUSTOM-METHOD", "/" + "x" * 300, 999, 0.0)
+    rendered = metrics.render()
+    assert 'method="OTHER",route="__other__",status="500"' in rendered
