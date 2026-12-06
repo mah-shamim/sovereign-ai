@@ -73,7 +73,7 @@ class SQLAlchemyLineageChain:
             rows = session.execute(text("""
                 SELECT tenant_id,dataset_id,action,source_ref,actor_id,previous_hash,event_hash
                 FROM data_lineage_events
-                WHERE tenant_id=:tenant_id AND (:dataset_id IS NULL OR dataset_id=:dataset_id)
+                WHERE tenant_id=:tenant_id AND (CAST(:dataset_id AS VARCHAR) IS NULL OR dataset_id=:dataset_id)
                 ORDER BY id
             """), {"tenant_id": tenant_id, "dataset_id": dataset_id}).mappings().all()
         return tuple(LineageEvent(
