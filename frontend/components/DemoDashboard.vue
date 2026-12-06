@@ -1,0 +1,116 @@
+<script setup lang="ts">
+const props = defineProps<{ token: string }>()
+const config = useRuntimeConfig()
+const busy = ref(false)
+const error = ref('')
+const data = reactive({
+  accounts: [] as any[], transactions: [] as any[], compliance: [] as any[],
+  support: [] as any[], risk: [] as any[], fraud: [] as any[],
+})
+const headers = computed(() => ({ Authorization: `Bearer ${props.token}` }))
+async function list(path: string) {
+  const result: any = await $fetch(`${config.public.apiBase}${path}`, { headers: headers.value })
+  return result.items || []
+}
+async function act(path: string, method: 'PATCH' | 'POST', body: object) {
+  try {
+    await $fetch(`${config.public.apiBase}${path}`, {
+      method, headers: headers.value, body,
+    })
+    await refresh()
+  } catch {
+    error.value = 'Action was not accepted. Check role permissions, maker-checker rules and validation status.'
+  }
+}
+async function investigateCompliance(row: any) {
+  await act(`/compliance/cases/${row.id}`, 'PATCH', {
+    status: 'investigating', note: 'Synthetic demo case assigned for human review.',
+  })
+}
+async function investigateFraud(row: any) {
+  await act(`/fraud/cases/${row.id}`, 'PATCH', {
+    status: 'investigating', note: 'Synthetic demo investigation started by analyst.',
+  })
+}
+async function rejectUnvalidatedRisk(row: any) {
+  await act(`/risk/assessments/${row.id}/review`, 'POST', {
+    decision: 'rejected', note: 'Demo reviewer rejected the unvalidated advisory score.',
+  })
+}
+async function refresh() {
+  if (!props.token) return
+  busy.value = true
+  error.value = ''
+  try {
+    const paths = await Promise.all([
+      '/banking/accounts', '/banking/transactions', '/compliance/cases',
+      '/support/tickets', '/risk/assessments', '/fraud/cases',
+    ].map(async path => {
+      try { return await list(path) } catch { return [] }
+    }))
+    ;[data.accounts, data.transactions, data.compliance, data.support, data.risk, data.fraud] = paths
+  } catch {
+    error.value = 'Could not load institution data. Verify API availability and account permissions.'
+  } finally {
+    busy.value = false
+  }
+}
+onMounted(refresh)
+</script>
+
+<template>
+  <section class="demo-dashboard">
+    <div class="dash-head">
+      <div><p class="eyebrow">SYNTHETIC SHOWCASE ENVIRONMENT</p><h2>Sovereign Demo Bank</h2><p class="muted">Fictional institution · synthetic records only · human review required</p></div>
+      <button class="refresh" :disabled="busy" @click="refresh">{{ busy ? 'Refreshing…' : 'Refresh data ↻' }}</button>
+    </div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <div class="stats">
+      <article><span>Accounts</span><strong>{{ data.accounts.length }}</strong></article>
+      <article><span>Transactions</span><strong>{{ data.transactions.length }}</strong></article>
+      <article><span>Compliance cases</span><strong>{{ data.compliance.length }}</strong></article>
+      <article><span>Support tickets</span><strong>{{ data.support.length }}</strong></article>
+      <article><span>Risk reviews</span><strong>{{ data.risk.length }}</strong></article>
+      <article><span>Fraud investigations</span><strong>{{ data.fraud.length }}</strong></article>
+    </div>
+    <div class="tables">
+      <article class="table-card">
+        <h3>Recent transactions</h3>
+        <div v-for="row in data.transactions.slice(0,5)" :key="row.id" class="item">
+          <div><strong>{{ row.external_ref }}</strong><small>{{ row.channel }} · {{ row.direction }}</small></div>
+          <b>{{ Number(row.amount).toLocaleString() }} {{ row.currency }}</b>
+        </div>
+        <p v-if="!data.transactions.length" class="muted">No transaction records loaded.</p>
+      </article>
+      <article class="table-card">
+        <h3>Compliance queue</h3>
+        <div v-for="row in data.compliance.slice(0,5)" :key="row.id" class="item">
+          <div><strong>{{ row.case_type.toUpperCase() }} · {{ row.subject_ref }}</strong><small>{{ row.summary }}</small></div>
+          <div class="row-actions"><b>{{ row.severity }} / {{ row.status }}</b><button v-if="row.status === 'open'" class="mini" @click="investigateCompliance(row)">Start review</button></div>
+        </div>
+        <p v-if="!data.compliance.length" class="muted">No compliance cases loaded.</p>
+      </article>
+      <article class="table-card">
+        <h3>Risk assessments</h3>
+        <div v-for="row in data.risk.slice(0,5)" :key="row.id" class="item">
+          <div><strong>{{ row.subject_ref }}</strong><small>{{ row.risk_domain }} · {{ row.model_version }}</small></div>
+          <div class="row-actions"><b>{{ row.score }} / {{ row.validation_status }}</b><button v-if="row.human_decision === 'pending'" class="mini" @click="rejectUnvalidatedRisk(row)">Reject unvalidated</button></div>
+        </div>
+        <p class="notice">All demo scores are unvalidated and advisory. They cannot authorize financial actions.</p>
+      </article>
+      <article class="table-card">
+        <h3>Fraud investigations</h3>
+        <div v-for="row in data.fraud.slice(0,5)" :key="row.id" class="item">
+          <div><strong>{{ row.transaction_ref }}</strong><small>{{ (row.reasons || []).join(' · ') }}</small></div>
+          <div class="row-actions"><b>{{ row.risk_score }} / {{ row.status }}</b><button v-if="row.status === 'open'" class="mini" @click="investigateFraud(row)">Start investigation</button></div>
+        </div>
+        <p v-if="!data.fraud.length" class="muted">No fraud cases loaded.</p>
+      </article>
+    </div>
+    <p class="footnote">DEMO DATA ONLY · No real institution, customer, account, sanctions subject, payment or financial decision is represented.</p>
+  </section>
+</template>
+
+<style scoped>
+.demo-dashboard{margin-top:24px;background:#0c1922;border:1px solid #24434b;border-radius:16px;padding:24px;color:#edf4f6}.dash-head{display:flex;align-items:center;justify-content:space-between;gap:16px}.dash-head h2{margin:8px 0;font-size:25px}.eyebrow{font:10px monospace;letter-spacing:.14em;color:#70dfbd}.muted{color:#9aadb5;font-size:12px;line-height:1.5}.refresh{width:auto;margin:0;padding:12px 18px}.stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:22px 0}.stats article,.table-card{background:#12232e;border:1px solid #27434b;border-radius:10px;padding:15px;min-width:0}.stats span{display:block;color:#a4b8bd;font-size:11px}.stats strong{display:block;font-size:28px;margin-top:8px;color:#70dfbd}.tables{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.table-card h3{font-size:14px;margin:0 0 12px}.item{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #27404a;font-size:11px}.item strong,.item small{display:block}.item small{margin-top:4px;color:#9aadb5;max-width:380px;line-height:1.4}.item b{white-space:nowrap;color:#8de1c4;font-size:11px}.row-actions{display:flex;align-items:flex-end;flex-direction:column;gap:7px}.mini{width:auto;margin:0;padding:6px 9px;font-size:10px;background:#244d49;color:#b7f2df}.notice,.footnote{color:#d6c18a;font-size:11px;line-height:1.5}.footnote{margin:18px 0 0;color:#829da3;font-family:monospace}.error{color:#ff9e9e}@media(max-width:850px){.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:600px){.dash-head{align-items:flex-start;flex-direction:column}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tables{grid-template-columns:1fr}}
+</style>
