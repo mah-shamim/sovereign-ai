@@ -70,8 +70,99 @@ PAYMENT_RAILS = tuple(Institution(code,name,"payment_rail","rail_participant_onl
 PUBLIC_DOCS_CONNECTORS = (Institution("nagorikpay","Nagorikpay","payment_gateway","public_docs_sandbox",
 "Public docs advertise a separate sandbox for Direct Payment API only; verify current terms."),)
 
+
+# Bangladesh Bank Quarterly NBFC Statistics, October-December 2024.
+# The regulator reports 35 finance companies: 3 public + 32 private.
+_FINANCE_COMPANIES = (
+("agrani_sme","Agrani SME Financing Company Limited","public"),
+("biffl","Bangladesh Infrastructure Finance Fund Limited (BIFFL)","public"),
+("idcol","Infrastructure Development Company Limited (IDCOL)","public"),
+("alliance_finance","Alliance Finance PLC.","private"),
+("aviva_finance","Aviva Finance Limited","private"),
+("bangladesh_finance","Bangladesh Finance Limited","private"),
+("bifc","Bangladesh Industrial Finance Company Limited","private"),
+("bay_leasing","Bay Leasing & Investment Limited","private"),
+("cvc_finance","CVC Finance Limited","private"),
+("dbh_finance","DBH Finance PLC.","private"),
+("fareast_finance","Fareast Finance & Investment Limited","private"),
+("fas_finance","FAS Finance & Investment Limited","private"),
+("first_finance","First Finance Limited","private"),
+("gsp_finance","GSP Finance Company (Bangladesh) Limited","private"),
+("hajj_finance","Hajj Finance Company Limited","private"),
+("idlc_finance","IDLC Finance PLC.","private"),
+("iidfc","Industrial and Infrastructure Development Finance Company (IIDFC) PLC.","private"),
+("international_leasing","International Leasing and Financial Services Limited","private"),
+("ipdc_finance","IPDC Finance PLC.","private"),
+("islamic_finance","Islamic Finance and Investment PLC.","private"),
+("lankabangla","LankaBangla Finance PLC.","private"),
+("meridian_finance","Meridian Finance & Investment Limited","private"),
+("midas_financing","MIDAS Financing PLC.","private"),
+("national_finance","National Finance Limited","private"),
+("national_housing","National Housing Finance PLC.","private"),
+("peoples_leasing","People's Leasing and Financial Services Limited","private"),
+("phoenix_finance","Phoenix Finance and Investments Limited","private"),
+("premier_leasing","Premier Leasing & Finance Limited","private"),
+("prime_finance","Prime Finance & Investment Limited","private"),
+("sab_inco","Saudi-Bangladesh Industrial & Agricultural Investment Company Limited (SABINCO)","private"),
+("sfil_finance","SFIL Finance PLC.","private"),
+("uae_bangladesh","The UAE-Bangladesh Investment Company Limited","private"),
+("union_capital","Union Capital Limited","private"),
+("united_finance","United Finance PLC.","private"),
+("uttara_finance","Uttara Finance & Investments Limited","private"),
+)
+FINANCE_COMPANIES = tuple(Institution(code, name, "finance_company",
+    notes=f"Bangladesh Bank NBFC directory snapshot Oct-Dec 2024; ownership group: {group}. No API credentials bundled.")
+    for code, name, group in _FINANCE_COMPANIES)
+
+# Non-scheduled specialised banks (separate from scheduled-bank count).
+NON_SCHEDULED_BANKS = tuple(Institution(code, name, "non_scheduled_bank") for code, name in (
+("ansar_vdp","Ansar-VDP Unnayan Bank"),
+("karmasangsthan","Karmasangsthan Bank"),
+("grameen","Grameen Bank"),
+("jubilee","Jubilee Bank"),
+("palli_sanchay","Palli Sanchay Bank"),
+))
+
+# Bangladesh Bank authorised PSP/PSO directory snapshot from its payment systems page.
+_PSP_PSO = (
+("it_consultants","IT Consultants Ltd","pso"),
+("software_shop","Software Shop Limited","pso"),
+("shurjomukhi","ShurjoMukhi Ltd","pso"),
+("portonics","Portonics Limited","pso"),
+("soft_tech_innovation","Soft Tech Innovation Limited","pso"),
+("ipay","iPay Systems Ltd","psp"),
+("d_money","D Money Bangladesh Ltd","psp"),
+("recursion_fintech","Recursion FinTech Ltd","psp"),
+("green_red","Green & Red Technologies Ltd","psp"),
+("progoti_systems","Progoti Systems Ltd","psp"),
+("optimum_solutions","Optimum Solution & Services Limited","pso"),
+("service_hub","Service Hub Limited","pso"),
+("abg_technologies","ABG Technologies Limited","psp"),
+("digital_payments","Digital payments Limited","psp"),
+("fingerprint_it","Fingerprint Information Technology Limited","pso"),
+)
+PSP_PSO_PROVIDERS = tuple(Institution(code, name, f"licensed_{kind}",
+    notes="Bangladesh Bank published authorised PSP/PSO directory; verify current licence status before onboarding.")
+    for code, name, kind in _PSP_PSO)
+
+# 18-Aug-2026 interoperability status is a time-stamped rail participation
+# snapshot, not an API entitlement or a statement that all transactions are live.
+INTEROPERABLE_PARTICIPANTS_AS_OF = "2026-08-18"
+INTEROPERABLE_PARTICIPANTS = (
+"Al-Arafah Islami PLC","Bangladesh Commerce Bank Limited","Bangladesh Krishi Bank",
+"BASIC Bank PLC","BRAC Bank Limited","Bank Asia Limited","Dhaka Bank PLC",
+"Dutch-Bangla Bank PLC","Eastern Bank PLC","Islami Bank Bangladesh PLC",
+"Janata Bank PLC","Mutual Trust Bank PLC","Prime Bank PLC","Pubali Bank PLC",
+"Shahjalal Islami Bank PLC","Southeast Bank PLC","Standard Islami Bank",
+"The City Bank PLC","The Premier Bank PLC","United Commercial Bank PLC",
+"Uttara Bank PLC","NRB Commercial Bank PLC","Meghna Bank PLC","Midland Bank Limited",
+"Modhumoti Bank PLC","Community Bank Bangladesh Limited","bKash Limited",
+"Islami Bank MCash","UPay","Islamic Wallet","Rocket","Trust Axiata Pay - TAP",
+"Nagad","TallyPay","Pathao Pay",
+)
+
 def all_institutions() -> tuple[Institution, ...]:
-    return BANKS + MFS_PROVIDERS + PAYMENT_RAILS + PUBLIC_DOCS_CONNECTORS
+    return BANKS + FINANCE_COMPANIES + NON_SCHEDULED_BANKS + MFS_PROVIDERS + PSP_PSO_PROVIDERS + PAYMENT_RAILS + PUBLIC_DOCS_CONNECTORS
 
 def get_institution(code: str) -> Institution:
     for institution in all_institutions():
