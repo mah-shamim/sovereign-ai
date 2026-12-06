@@ -8,15 +8,20 @@ from app.security.data_controls import redact_unstructured_text
 POSITIVE_CASES = (
     ("email", "Contact demo.user@example.test", "demo.user@example.test"),
     ("bangla_phone", "যোগাযোগ ০১৭১২৩৪৫৬৭৮", "০১৭১২৩৪৫৬৭৮"),
+    ("ascii_bd_phone", "Call +8801712345678", "+8801712345678"),
     ("numeric_identifier", "Synthetic ID ১২৩৪৫৬৭৮৯০১২৩৪৫", "১২৩৪৫৬৭৮৯০১২৩৪৫"),
+    ("ascii_numeric_identifier", "Synthetic ID 1234567890123456", "1234567890123456"),
     ("aws_key_id", "AWS AKIA1234567890ABCDEF", "AKIA1234567890ABCDEF"),
     ("github_token", "GitHub ghp_" + "a" * 36, "ghp_" + "a" * 36),
     ("slack_token", "Slack xoxb-1234567890-abcdef", "xoxb-1234567890-abcdef"),
     ("google_key", "Google AIza" + "A" * 35, "AIza" + "A" * 35),
     ("payment_secret", "Payment sk_live_" + "b" * 24, "sk_live_" + "b" * 24),
+    ("payment_restricted_key", "Payment rk_test_" + "c" * 24, "rk_test_" + "c" * 24),
     ("pem_private_key", "-----BEGIN PRIVATE KEY-----\nsynthetic-private-material\n-----END PRIVATE KEY-----", "synthetic-private-material"),
     ("bearer", "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secretvalue", "eyJhbGciOiJIUzI1NiJ9.secretvalue"),
     ("labelled_secret", "api_key=synthetic-secret-value", "synthetic-secret-value"),
+    ("refresh_token", "refresh_token: synthetic-refresh-value", "synthetic-refresh-value"),
+    ("client_secret", "client-secret=synthetic-client-secret", "synthetic-client-secret"),
 )
 
 NEGATIVE_CASES = (
@@ -26,6 +31,10 @@ NEGATIVE_CASES = (
     "AKIA1234567890ABCDE is a near miss, not a 16-character key suffix.",
     "ghp_short is not a token-shaped credential.",
     "A routine reference number is 20261207.",
+    "Bangla reference ১২৩৪৫৬৭৮৯০১২ is below the configured identifier length.",
+    "Authorization: Bearer short is not a token-shaped bearer value.",
+    "xoxb-short is not a token-shaped Slack credential.",
+    "-----BEGIN PRIVATE KEY----- incomplete PEM block without an end marker",
 )
 
 
@@ -50,8 +59,8 @@ class SyntheticDLPBenchmarkTests(unittest.TestCase):
 
     def test_benchmark_reports_explicit_fixture_denominators(self):
         # Keep the small fixture's scope visible; this is not a population estimate.
-        self.assertEqual(len(POSITIVE_CASES), 11)
-        self.assertEqual(len(NEGATIVE_CASES), 6)
+        self.assertEqual(len(POSITIVE_CASES), 16)
+        self.assertEqual(len(NEGATIVE_CASES), 10)
 
 
 if __name__ == "__main__":
