@@ -19,7 +19,7 @@ if [ ! -f .env.demo ]; then
   COMPLIANCE_PASSWORD="$(openssl rand -hex 16)"
   cat > .env.demo <<EOF
 SOVEREIGN_ENV_FILE=.env.demo
-SOVEREIGN_AI_VERSION=sha-c89eb6b2cb56
+SOVEREIGN_AI_VERSION=sha-151c7ed0c182
 API_IMAGE=docker.io/mahshamim/sovereign-ai-api
 WEB_IMAGE=docker.io/mahshamim/sovereign-ai-web
 ENVIRONMENT=development
@@ -50,7 +50,8 @@ EOF
   chmod 600 .env.demo 2>/dev/null || true
 fi
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
-docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up --build -d
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
 echo "Waiting for the local model download and synthetic demo seed to finish..."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
 SEED_ID="$(docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo ps --all -q demo-seed)"
