@@ -53,7 +53,7 @@ fi
 for bank in 06 07 08 09 10; do
   key_name="BANKER_${bank}_HMAC_KEY"
   if ! grep -q "^${key_name}=" .env.demo; then
-    printf '%s=%s\\n' "$key_name" "$(openssl rand -hex 32)" >> .env.demo
+    printf '%s=%s\n' "$key_name" "$(openssl rand -hex 32)" >> .env.demo
   fi
 done
 
