@@ -80,6 +80,33 @@ class DataControlsTests(unittest.TestCase):
         output = redact_unstructured_text(value)
         self.assertNotIn("১২৩৪৫৬৭৮৯০১২৩৪৫", output)
 
+    def test_redacts_contextual_national_and_financial_identifiers(self):
+        samples = (
+            ("NID: 1234567890", "1234567890", "[REDACTED_NATIONAL_ID]"),
+            ("জাতীয় পরিচয়পত্র: ১২৩৪৫৬৭৮৯০", "১২৩৪৫৬৭৮৯০", "[REDACTED_NATIONAL_ID]"),
+            ("Account number: 1234-5678-9012", "1234-5678-9012", "[REDACTED_ACCOUNT_NUMBER]"),
+            ("অ্যাকাউন্ট নম্বর ১২৩৪৫৬৭৮৯০১২", "১২৩৪৫৬৭৮৯০১২", "[REDACTED_ACCOUNT_NUMBER]"),
+            ("Passport no: AB1234567", "AB1234567", "[REDACTED_PASSPORT]"),
+            ("IBAN: GB82WEST12345698765432", "GB82WEST12345698765432", "[REDACTED_IBAN]"),
+            ("Credit card number: 4111 1111 1111 1111", "4111 1111 1111 1111", "[REDACTED_PAYMENT_CARD]"),
+        )
+        for value, sensitive, marker in samples:
+            with self.subTest(value=value):
+                output = redact_unstructured_text(value)
+                self.assertNotIn(sensitive, output)
+                self.assertIn(marker, output)
+
+    def test_contextual_patterns_leave_unlabelled_numbers_and_near_misses(self):
+        samples = (
+            "Routine reference 1234567890.",
+            "Account suffix 1234567890 is not a full account number label.",
+            "Passport appointment AB1234567.",
+            "Card suffix 4111 1111 1111 1111 was mentioned without a card label.",
+        )
+        for value in samples:
+            with self.subTest(value=value):
+                self.assertEqual(redact_unstructured_text(value), value)
+
     def test_does_not_redact_short_numbers_or_non_sensitive_text(self):
         value = "Account suffix 12345; branch code 012; hello@example"
         self.assertEqual(redact_unstructured_text(value), value)
