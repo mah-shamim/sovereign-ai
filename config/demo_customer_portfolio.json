@@ -1,0 +1,4391 @@
+{
+  "schema_version": "1.0.0",
+  "environment": "demo",
+  "data_classification": "SYNTHETIC_DEMO_ONLY",
+  "identity_model": {
+    "global_customer_id": "Stable synthetic correlation key; not a national ID",
+    "local_customer_id": "Bank-specific alias, never an account credential",
+    "cross_bank_visibility": "Bank tenant users see only their own bank records; group-level resolution requires separate authorization, purpose limitation and audit",
+    "consent_and_legal_basis": "Synthetic demo only; real deployment requires documented lawful basis, consent/notice where applicable, minimization and retention controls"
+  },
+  "summary": {
+    "customer_count": 100,
+    "customers_in_all_10_banks": 20,
+    "customers_in_multiple_banks": 50,
+    "customers_in_one_bank": 30,
+    "loan_count": 40,
+    "letter_of_credit_count": 25
+  },
+  "banks": [
+    "bank-01",
+    "bank-02",
+    "bank-03",
+    "bank-04",
+    "bank-05",
+    "bank-06",
+    "bank-07",
+    "bank-08",
+    "bank-09",
+    "bank-10"
+  ],
+  "customers": [
+    {
+      "customer_id": "GLOBAL-CUST-00001",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00001",
+          "accounts": [
+            "BANK-01-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00001",
+          "accounts": [
+            "BANK-02-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00001",
+          "accounts": [
+            "BANK-03-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00001",
+          "accounts": [
+            "BANK-04-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00001",
+          "accounts": [
+            "BANK-05-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00001",
+          "accounts": [
+            "BANK-06-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00001",
+          "accounts": [
+            "BANK-07-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00001",
+          "accounts": [
+            "BANK-08-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00001",
+          "accounts": [
+            "BANK-09-ACC-00001-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00001",
+          "accounts": [
+            "BANK-10-ACC-00001-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00002",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00002",
+          "accounts": [
+            "BANK-01-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00002",
+          "accounts": [
+            "BANK-02-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00002",
+          "accounts": [
+            "BANK-03-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00002",
+          "accounts": [
+            "BANK-04-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00002",
+          "accounts": [
+            "BANK-05-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00002",
+          "accounts": [
+            "BANK-06-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00002",
+          "accounts": [
+            "BANK-07-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00002",
+          "accounts": [
+            "BANK-08-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00002",
+          "accounts": [
+            "BANK-09-ACC-00002-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00002",
+          "accounts": [
+            "BANK-10-ACC-00002-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00003",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00003",
+          "accounts": [
+            "BANK-01-ACC-00003-1",
+            "BANK-01-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00003",
+          "accounts": [
+            "BANK-02-ACC-00003-1",
+            "BANK-02-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00003",
+          "accounts": [
+            "BANK-03-ACC-00003-1",
+            "BANK-03-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00003",
+          "accounts": [
+            "BANK-04-ACC-00003-1",
+            "BANK-04-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00003",
+          "accounts": [
+            "BANK-05-ACC-00003-1",
+            "BANK-05-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00003",
+          "accounts": [
+            "BANK-06-ACC-00003-1",
+            "BANK-06-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00003",
+          "accounts": [
+            "BANK-07-ACC-00003-1",
+            "BANK-07-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00003",
+          "accounts": [
+            "BANK-08-ACC-00003-1",
+            "BANK-08-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00003",
+          "accounts": [
+            "BANK-09-ACC-00003-1",
+            "BANK-09-ACC-00003-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00003",
+          "accounts": [
+            "BANK-10-ACC-00003-1",
+            "BANK-10-ACC-00003-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00004",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00004",
+          "accounts": [
+            "BANK-01-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00004",
+          "accounts": [
+            "BANK-02-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00004",
+          "accounts": [
+            "BANK-03-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00004",
+          "accounts": [
+            "BANK-04-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00004",
+          "accounts": [
+            "BANK-05-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00004",
+          "accounts": [
+            "BANK-06-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00004",
+          "accounts": [
+            "BANK-07-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00004",
+          "accounts": [
+            "BANK-08-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00004",
+          "accounts": [
+            "BANK-09-ACC-00004-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00004",
+          "accounts": [
+            "BANK-10-ACC-00004-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00005",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00005",
+          "accounts": [
+            "BANK-01-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00005",
+          "accounts": [
+            "BANK-02-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00005",
+          "accounts": [
+            "BANK-03-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00005",
+          "accounts": [
+            "BANK-04-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00005",
+          "accounts": [
+            "BANK-05-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00005",
+          "accounts": [
+            "BANK-06-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00005",
+          "accounts": [
+            "BANK-07-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00005",
+          "accounts": [
+            "BANK-08-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00005",
+          "accounts": [
+            "BANK-09-ACC-00005-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00005",
+          "accounts": [
+            "BANK-10-ACC-00005-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00006",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00006",
+          "accounts": [
+            "BANK-01-ACC-00006-1",
+            "BANK-01-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00006",
+          "accounts": [
+            "BANK-02-ACC-00006-1",
+            "BANK-02-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00006",
+          "accounts": [
+            "BANK-03-ACC-00006-1",
+            "BANK-03-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00006",
+          "accounts": [
+            "BANK-04-ACC-00006-1",
+            "BANK-04-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00006",
+          "accounts": [
+            "BANK-05-ACC-00006-1",
+            "BANK-05-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00006",
+          "accounts": [
+            "BANK-06-ACC-00006-1",
+            "BANK-06-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00006",
+          "accounts": [
+            "BANK-07-ACC-00006-1",
+            "BANK-07-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00006",
+          "accounts": [
+            "BANK-08-ACC-00006-1",
+            "BANK-08-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00006",
+          "accounts": [
+            "BANK-09-ACC-00006-1",
+            "BANK-09-ACC-00006-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00006",
+          "accounts": [
+            "BANK-10-ACC-00006-1",
+            "BANK-10-ACC-00006-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00007",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00007",
+          "accounts": [
+            "BANK-01-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00007",
+          "accounts": [
+            "BANK-02-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00007",
+          "accounts": [
+            "BANK-03-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00007",
+          "accounts": [
+            "BANK-04-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00007",
+          "accounts": [
+            "BANK-05-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00007",
+          "accounts": [
+            "BANK-06-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00007",
+          "accounts": [
+            "BANK-07-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00007",
+          "accounts": [
+            "BANK-08-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00007",
+          "accounts": [
+            "BANK-09-ACC-00007-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00007",
+          "accounts": [
+            "BANK-10-ACC-00007-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00008",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00008",
+          "accounts": [
+            "BANK-01-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00008",
+          "accounts": [
+            "BANK-02-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00008",
+          "accounts": [
+            "BANK-03-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00008",
+          "accounts": [
+            "BANK-04-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00008",
+          "accounts": [
+            "BANK-05-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00008",
+          "accounts": [
+            "BANK-06-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00008",
+          "accounts": [
+            "BANK-07-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00008",
+          "accounts": [
+            "BANK-08-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00008",
+          "accounts": [
+            "BANK-09-ACC-00008-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00008",
+          "accounts": [
+            "BANK-10-ACC-00008-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00009",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00009",
+          "accounts": [
+            "BANK-01-ACC-00009-1",
+            "BANK-01-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00009",
+          "accounts": [
+            "BANK-02-ACC-00009-1",
+            "BANK-02-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00009",
+          "accounts": [
+            "BANK-03-ACC-00009-1",
+            "BANK-03-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00009",
+          "accounts": [
+            "BANK-04-ACC-00009-1",
+            "BANK-04-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00009",
+          "accounts": [
+            "BANK-05-ACC-00009-1",
+            "BANK-05-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00009",
+          "accounts": [
+            "BANK-06-ACC-00009-1",
+            "BANK-06-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00009",
+          "accounts": [
+            "BANK-07-ACC-00009-1",
+            "BANK-07-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00009",
+          "accounts": [
+            "BANK-08-ACC-00009-1",
+            "BANK-08-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00009",
+          "accounts": [
+            "BANK-09-ACC-00009-1",
+            "BANK-09-ACC-00009-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00009",
+          "accounts": [
+            "BANK-10-ACC-00009-1",
+            "BANK-10-ACC-00009-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00010",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00010",
+          "accounts": [
+            "BANK-01-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00010",
+          "accounts": [
+            "BANK-02-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00010",
+          "accounts": [
+            "BANK-03-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00010",
+          "accounts": [
+            "BANK-04-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00010",
+          "accounts": [
+            "BANK-05-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00010",
+          "accounts": [
+            "BANK-06-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00010",
+          "accounts": [
+            "BANK-07-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00010",
+          "accounts": [
+            "BANK-08-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00010",
+          "accounts": [
+            "BANK-09-ACC-00010-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00010",
+          "accounts": [
+            "BANK-10-ACC-00010-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00011",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00011",
+          "accounts": [
+            "BANK-01-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00011",
+          "accounts": [
+            "BANK-02-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00011",
+          "accounts": [
+            "BANK-03-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00011",
+          "accounts": [
+            "BANK-04-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00011",
+          "accounts": [
+            "BANK-05-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00011",
+          "accounts": [
+            "BANK-06-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00011",
+          "accounts": [
+            "BANK-07-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00011",
+          "accounts": [
+            "BANK-08-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00011",
+          "accounts": [
+            "BANK-09-ACC-00011-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00011",
+          "accounts": [
+            "BANK-10-ACC-00011-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00012",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00012",
+          "accounts": [
+            "BANK-01-ACC-00012-1",
+            "BANK-01-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00012",
+          "accounts": [
+            "BANK-02-ACC-00012-1",
+            "BANK-02-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00012",
+          "accounts": [
+            "BANK-03-ACC-00012-1",
+            "BANK-03-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00012",
+          "accounts": [
+            "BANK-04-ACC-00012-1",
+            "BANK-04-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00012",
+          "accounts": [
+            "BANK-05-ACC-00012-1",
+            "BANK-05-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00012",
+          "accounts": [
+            "BANK-06-ACC-00012-1",
+            "BANK-06-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00012",
+          "accounts": [
+            "BANK-07-ACC-00012-1",
+            "BANK-07-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00012",
+          "accounts": [
+            "BANK-08-ACC-00012-1",
+            "BANK-08-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00012",
+          "accounts": [
+            "BANK-09-ACC-00012-1",
+            "BANK-09-ACC-00012-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00012",
+          "accounts": [
+            "BANK-10-ACC-00012-1",
+            "BANK-10-ACC-00012-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00013",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00013",
+          "accounts": [
+            "BANK-01-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00013",
+          "accounts": [
+            "BANK-02-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00013",
+          "accounts": [
+            "BANK-03-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00013",
+          "accounts": [
+            "BANK-04-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00013",
+          "accounts": [
+            "BANK-05-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00013",
+          "accounts": [
+            "BANK-06-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00013",
+          "accounts": [
+            "BANK-07-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00013",
+          "accounts": [
+            "BANK-08-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00013",
+          "accounts": [
+            "BANK-09-ACC-00013-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00013",
+          "accounts": [
+            "BANK-10-ACC-00013-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00014",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00014",
+          "accounts": [
+            "BANK-01-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00014",
+          "accounts": [
+            "BANK-02-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00014",
+          "accounts": [
+            "BANK-03-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00014",
+          "accounts": [
+            "BANK-04-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00014",
+          "accounts": [
+            "BANK-05-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00014",
+          "accounts": [
+            "BANK-06-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00014",
+          "accounts": [
+            "BANK-07-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00014",
+          "accounts": [
+            "BANK-08-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00014",
+          "accounts": [
+            "BANK-09-ACC-00014-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00014",
+          "accounts": [
+            "BANK-10-ACC-00014-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00015",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00015",
+          "accounts": [
+            "BANK-01-ACC-00015-1",
+            "BANK-01-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00015",
+          "accounts": [
+            "BANK-02-ACC-00015-1",
+            "BANK-02-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00015",
+          "accounts": [
+            "BANK-03-ACC-00015-1",
+            "BANK-03-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00015",
+          "accounts": [
+            "BANK-04-ACC-00015-1",
+            "BANK-04-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00015",
+          "accounts": [
+            "BANK-05-ACC-00015-1",
+            "BANK-05-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00015",
+          "accounts": [
+            "BANK-06-ACC-00015-1",
+            "BANK-06-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00015",
+          "accounts": [
+            "BANK-07-ACC-00015-1",
+            "BANK-07-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00015",
+          "accounts": [
+            "BANK-08-ACC-00015-1",
+            "BANK-08-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00015",
+          "accounts": [
+            "BANK-09-ACC-00015-1",
+            "BANK-09-ACC-00015-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00015",
+          "accounts": [
+            "BANK-10-ACC-00015-1",
+            "BANK-10-ACC-00015-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00016",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00016",
+          "accounts": [
+            "BANK-01-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00016",
+          "accounts": [
+            "BANK-02-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00016",
+          "accounts": [
+            "BANK-03-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00016",
+          "accounts": [
+            "BANK-04-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00016",
+          "accounts": [
+            "BANK-05-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00016",
+          "accounts": [
+            "BANK-06-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00016",
+          "accounts": [
+            "BANK-07-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00016",
+          "accounts": [
+            "BANK-08-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00016",
+          "accounts": [
+            "BANK-09-ACC-00016-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00016",
+          "accounts": [
+            "BANK-10-ACC-00016-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00017",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00017",
+          "accounts": [
+            "BANK-01-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00017",
+          "accounts": [
+            "BANK-02-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00017",
+          "accounts": [
+            "BANK-03-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00017",
+          "accounts": [
+            "BANK-04-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00017",
+          "accounts": [
+            "BANK-05-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00017",
+          "accounts": [
+            "BANK-06-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00017",
+          "accounts": [
+            "BANK-07-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00017",
+          "accounts": [
+            "BANK-08-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00017",
+          "accounts": [
+            "BANK-09-ACC-00017-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00017",
+          "accounts": [
+            "BANK-10-ACC-00017-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00018",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00018",
+          "accounts": [
+            "BANK-01-ACC-00018-1",
+            "BANK-01-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00018",
+          "accounts": [
+            "BANK-02-ACC-00018-1",
+            "BANK-02-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00018",
+          "accounts": [
+            "BANK-03-ACC-00018-1",
+            "BANK-03-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00018",
+          "accounts": [
+            "BANK-04-ACC-00018-1",
+            "BANK-04-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00018",
+          "accounts": [
+            "BANK-05-ACC-00018-1",
+            "BANK-05-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00018",
+          "accounts": [
+            "BANK-06-ACC-00018-1",
+            "BANK-06-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00018",
+          "accounts": [
+            "BANK-07-ACC-00018-1",
+            "BANK-07-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00018",
+          "accounts": [
+            "BANK-08-ACC-00018-1",
+            "BANK-08-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00018",
+          "accounts": [
+            "BANK-09-ACC-00018-1",
+            "BANK-09-ACC-00018-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00018",
+          "accounts": [
+            "BANK-10-ACC-00018-1",
+            "BANK-10-ACC-00018-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00019",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00019",
+          "accounts": [
+            "BANK-01-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00019",
+          "accounts": [
+            "BANK-02-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00019",
+          "accounts": [
+            "BANK-03-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00019",
+          "accounts": [
+            "BANK-04-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00019",
+          "accounts": [
+            "BANK-05-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00019",
+          "accounts": [
+            "BANK-06-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00019",
+          "accounts": [
+            "BANK-07-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00019",
+          "accounts": [
+            "BANK-08-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00019",
+          "accounts": [
+            "BANK-09-ACC-00019-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00019",
+          "accounts": [
+            "BANK-10-ACC-00019-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00020",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00020",
+          "accounts": [
+            "BANK-01-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00020",
+          "accounts": [
+            "BANK-02-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00020",
+          "accounts": [
+            "BANK-03-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00020",
+          "accounts": [
+            "BANK-04-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00020",
+          "accounts": [
+            "BANK-05-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00020",
+          "accounts": [
+            "BANK-06-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00020",
+          "accounts": [
+            "BANK-07-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00020",
+          "accounts": [
+            "BANK-08-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00020",
+          "accounts": [
+            "BANK-09-ACC-00020-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00020",
+          "accounts": [
+            "BANK-10-ACC-00020-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00021",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00021",
+          "accounts": [
+            "BANK-04-ACC-00021-1",
+            "BANK-04-ACC-00021-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00021",
+          "accounts": [
+            "BANK-06-ACC-00021-1",
+            "BANK-06-ACC-00021-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00021",
+          "accounts": [
+            "BANK-08-ACC-00021-1",
+            "BANK-08-ACC-00021-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00022",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00022",
+          "accounts": [
+            "BANK-07-ACC-00022-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00022",
+          "accounts": [
+            "BANK-09-ACC-00022-1"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00022",
+          "accounts": [
+            "BANK-01-ACC-00022-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00022",
+          "accounts": [
+            "BANK-03-ACC-00022-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00023",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00023",
+          "accounts": [
+            "BANK-10-ACC-00023-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00023",
+          "accounts": [
+            "BANK-02-ACC-00023-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00023",
+          "accounts": [
+            "BANK-04-ACC-00023-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00023",
+          "accounts": [
+            "BANK-06-ACC-00023-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00023",
+          "accounts": [
+            "BANK-08-ACC-00023-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00024",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00024",
+          "accounts": [
+            "BANK-03-ACC-00024-1",
+            "BANK-03-ACC-00024-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00024",
+          "accounts": [
+            "BANK-05-ACC-00024-1",
+            "BANK-05-ACC-00024-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00025",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00025",
+          "accounts": [
+            "BANK-06-ACC-00025-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00025",
+          "accounts": [
+            "BANK-08-ACC-00025-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00025",
+          "accounts": [
+            "BANK-10-ACC-00025-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00026",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00026",
+          "accounts": [
+            "BANK-09-ACC-00026-1"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00026",
+          "accounts": [
+            "BANK-01-ACC-00026-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00026",
+          "accounts": [
+            "BANK-03-ACC-00026-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00026",
+          "accounts": [
+            "BANK-05-ACC-00026-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00027",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00027",
+          "accounts": [
+            "BANK-02-ACC-00027-1",
+            "BANK-02-ACC-00027-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00027",
+          "accounts": [
+            "BANK-04-ACC-00027-1",
+            "BANK-04-ACC-00027-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00027",
+          "accounts": [
+            "BANK-06-ACC-00027-1",
+            "BANK-06-ACC-00027-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00027",
+          "accounts": [
+            "BANK-08-ACC-00027-1",
+            "BANK-08-ACC-00027-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00027",
+          "accounts": [
+            "BANK-10-ACC-00027-1",
+            "BANK-10-ACC-00027-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00028",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00028",
+          "accounts": [
+            "BANK-05-ACC-00028-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00028",
+          "accounts": [
+            "BANK-07-ACC-00028-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00029",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00029",
+          "accounts": [
+            "BANK-08-ACC-00029-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00029",
+          "accounts": [
+            "BANK-10-ACC-00029-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00029",
+          "accounts": [
+            "BANK-02-ACC-00029-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00030",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00030",
+          "accounts": [
+            "BANK-01-ACC-00030-1",
+            "BANK-01-ACC-00030-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00030",
+          "accounts": [
+            "BANK-03-ACC-00030-1",
+            "BANK-03-ACC-00030-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00030",
+          "accounts": [
+            "BANK-05-ACC-00030-1",
+            "BANK-05-ACC-00030-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00030",
+          "accounts": [
+            "BANK-07-ACC-00030-1",
+            "BANK-07-ACC-00030-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00031",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00031",
+          "accounts": [
+            "BANK-04-ACC-00031-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00031",
+          "accounts": [
+            "BANK-06-ACC-00031-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00031",
+          "accounts": [
+            "BANK-08-ACC-00031-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00031",
+          "accounts": [
+            "BANK-10-ACC-00031-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00031",
+          "accounts": [
+            "BANK-02-ACC-00031-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00032",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00032",
+          "accounts": [
+            "BANK-07-ACC-00032-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00032",
+          "accounts": [
+            "BANK-09-ACC-00032-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00033",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00033",
+          "accounts": [
+            "BANK-10-ACC-00033-1",
+            "BANK-10-ACC-00033-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00033",
+          "accounts": [
+            "BANK-02-ACC-00033-1",
+            "BANK-02-ACC-00033-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00033",
+          "accounts": [
+            "BANK-04-ACC-00033-1",
+            "BANK-04-ACC-00033-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00034",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00034",
+          "accounts": [
+            "BANK-03-ACC-00034-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00034",
+          "accounts": [
+            "BANK-05-ACC-00034-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00034",
+          "accounts": [
+            "BANK-07-ACC-00034-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00034",
+          "accounts": [
+            "BANK-09-ACC-00034-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00035",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00035",
+          "accounts": [
+            "BANK-06-ACC-00035-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00035",
+          "accounts": [
+            "BANK-08-ACC-00035-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00035",
+          "accounts": [
+            "BANK-10-ACC-00035-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00035",
+          "accounts": [
+            "BANK-02-ACC-00035-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00035",
+          "accounts": [
+            "BANK-04-ACC-00035-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00036",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00036",
+          "accounts": [
+            "BANK-09-ACC-00036-1",
+            "BANK-09-ACC-00036-2"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00036",
+          "accounts": [
+            "BANK-01-ACC-00036-1",
+            "BANK-01-ACC-00036-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00037",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00037",
+          "accounts": [
+            "BANK-02-ACC-00037-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00037",
+          "accounts": [
+            "BANK-04-ACC-00037-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00037",
+          "accounts": [
+            "BANK-06-ACC-00037-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00038",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00038",
+          "accounts": [
+            "BANK-05-ACC-00038-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00038",
+          "accounts": [
+            "BANK-07-ACC-00038-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00038",
+          "accounts": [
+            "BANK-09-ACC-00038-1"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00038",
+          "accounts": [
+            "BANK-01-ACC-00038-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00039",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00039",
+          "accounts": [
+            "BANK-08-ACC-00039-1",
+            "BANK-08-ACC-00039-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00039",
+          "accounts": [
+            "BANK-10-ACC-00039-1",
+            "BANK-10-ACC-00039-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00039",
+          "accounts": [
+            "BANK-02-ACC-00039-1",
+            "BANK-02-ACC-00039-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00039",
+          "accounts": [
+            "BANK-04-ACC-00039-1",
+            "BANK-04-ACC-00039-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00039",
+          "accounts": [
+            "BANK-06-ACC-00039-1",
+            "BANK-06-ACC-00039-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00040",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00040",
+          "accounts": [
+            "BANK-01-ACC-00040-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00040",
+          "accounts": [
+            "BANK-03-ACC-00040-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00041",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00041",
+          "accounts": [
+            "BANK-04-ACC-00041-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00041",
+          "accounts": [
+            "BANK-06-ACC-00041-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00041",
+          "accounts": [
+            "BANK-08-ACC-00041-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00042",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00042",
+          "accounts": [
+            "BANK-07-ACC-00042-1",
+            "BANK-07-ACC-00042-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00042",
+          "accounts": [
+            "BANK-09-ACC-00042-1",
+            "BANK-09-ACC-00042-2"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00042",
+          "accounts": [
+            "BANK-01-ACC-00042-1",
+            "BANK-01-ACC-00042-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00042",
+          "accounts": [
+            "BANK-03-ACC-00042-1",
+            "BANK-03-ACC-00042-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00043",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00043",
+          "accounts": [
+            "BANK-10-ACC-00043-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00043",
+          "accounts": [
+            "BANK-02-ACC-00043-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00043",
+          "accounts": [
+            "BANK-04-ACC-00043-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00043",
+          "accounts": [
+            "BANK-06-ACC-00043-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00043",
+          "accounts": [
+            "BANK-08-ACC-00043-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00044",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00044",
+          "accounts": [
+            "BANK-03-ACC-00044-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00044",
+          "accounts": [
+            "BANK-05-ACC-00044-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00045",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00045",
+          "accounts": [
+            "BANK-06-ACC-00045-1",
+            "BANK-06-ACC-00045-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00045",
+          "accounts": [
+            "BANK-08-ACC-00045-1",
+            "BANK-08-ACC-00045-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00045",
+          "accounts": [
+            "BANK-10-ACC-00045-1",
+            "BANK-10-ACC-00045-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00046",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00046",
+          "accounts": [
+            "BANK-09-ACC-00046-1"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00046",
+          "accounts": [
+            "BANK-01-ACC-00046-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00046",
+          "accounts": [
+            "BANK-03-ACC-00046-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00046",
+          "accounts": [
+            "BANK-05-ACC-00046-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00047",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00047",
+          "accounts": [
+            "BANK-02-ACC-00047-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00047",
+          "accounts": [
+            "BANK-04-ACC-00047-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00047",
+          "accounts": [
+            "BANK-06-ACC-00047-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00047",
+          "accounts": [
+            "BANK-08-ACC-00047-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00047",
+          "accounts": [
+            "BANK-10-ACC-00047-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00048",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00048",
+          "accounts": [
+            "BANK-05-ACC-00048-1",
+            "BANK-05-ACC-00048-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00048",
+          "accounts": [
+            "BANK-07-ACC-00048-1",
+            "BANK-07-ACC-00048-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00049",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00049",
+          "accounts": [
+            "BANK-08-ACC-00049-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00049",
+          "accounts": [
+            "BANK-10-ACC-00049-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00049",
+          "accounts": [
+            "BANK-02-ACC-00049-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00050",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00050",
+          "accounts": [
+            "BANK-01-ACC-00050-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00050",
+          "accounts": [
+            "BANK-03-ACC-00050-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00050",
+          "accounts": [
+            "BANK-05-ACC-00050-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00050",
+          "accounts": [
+            "BANK-07-ACC-00050-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00051",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00051",
+          "accounts": [
+            "BANK-04-ACC-00051-1",
+            "BANK-04-ACC-00051-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00051",
+          "accounts": [
+            "BANK-06-ACC-00051-1",
+            "BANK-06-ACC-00051-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00051",
+          "accounts": [
+            "BANK-08-ACC-00051-1",
+            "BANK-08-ACC-00051-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00051",
+          "accounts": [
+            "BANK-10-ACC-00051-1",
+            "BANK-10-ACC-00051-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00051",
+          "accounts": [
+            "BANK-02-ACC-00051-1",
+            "BANK-02-ACC-00051-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00052",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00052",
+          "accounts": [
+            "BANK-07-ACC-00052-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00052",
+          "accounts": [
+            "BANK-09-ACC-00052-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00053",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00053",
+          "accounts": [
+            "BANK-10-ACC-00053-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00053",
+          "accounts": [
+            "BANK-02-ACC-00053-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00053",
+          "accounts": [
+            "BANK-04-ACC-00053-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00054",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00054",
+          "accounts": [
+            "BANK-03-ACC-00054-1",
+            "BANK-03-ACC-00054-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00054",
+          "accounts": [
+            "BANK-05-ACC-00054-1",
+            "BANK-05-ACC-00054-2"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00054",
+          "accounts": [
+            "BANK-07-ACC-00054-1",
+            "BANK-07-ACC-00054-2"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00054",
+          "accounts": [
+            "BANK-09-ACC-00054-1",
+            "BANK-09-ACC-00054-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00055",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00055",
+          "accounts": [
+            "BANK-06-ACC-00055-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00055",
+          "accounts": [
+            "BANK-08-ACC-00055-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00055",
+          "accounts": [
+            "BANK-10-ACC-00055-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00055",
+          "accounts": [
+            "BANK-02-ACC-00055-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00055",
+          "accounts": [
+            "BANK-04-ACC-00055-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00056",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00056",
+          "accounts": [
+            "BANK-09-ACC-00056-1"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00056",
+          "accounts": [
+            "BANK-01-ACC-00056-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00057",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00057",
+          "accounts": [
+            "BANK-02-ACC-00057-1",
+            "BANK-02-ACC-00057-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00057",
+          "accounts": [
+            "BANK-04-ACC-00057-1",
+            "BANK-04-ACC-00057-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00057",
+          "accounts": [
+            "BANK-06-ACC-00057-1",
+            "BANK-06-ACC-00057-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00058",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00058",
+          "accounts": [
+            "BANK-05-ACC-00058-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00058",
+          "accounts": [
+            "BANK-07-ACC-00058-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00058",
+          "accounts": [
+            "BANK-09-ACC-00058-1"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00058",
+          "accounts": [
+            "BANK-01-ACC-00058-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00059",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00059",
+          "accounts": [
+            "BANK-08-ACC-00059-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00059",
+          "accounts": [
+            "BANK-10-ACC-00059-1"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00059",
+          "accounts": [
+            "BANK-02-ACC-00059-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00059",
+          "accounts": [
+            "BANK-04-ACC-00059-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00059",
+          "accounts": [
+            "BANK-06-ACC-00059-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00060",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00060",
+          "accounts": [
+            "BANK-01-ACC-00060-1",
+            "BANK-01-ACC-00060-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00060",
+          "accounts": [
+            "BANK-03-ACC-00060-1",
+            "BANK-03-ACC-00060-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00061",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00061",
+          "accounts": [
+            "BANK-04-ACC-00061-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00061",
+          "accounts": [
+            "BANK-06-ACC-00061-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00061",
+          "accounts": [
+            "BANK-08-ACC-00061-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00062",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00062",
+          "accounts": [
+            "BANK-07-ACC-00062-1"
+          ]
+        },
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00062",
+          "accounts": [
+            "BANK-09-ACC-00062-1"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00062",
+          "accounts": [
+            "BANK-01-ACC-00062-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00062",
+          "accounts": [
+            "BANK-03-ACC-00062-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00063",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00063",
+          "accounts": [
+            "BANK-10-ACC-00063-1",
+            "BANK-10-ACC-00063-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00063",
+          "accounts": [
+            "BANK-02-ACC-00063-1",
+            "BANK-02-ACC-00063-2"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00063",
+          "accounts": [
+            "BANK-04-ACC-00063-1",
+            "BANK-04-ACC-00063-2"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00063",
+          "accounts": [
+            "BANK-06-ACC-00063-1",
+            "BANK-06-ACC-00063-2"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00063",
+          "accounts": [
+            "BANK-08-ACC-00063-1",
+            "BANK-08-ACC-00063-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00064",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00064",
+          "accounts": [
+            "BANK-03-ACC-00064-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00064",
+          "accounts": [
+            "BANK-05-ACC-00064-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00065",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00065",
+          "accounts": [
+            "BANK-06-ACC-00065-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00065",
+          "accounts": [
+            "BANK-08-ACC-00065-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00065",
+          "accounts": [
+            "BANK-10-ACC-00065-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00066",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00066",
+          "accounts": [
+            "BANK-09-ACC-00066-1",
+            "BANK-09-ACC-00066-2"
+          ]
+        },
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00066",
+          "accounts": [
+            "BANK-01-ACC-00066-1",
+            "BANK-01-ACC-00066-2"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00066",
+          "accounts": [
+            "BANK-03-ACC-00066-1",
+            "BANK-03-ACC-00066-2"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00066",
+          "accounts": [
+            "BANK-05-ACC-00066-1",
+            "BANK-05-ACC-00066-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00067",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00067",
+          "accounts": [
+            "BANK-02-ACC-00067-1"
+          ]
+        },
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00067",
+          "accounts": [
+            "BANK-04-ACC-00067-1"
+          ]
+        },
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00067",
+          "accounts": [
+            "BANK-06-ACC-00067-1"
+          ]
+        },
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00067",
+          "accounts": [
+            "BANK-08-ACC-00067-1"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00067",
+          "accounts": [
+            "BANK-10-ACC-00067-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00068",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00068",
+          "accounts": [
+            "BANK-05-ACC-00068-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00068",
+          "accounts": [
+            "BANK-07-ACC-00068-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00069",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00069",
+          "accounts": [
+            "BANK-08-ACC-00069-1",
+            "BANK-08-ACC-00069-2"
+          ]
+        },
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00069",
+          "accounts": [
+            "BANK-10-ACC-00069-1",
+            "BANK-10-ACC-00069-2"
+          ]
+        },
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00069",
+          "accounts": [
+            "BANK-02-ACC-00069-1",
+            "BANK-02-ACC-00069-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00070",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00070",
+          "accounts": [
+            "BANK-01-ACC-00070-1"
+          ]
+        },
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00070",
+          "accounts": [
+            "BANK-03-ACC-00070-1"
+          ]
+        },
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00070",
+          "accounts": [
+            "BANK-05-ACC-00070-1"
+          ]
+        },
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00070",
+          "accounts": [
+            "BANK-07-ACC-00070-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00071",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00071",
+          "accounts": [
+            "BANK-08-ACC-00071-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00072",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00072",
+          "accounts": [
+            "BANK-05-ACC-00072-1",
+            "BANK-05-ACC-00072-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00073",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00073",
+          "accounts": [
+            "BANK-02-ACC-00073-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00074",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00074",
+          "accounts": [
+            "BANK-09-ACC-00074-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00075",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00075",
+          "accounts": [
+            "BANK-06-ACC-00075-1",
+            "BANK-06-ACC-00075-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00076",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00076",
+          "accounts": [
+            "BANK-03-ACC-00076-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00077",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00077",
+          "accounts": [
+            "BANK-10-ACC-00077-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00078",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00078",
+          "accounts": [
+            "BANK-07-ACC-00078-1",
+            "BANK-07-ACC-00078-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00079",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00079",
+          "accounts": [
+            "BANK-04-ACC-00079-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00080",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00080",
+          "accounts": [
+            "BANK-01-ACC-00080-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00081",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00081",
+          "accounts": [
+            "BANK-08-ACC-00081-1",
+            "BANK-08-ACC-00081-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00082",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00082",
+          "accounts": [
+            "BANK-05-ACC-00082-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00083",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00083",
+          "accounts": [
+            "BANK-02-ACC-00083-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00084",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00084",
+          "accounts": [
+            "BANK-09-ACC-00084-1",
+            "BANK-09-ACC-00084-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00085",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00085",
+          "accounts": [
+            "BANK-06-ACC-00085-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00086",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00086",
+          "accounts": [
+            "BANK-03-ACC-00086-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00087",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00087",
+          "accounts": [
+            "BANK-10-ACC-00087-1",
+            "BANK-10-ACC-00087-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00088",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00088",
+          "accounts": [
+            "BANK-07-ACC-00088-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00089",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00089",
+          "accounts": [
+            "BANK-04-ACC-00089-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00090",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00090",
+          "accounts": [
+            "BANK-01-ACC-00090-1",
+            "BANK-01-ACC-00090-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00091",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-08",
+          "local_customer_ref": "BANK-08-CUST-00091",
+          "accounts": [
+            "BANK-08-ACC-00091-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00092",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-05",
+          "local_customer_ref": "BANK-05-CUST-00092",
+          "accounts": [
+            "BANK-05-ACC-00092-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00093",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-02",
+          "local_customer_ref": "BANK-02-CUST-00093",
+          "accounts": [
+            "BANK-02-ACC-00093-1",
+            "BANK-02-ACC-00093-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00094",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-09",
+          "local_customer_ref": "BANK-09-CUST-00094",
+          "accounts": [
+            "BANK-09-ACC-00094-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00095",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-06",
+          "local_customer_ref": "BANK-06-CUST-00095",
+          "accounts": [
+            "BANK-06-ACC-00095-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00096",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-03",
+          "local_customer_ref": "BANK-03-CUST-00096",
+          "accounts": [
+            "BANK-03-ACC-00096-1",
+            "BANK-03-ACC-00096-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00097",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-10",
+          "local_customer_ref": "BANK-10-CUST-00097",
+          "accounts": [
+            "BANK-10-ACC-00097-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00098",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "corporate",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-07",
+          "local_customer_ref": "BANK-07-CUST-00098",
+          "accounts": [
+            "BANK-07-ACC-00098-1"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00099",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "retail",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-04",
+          "local_customer_ref": "BANK-04-CUST-00099",
+          "accounts": [
+            "BANK-04-ACC-00099-1",
+            "BANK-04-ACC-00099-2"
+          ]
+        }
+      ]
+    },
+    {
+      "customer_id": "GLOBAL-CUST-00100",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY",
+      "customer_type": "sme",
+      "bank_memberships": [
+        {
+          "bank_id": "bank-01",
+          "local_customer_ref": "BANK-01-CUST-00100",
+          "accounts": [
+            "BANK-01-ACC-00100-1"
+          ]
+        }
+      ]
+    }
+  ],
+  "loans": [
+    {
+      "loan_id": "SYN-LOAN-00001",
+      "customer_id": "GLOBAL-CUST-00002",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00002",
+      "product": "agriculture",
+      "amount_bdt": 275000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00002",
+      "customer_id": "GLOBAL-CUST-00004",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00004",
+      "product": "home",
+      "amount_bdt": 450000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00003",
+      "customer_id": "GLOBAL-CUST-00006",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00006",
+      "product": "personal",
+      "amount_bdt": 625000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00004",
+      "customer_id": "GLOBAL-CUST-00008",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00008",
+      "product": "trade_finance",
+      "amount_bdt": 800000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00005",
+      "customer_id": "GLOBAL-CUST-00010",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00010",
+      "product": "sme_working_capital",
+      "amount_bdt": 975000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00006",
+      "customer_id": "GLOBAL-CUST-00012",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00012",
+      "product": "agriculture",
+      "amount_bdt": 1150000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00007",
+      "customer_id": "GLOBAL-CUST-00014",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00014",
+      "product": "home",
+      "amount_bdt": 1325000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00008",
+      "customer_id": "GLOBAL-CUST-00016",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00016",
+      "product": "personal",
+      "amount_bdt": 1500000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00009",
+      "customer_id": "GLOBAL-CUST-00018",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00018",
+      "product": "trade_finance",
+      "amount_bdt": 1675000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00010",
+      "customer_id": "GLOBAL-CUST-00020",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00020",
+      "product": "sme_working_capital",
+      "amount_bdt": 1850000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00011",
+      "customer_id": "GLOBAL-CUST-00022",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00022",
+      "product": "agriculture",
+      "amount_bdt": 2025000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00012",
+      "customer_id": "GLOBAL-CUST-00024",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00024",
+      "product": "home",
+      "amount_bdt": 2200000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00013",
+      "customer_id": "GLOBAL-CUST-00026",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00026",
+      "product": "personal",
+      "amount_bdt": 2375000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00014",
+      "customer_id": "GLOBAL-CUST-00028",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00028",
+      "product": "trade_finance",
+      "amount_bdt": 2550000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00015",
+      "customer_id": "GLOBAL-CUST-00030",
+      "bank_id": "bank-07",
+      "bank_local_customer_ref": "BANK-07-CUST-00030",
+      "product": "sme_working_capital",
+      "amount_bdt": 2725000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00016",
+      "customer_id": "GLOBAL-CUST-00032",
+      "bank_id": "bank-07",
+      "bank_local_customer_ref": "BANK-07-CUST-00032",
+      "product": "agriculture",
+      "amount_bdt": 2900000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00017",
+      "customer_id": "GLOBAL-CUST-00034",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00034",
+      "product": "home",
+      "amount_bdt": 3075000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00018",
+      "customer_id": "GLOBAL-CUST-00036",
+      "bank_id": "bank-09",
+      "bank_local_customer_ref": "BANK-09-CUST-00036",
+      "product": "personal",
+      "amount_bdt": 3250000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00019",
+      "customer_id": "GLOBAL-CUST-00038",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00038",
+      "product": "trade_finance",
+      "amount_bdt": 3425000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00020",
+      "customer_id": "GLOBAL-CUST-00040",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00040",
+      "product": "sme_working_capital",
+      "amount_bdt": 3600000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00021",
+      "customer_id": "GLOBAL-CUST-00042",
+      "bank_id": "bank-09",
+      "bank_local_customer_ref": "BANK-09-CUST-00042",
+      "product": "agriculture",
+      "amount_bdt": 3775000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00022",
+      "customer_id": "GLOBAL-CUST-00044",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00044",
+      "product": "home",
+      "amount_bdt": 3950000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00023",
+      "customer_id": "GLOBAL-CUST-00046",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00046",
+      "product": "personal",
+      "amount_bdt": 4125000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00024",
+      "customer_id": "GLOBAL-CUST-00048",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00048",
+      "product": "trade_finance",
+      "amount_bdt": 4300000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00025",
+      "customer_id": "GLOBAL-CUST-00050",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00050",
+      "product": "sme_working_capital",
+      "amount_bdt": 4475000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00026",
+      "customer_id": "GLOBAL-CUST-00052",
+      "bank_id": "bank-07",
+      "bank_local_customer_ref": "BANK-07-CUST-00052",
+      "product": "agriculture",
+      "amount_bdt": 4650000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00027",
+      "customer_id": "GLOBAL-CUST-00054",
+      "bank_id": "bank-09",
+      "bank_local_customer_ref": "BANK-09-CUST-00054",
+      "product": "home",
+      "amount_bdt": 4825000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00028",
+      "customer_id": "GLOBAL-CUST-00056",
+      "bank_id": "bank-09",
+      "bank_local_customer_ref": "BANK-09-CUST-00056",
+      "product": "personal",
+      "amount_bdt": 5000000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00029",
+      "customer_id": "GLOBAL-CUST-00058",
+      "bank_id": "bank-07",
+      "bank_local_customer_ref": "BANK-07-CUST-00058",
+      "product": "trade_finance",
+      "amount_bdt": 5175000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00030",
+      "customer_id": "GLOBAL-CUST-00060",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00060",
+      "product": "sme_working_capital",
+      "amount_bdt": 5350000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00031",
+      "customer_id": "GLOBAL-CUST-00062",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00062",
+      "product": "agriculture",
+      "amount_bdt": 5525000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00032",
+      "customer_id": "GLOBAL-CUST-00064",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00064",
+      "product": "home",
+      "amount_bdt": 5700000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00033",
+      "customer_id": "GLOBAL-CUST-00066",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00066",
+      "product": "personal",
+      "amount_bdt": 5875000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00034",
+      "customer_id": "GLOBAL-CUST-00068",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00068",
+      "product": "trade_finance",
+      "amount_bdt": 6050000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00035",
+      "customer_id": "GLOBAL-CUST-00070",
+      "bank_id": "bank-07",
+      "bank_local_customer_ref": "BANK-07-CUST-00070",
+      "product": "sme_working_capital",
+      "amount_bdt": 6225000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00036",
+      "customer_id": "GLOBAL-CUST-00072",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00072",
+      "product": "agriculture",
+      "amount_bdt": 6400000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00037",
+      "customer_id": "GLOBAL-CUST-00074",
+      "bank_id": "bank-09",
+      "bank_local_customer_ref": "BANK-09-CUST-00074",
+      "product": "home",
+      "amount_bdt": 6575000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00038",
+      "customer_id": "GLOBAL-CUST-00076",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00076",
+      "product": "personal",
+      "amount_bdt": 6750000,
+      "status": "approved_pending_human",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00039",
+      "customer_id": "GLOBAL-CUST-00078",
+      "bank_id": "bank-07",
+      "bank_local_customer_ref": "BANK-07-CUST-00078",
+      "product": "trade_finance",
+      "amount_bdt": 6925000,
+      "status": "submitted",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "loan_id": "SYN-LOAN-00040",
+      "customer_id": "GLOBAL-CUST-00080",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00080",
+      "product": "sme_working_capital",
+      "amount_bdt": 7100000,
+      "status": "under_review",
+      "decision_policy": "HUMAN_REVIEW_REQUIRED",
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    }
+  ],
+  "letters_of_credit": [
+    {
+      "lc_id": "SYN-LC-00001",
+      "customer_id": "GLOBAL-CUST-00003",
+      "bank_id": "bank-08",
+      "bank_local_customer_ref": "BANK-08-CUST-00003",
+      "amount_bdt": 575000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00002",
+      "customer_id": "GLOBAL-CUST-00006",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00006",
+      "amount_bdt": 900000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00003",
+      "customer_id": "GLOBAL-CUST-00009",
+      "bank_id": "bank-02",
+      "bank_local_customer_ref": "BANK-02-CUST-00009",
+      "amount_bdt": 1225000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00004",
+      "customer_id": "GLOBAL-CUST-00012",
+      "bank_id": "bank-09",
+      "bank_local_customer_ref": "BANK-09-CUST-00012",
+      "amount_bdt": 1550000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00005",
+      "customer_id": "GLOBAL-CUST-00015",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00015",
+      "amount_bdt": 1875000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00006",
+      "customer_id": "GLOBAL-CUST-00018",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00018",
+      "amount_bdt": 2200000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00007",
+      "customer_id": "GLOBAL-CUST-00021",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00021",
+      "amount_bdt": 2525000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00008",
+      "customer_id": "GLOBAL-CUST-00024",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00024",
+      "amount_bdt": 2850000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00009",
+      "customer_id": "GLOBAL-CUST-00027",
+      "bank_id": "bank-08",
+      "bank_local_customer_ref": "BANK-08-CUST-00027",
+      "amount_bdt": 3175000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00010",
+      "customer_id": "GLOBAL-CUST-00030",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00030",
+      "amount_bdt": 3500000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00011",
+      "customer_id": "GLOBAL-CUST-00033",
+      "bank_id": "bank-04",
+      "bank_local_customer_ref": "BANK-04-CUST-00033",
+      "amount_bdt": 3825000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00012",
+      "customer_id": "GLOBAL-CUST-00036",
+      "bank_id": "bank-09",
+      "bank_local_customer_ref": "BANK-09-CUST-00036",
+      "amount_bdt": 4150000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00013",
+      "customer_id": "GLOBAL-CUST-00039",
+      "bank_id": "bank-10",
+      "bank_local_customer_ref": "BANK-10-CUST-00039",
+      "amount_bdt": 4475000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00014",
+      "customer_id": "GLOBAL-CUST-00042",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00042",
+      "amount_bdt": 4800000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00015",
+      "customer_id": "GLOBAL-CUST-00045",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00045",
+      "amount_bdt": 5125000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00016",
+      "customer_id": "GLOBAL-CUST-00048",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00048",
+      "amount_bdt": 5450000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00017",
+      "customer_id": "GLOBAL-CUST-00051",
+      "bank_id": "bank-02",
+      "bank_local_customer_ref": "BANK-02-CUST-00051",
+      "amount_bdt": 5775000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00018",
+      "customer_id": "GLOBAL-CUST-00054",
+      "bank_id": "bank-07",
+      "bank_local_customer_ref": "BANK-07-CUST-00054",
+      "amount_bdt": 6100000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00019",
+      "customer_id": "GLOBAL-CUST-00057",
+      "bank_id": "bank-04",
+      "bank_local_customer_ref": "BANK-04-CUST-00057",
+      "amount_bdt": 6425000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00020",
+      "customer_id": "GLOBAL-CUST-00060",
+      "bank_id": "bank-01",
+      "bank_local_customer_ref": "BANK-01-CUST-00060",
+      "amount_bdt": 6750000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00021",
+      "customer_id": "GLOBAL-CUST-00063",
+      "bank_id": "bank-04",
+      "bank_local_customer_ref": "BANK-04-CUST-00063",
+      "amount_bdt": 7075000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00022",
+      "customer_id": "GLOBAL-CUST-00066",
+      "bank_id": "bank-03",
+      "bank_local_customer_ref": "BANK-03-CUST-00066",
+      "amount_bdt": 7400000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00023",
+      "customer_id": "GLOBAL-CUST-00069",
+      "bank_id": "bank-02",
+      "bank_local_customer_ref": "BANK-02-CUST-00069",
+      "amount_bdt": 7725000,
+      "status": "documents_pending",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00024",
+      "customer_id": "GLOBAL-CUST-00072",
+      "bank_id": "bank-05",
+      "bank_local_customer_ref": "BANK-05-CUST-00072",
+      "amount_bdt": 8050000,
+      "status": "draft",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    },
+    {
+      "lc_id": "SYN-LC-00025",
+      "customer_id": "GLOBAL-CUST-00075",
+      "bank_id": "bank-06",
+      "bank_local_customer_ref": "BANK-06-CUST-00075",
+      "amount_bdt": 8375000,
+      "status": "under_review",
+      "issuance_enabled": false,
+      "synthetic_marker": "SYNTHETIC_DEMO_ONLY"
+    }
+  ]
+}

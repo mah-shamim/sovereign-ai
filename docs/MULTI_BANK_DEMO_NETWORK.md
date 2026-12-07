@@ -118,3 +118,11 @@ real institutions require their own signed interface specification and contract 
 A manifest check alone does not prove database provisioning, RLS enforcement, running services,
 or API integration. Do not claim those until corresponding Compose, integration and browser tests
 are implemented and pass.
+
+## Shared customers, accounts, loans and letters of credit
+
+The companion config/demo_customer_portfolio.json is a deterministic synthetic relationship graph: 100 stable global synthetic customer IDs; 20 customers with accounts at all ten banks; 50 with accounts at multiple (but not all) banks; and 30 with accounts at one bank only. Each bank membership has a bank-local customer alias and bank-local account references. The global ID is a synthetic correlation key, not a national identifier or account credential.
+
+The fixture contains 40 synthetic loan records and 25 synthetic LC records, each attached only to a bank where that customer has a membership. Loan decisions require human credit committee review; LC issuance is disabled. Run python tools/validate_demo_bank_network.py to validate the topology, membership distribution, record linkage, synthetic markers and safety gates.
+
+**Privacy boundary:** bank users see only their own tenant's customer aliases, accounts, loans and LCs. Cross-bank customer resolution belongs in a separately authorized group-level service with purpose limitation, lawful basis/consent where applicable, auditable access and field minimization. A shared global ID must never bypass tenant RLS or reveal another bank's data. These JSON fixtures are not a substitute for durable tenant-scoped DB seeding or a production identity-resolution service.
