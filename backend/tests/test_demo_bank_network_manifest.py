@@ -62,10 +62,17 @@ def test_customer_portfolio_distribution_and_relationships():
 def test_rejects_loan_for_non_member_bank():
     from validate_demo_bank_network import validate_portfolio
     data = load_portfolio()
-    loan = data["loans"][0]
-    customer = next(c for c in data["customers"] if c["customer_id"] == loan["customer_id"])
-    loan["bank_id"] = next(b for b in bank_ids() if b not in {m["bank_id"] for m in customer["bank_memberships"]})
-    assert any("not a customer member" in e for e in validate_portfolio(data, bank_ids()))
+    # Select a customer who is not a member of every bank. The first loan may
+    # belong to an all-bank customer, for whom no invalid bank can be selected.
+    customer_by_id = {c["customer_id"]: c for c in data["customers"]}
+    loan = next(
+        row for row in data["loans"]
+        if len(customer_by_id[row["customer_id"]]["bank_memberships"]) < len(bank_ids())
+    )
+    customer = customer_by_id[loan["customer_id"]]
+    member_ids = {m["bank_id"] for m in customer["bank_memberships"]}
+    loan["bank_id"] = next(b for b in sorted(bank_ids()) if b not in member_ids)
+    assert any("must be one of customer's memberships" in e for e in validate_portfolio(data, bank_ids()))
 
 
 def test_rejects_lc_issuance_enabled():
