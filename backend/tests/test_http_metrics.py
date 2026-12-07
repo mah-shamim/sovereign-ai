@@ -15,7 +15,7 @@ def test_metrics_escape_label_values_and_never_infer_raw_path():
     metrics = HttpMetrics()
     metrics.observe("GET", '/safe/"route"\\name', 500, 0.1)
     rendered = metrics.render()
-    assert '\\"route\\"' in rendered
+    assert '\\\"route\\\"' in rendered
     assert "sovereign_http_requests_total" in rendered
 
 
@@ -34,3 +34,25 @@ def test_metrics_bound_method_and_route_cardinality():
     metrics.observe("UNTRUSTED-CUSTOM-METHOD", "/" + "x" * 300, 999, 0.0)
     rendered = metrics.render()
     assert 'method="OTHER",route="__other__",status="500"' in rendered
+
+
+def test_latency_histogram_is_cumulative_and_has_fixed_finite_buckets():
+    metrics = HttpMetrics()
+    metrics.observe("GET", "/health", 200, 0.02)
+    metrics.observe("GET", "/health", 200, 0.3)
+    metrics.observe("GET", "/health", 200, 3.0)
+    rendered = metrics.render()
+    assert '# TYPE sovereign_http_request_duration_seconds histogram' in rendered
+    assert 'le="0.025"} 1' in rendered
+    assert 'le="0.5"} 2' in rendered
+    assert 'le="5"} 3' in rendered
+    assert 'le="+Inf"} 3' in rendered
+    assert 'sovereign_http_request_duration_seconds_count{method="GET",route="/health",status="200"} 3' in rendered
+
+
+def test_latency_histogram_keeps_cardinality_bounded_for_long_requests():
+    metrics = HttpMetrics()
+    metrics.observe("GET", "/health", 200, 60.0)
+    rendered = metrics.render()
+    assert 'le="10"} 0' in rendered
+    assert 'le="+Inf"} 1' in rendered
