@@ -15,7 +15,9 @@ services:
   banker-mock-01:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
     profiles: ["demo"]
-    environment: {BANKER_MOCK_BANK_ID: bank-06, BANKER_MOCK_HMAC_KEY: ${BANKER_06_HMAC_KEY:?BANKER_06_HMAC_KEY is required}}
+    environment:
+      BANKER_MOCK_BANK_ID: "bank-06"
+      BANKER_MOCK_HMAC_KEY: "${BANKER_06_HMAC_KEY:?BANKER_06_HMAC_KEY is required}"
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -28,7 +30,9 @@ services:
   banker-mock-02:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
     profiles: ["demo"]
-    environment: {BANKER_MOCK_BANK_ID: bank-07, BANKER_MOCK_HMAC_KEY: ${BANKER_07_HMAC_KEY:?BANKER_07_HMAC_KEY is required}}
+    environment:
+      BANKER_MOCK_BANK_ID: "bank-07"
+      BANKER_MOCK_HMAC_KEY: "${BANKER_07_HMAC_KEY:?BANKER_07_HMAC_KEY is required}"
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -41,7 +45,9 @@ services:
   banker-mock-03:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
     profiles: ["demo"]
-    environment: {BANKER_MOCK_BANK_ID: bank-08, BANKER_MOCK_HMAC_KEY: ${BANKER_08_HMAC_KEY:?BANKER_08_HMAC_KEY is required}}
+    environment:
+      BANKER_MOCK_BANK_ID: "bank-08"
+      BANKER_MOCK_HMAC_KEY: "${BANKER_08_HMAC_KEY:?BANKER_08_HMAC_KEY is required}"
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -54,7 +60,9 @@ services:
   banker-mock-04:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
     profiles: ["demo"]
-    environment: {BANKER_MOCK_BANK_ID: bank-09, BANKER_MOCK_HMAC_KEY: ${BANKER_09_HMAC_KEY:?BANKER_09_HMAC_KEY is required}}
+    environment:
+      BANKER_MOCK_BANK_ID: "bank-09"
+      BANKER_MOCK_HMAC_KEY: "${BANKER_09_HMAC_KEY:?BANKER_09_HMAC_KEY is required}"
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -67,7 +75,9 @@ services:
   banker-mock-05:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
     profiles: ["demo"]
-    environment: {BANKER_MOCK_BANK_ID: bank-10, BANKER_MOCK_HMAC_KEY: ${BANKER_10_HMAC_KEY:?BANKER_10_HMAC_KEY is required}}
+    environment:
+      BANKER_MOCK_BANK_ID: "bank-10"
+      BANKER_MOCK_HMAC_KEY: "${BANKER_10_HMAC_KEY:?BANKER_10_HMAC_KEY is required}"
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
