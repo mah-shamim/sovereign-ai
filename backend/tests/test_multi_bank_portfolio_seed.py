@@ -1,5 +1,6 @@
 """Safety and fixture validation tests for the durable ten-bank demo portfolio."""
 import pytest
+from types import SimpleNamespace
 from app.scripts import seed_multi_bank_portfolio as seeder
 
 
@@ -17,14 +18,14 @@ def test_portfolio_fixtures_have_expected_distribution_and_safety_gates():
 
 
 def test_multi_bank_seed_requires_explicit_opt_in(monkeypatch):
-    monkeypatch.setattr(seeder.settings, "environment", "development")
+    monkeypatch.setattr(seeder, "settings", SimpleNamespace(environment="development"))
     monkeypatch.delenv("ENABLE_MULTI_BANK_DEMO_SEED", raising=False)
     with pytest.raises(RuntimeError, match="explicitly enable"):
         seeder.seed_multi_bank_demo_portfolio()
 
 
 def test_multi_bank_seed_refuses_production_even_when_enabled(monkeypatch):
-    monkeypatch.setattr(seeder.settings, "environment", "production")
+    monkeypatch.setattr(seeder, "settings", SimpleNamespace(environment="production"))
     monkeypatch.setenv("ENABLE_MULTI_BANK_DEMO_SEED", "true")
     with pytest.raises(RuntimeError, match="disabled in production"):
         seeder.seed_multi_bank_demo_portfolio()
