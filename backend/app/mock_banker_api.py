@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import re
+import threading
 import time
 from urllib.parse import urlencode
 from fastapi import FastAPI, HTTPException, Request
@@ -11,6 +13,9 @@ from fastapi.responses import JSONResponse
 
 BANK_ID = os.getenv("BANKER_MOCK_BANK_ID", "")
 SECRET = os.getenv("BANKER_MOCK_HMAC_KEY", "")
+NONCE_TTL_SECONDS = 60
+MAX_CACHED_NONCES = 10000
+NONCE_PATTERN = re.compile(r"^[a-fA-F0-9]{32,128}$")
 
 
 def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI:
@@ -19,6 +24,10 @@ def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI
     if not selected_bank.startswith("bank-") or len(selected_secret) < 32:
         raise RuntimeError("Mock Banker API requires a bank ID and a unique 32+ character HMAC key")
     app = FastAPI(title=f"{selected_bank} Synthetic Banker API", docs_url=None, redoc_url=None)
+    # Process-local replay cache. This is suitable only for the single-process demo service;
+    # production must use a shared durable nonce store or an institution-approved mTLS gateway.
+    seen_nonces: dict[str, int] = {}
+    nonce_lock = threading.Lock()
 
     @app.get("/health")
     async def health():
@@ -29,20 +38,36 @@ def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI
         if request.url.path == "/health":
             return await call_next(request)
         timestamp = request.headers.get("x-demo-timestamp", "")
+        nonce = request.headers.get("x-demo-nonce", "")
         signature = request.headers.get("x-demo-signature", "")
         try:
             ts = int(timestamp)
         except ValueError:
             return JSONResponse(status_code=401, content={"detail": "invalid demo signature timestamp"})
-        if abs(int(time.time()) - ts) > 60:
+        now = int(time.time())
+        if abs(now - ts) > NONCE_TTL_SECONDS:
             return JSONResponse(status_code=401, content={"detail": "stale demo signature"})
+        if not NONCE_PATTERN.fullmatch(nonce):
+            return JSONResponse(status_code=401, content={"detail": "invalid demo signature nonce"})
         query_string = urlencode(sorted(request.query_params.multi_items()))
-        canonical = "\n".join((timestamp, request.method.upper(), request.url.path, query_string))
+        canonical = "\n".join((timestamp, nonce, request.method.upper(), request.url.path, query_string))
         expected = hmac.new(selected_secret.encode(), canonical.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(signature, expected):
             return JSONResponse(status_code=401, content={"detail": "invalid demo signature"})
         if request.method != "GET":
             return JSONResponse(status_code=405, content={"detail": "read-only mock API"})
+
+        # Atomically consume a nonce only after its signature is valid. A replay is rejected
+        # even inside the timestamp acceptance window; capacity exhaustion fails closed.
+        with nonce_lock:
+            expired = [key for key, expires in seen_nonces.items() if expires <= now]
+            for key in expired:
+                del seen_nonces[key]
+            if nonce in seen_nonces:
+                return JSONResponse(status_code=401, content={"detail": "replayed demo signature nonce"})
+            if len(seen_nonces) >= MAX_CACHED_NONCES:
+                return JSONResponse(status_code=503, content={"detail": "demo nonce cache is full"})
+            seen_nonces[nonce] = now + NONCE_TTL_SECONDS
         return await call_next(request)
 
     def marker(payload: dict) -> dict:
@@ -56,7 +81,10 @@ def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI
     async def accounts(cursor: str | None = None, limit: int = 100):
         if not 1 <= limit <= 100:
             raise HTTPException(status_code=400, detail="limit must be between 1 and 100")
-        start = int(cursor or "0")
+        try:
+            start = int(cursor or "0")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid cursor")
         if start < 0 or start > 100:
             raise HTTPException(status_code=400, detail="invalid cursor")
         rows = [{"account_ref": f"{selected_bank.upper()}-SYN-ACC-{i:04d}",
@@ -69,7 +97,10 @@ def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI
     async def transactions(since: str | None = None, cursor: str | None = None, limit: int = 100):
         if not 1 <= limit <= 100:
             raise HTTPException(status_code=400, detail="limit must be between 1 and 100")
-        start = int(cursor or "0")
+        try:
+            start = int(cursor or "0")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="invalid cursor")
         if start < 0 or start > 200:
             raise HTTPException(status_code=400, detail="invalid cursor")
         rows = [{"event_id": f"{selected_bank}-SYN-TXN-{i:05d}",
