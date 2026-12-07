@@ -17,6 +17,9 @@ _PATTERNS = (
     (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"), "[REDACTED_GOOGLE_API_KEY]"),
     (re.compile(r"(?i)\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{12,}\b"), "[REDACTED_PAYMENT_SECRET]"),
     (re.compile(r"(?i)\b(?:access[_ -]?token|refresh[_ -]?token|client[_ -]?secret|password|api[_ -]?key|private[_ -]?key)\s*[:=]\s*[^\s,;]+"), "[REDACTED_SECRET]"),
+    # Three-part compact JWTs can appear outside an Authorization: Bearer header.
+    # Require a JWT-like base64url header prefix and non-trivial payload/signature.
+    (re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"), "[REDACTED_JWT]"),
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}"), "[REDACTED_BEARER_TOKEN]"),
     (re.compile(rf"(?<![{_BD_DIGITS}])(?:\+?(?:880|৮৮০))?(?:0|০)?[1১][3-9৩-৯][{_BD_DIGITS}]{{8}}(?![{_BD_DIGITS}])"), "[REDACTED_PHONE]"),
     (re.compile(rf"(?<![{_BD_DIGITS}])[{_BD_DIGITS}]{{13,17}}(?![{_BD_DIGITS}])"), "[REDACTED_IDENTIFIER]"),
