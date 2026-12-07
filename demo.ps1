@@ -56,7 +56,9 @@ foreach ($bank in @("06", "07", "08", "09", "10")) {
   $keyName = "BANKER_${bank}_HMAC_KEY"
   if (-not ($envContent | Where-Object { $_.StartsWith("$keyName=") })) {
     $keyBytes = New-Object byte[] 32
-    [System.Security.Cryptography.RandomNumberGenerator]::Fill($keyBytes)
+    $keyRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $keyRng.GetBytes($keyBytes)
+    $keyRng.Dispose()
     $keyValue = ([BitConverter]::ToString($keyBytes).Replace("-", "")).ToLowerInvariant()
     $envContent += "$keyName=$keyValue"
   }
