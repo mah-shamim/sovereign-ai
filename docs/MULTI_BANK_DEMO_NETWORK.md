@@ -150,3 +150,19 @@ multi-replica deployments based on this in-memory cache.
 The mock rejects non-GET requests, limits page sizes and prevents reading another bank's
 statement/event by reference prefix. The client signer generates a fresh cryptographic nonce
 for each request. These are isolated mock upstreams, not live-bank integrations.
+
+
+## Durable ten-bank portfolio seeding (PR #104)
+
+The companion PostgreSQL migration `0020_durable_multibank_portfolio` creates tenant-scoped tables for bank-local customer aliases, accounts, loans and draft/review LCs. Every table has FORCE ROW LEVEL SECURITY, tenant-qualified foreign keys, and synthetic-only classification checks. The global synthetic customer correlation key is duplicated only as a value inside each tenant's isolated row; no global lookup table or cross-bank query path is created.
+
+After migrations, the explicit demo-only seeder can create the ten tenant registry rows and idempotently load the fixture:
+
+```bash
+cd backend
+ENABLE_MULTI_BANK_DEMO_SEED=true python -m app.scripts.seed_multi_bank_portfolio
+```
+
+It refuses production, requires explicit opt-in, validates the 100-customer / 20-all-bank / 50-multi-bank / 30-single-bank distribution, and verifies the 40 human-review-only loans and 25 disabled-issuance LCs. It never creates user credentials, uses live bank APIs, or writes financial instructions. Run with the least-privilege application DB role after Alembic upgrade. The seed output reports inserted counts; reruns return zero new rows while preserving the same data.
+
+The new portfolio tables are separate from operational ledger tables until a reviewed bank-specific mapping and reconciliation process exists. This is durable demo data, not a live core-banking integration or production customer identity graph.
