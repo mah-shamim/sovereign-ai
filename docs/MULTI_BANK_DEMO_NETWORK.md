@@ -126,3 +126,24 @@ The companion config/demo_customer_portfolio.json is a deterministic synthetic r
 The fixture contains 40 synthetic loan records and 25 synthetic LC records, each attached only to a bank where that customer has a membership. Loan decisions require human credit committee review; LC issuance is disabled. Run python tools/validate_demo_bank_network.py to validate the topology, membership distribution, record linkage, synthetic markers and safety gates.
 
 **Privacy boundary:** bank users see only their own tenant's customer aliases, accounts, loans and LCs. Cross-bank customer resolution belongs in a separately authorized group-level service with purpose limitation, lawful basis/consent where applicable, auditable access and field minimization. A shared global ID must never bypass tenant RLS or reveal another bank's data. These JSON fixtures are not a substitute for durable tenant-scoped DB seeding or a production identity-resolution service.
+
+## Implemented mock Banker API containers
+
+The demo Compose overlay now defines five separate internal services for banks 06–10:
+`banker-mock-01` through `banker-mock-05`. They share the application image but run as separate
+processes with a distinct bank ID and independently generated 256-bit HMAC key. No host ports
+are published. The PowerShell and POSIX demo launchers append missing per-bank keys to the local
+`.env.demo` file without printing them; existing keys are preserved.
+
+Each service exposes a health endpoint and the read-only contract above. All data is generated
+deterministically and carries `SYNTHETIC_DEMO_ONLY`. Requests other than health must include
+`X-Demo-Timestamp` and `X-Demo-Signature`; signatures cover timestamp, HTTP method, path and
+query string, and timestamps outside a 60-second window are rejected. The service rejects
+non-GET requests, limits page sizes and prevents reading another bank's statement/event by
+reference prefix. A small client signer and tests cover valid/invalid signatures and read-only
+behavior.
+
+This implements isolated mock upstream services and their request-signing primitive. It does
+**not** yet implement a scheduled ingestion worker, a production Banker API connector, mTLS,
+secret-manager delivery, or durable cross-bank PostgreSQL portfolio seeding. Do not describe the
+five mock services as live-bank integrations.
