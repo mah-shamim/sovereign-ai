@@ -19,6 +19,31 @@ Do not copy a public key from the export into this keyring and then treat it as
 trusted. The key ID must be approved through the institution's key-custody
 process. Protect the keyring file from unapproved modification.
 
+### Key status and revocation
+
+For managed trust records, use an explicit status object:
+
+```json
+{
+  "audit-key-2026": {
+    "public_key": "BASE64_ENCODED_RAW_ED25519_PUBLIC_KEY",
+    "status": "active"
+  },
+  "audit-key-2025": {
+    "public_key": "BASE64_ENCODED_OLD_ED25519_PUBLIC_KEY",
+    "status": "revoked"
+  }
+}
+```
+
+Only `active` entries are accepted. A `revoked` key is rejected even when its
+signature is cryptographically valid; unknown statuses fail closed. Existing
+string-valued entries remain supported for backward compatibility and are
+treated as active, so migrate legacy keyrings to explicit status objects as
+part of controlled key rotation. Preserve revoked public keys and revocation
+records for historical investigation; never reuse a key ID. Distribute updated
+keyrings out-of-band under dual control and retain a signed change record.
+
 ## Run
 
 From the backend directory, with backend dependencies installed:
