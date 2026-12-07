@@ -19,7 +19,7 @@ def upgrade():
       created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       UNIQUE(tenant_id, local_customer_ref),
       UNIQUE(tenant_id, id),
-      CHECK(metadata->>'data_classification' = 'SYNTHETIC_DEMO_ONLY')
+      CHECK(COALESCE(metadata->>'data_classification','') = 'SYNTHETIC_DEMO_ONLY')
     );
     CREATE INDEX ix_demo_portfolio_customer_global_lookup
       ON demo_portfolio_customers(tenant_id, global_customer_id);
@@ -35,7 +35,7 @@ def upgrade():
       UNIQUE(tenant_id, local_account_ref),
       FOREIGN KEY(tenant_id, customer_id)
         REFERENCES demo_portfolio_customers(tenant_id, id) ON DELETE CASCADE,
-      CHECK(metadata->>'data_classification' = 'SYNTHETIC_DEMO_ONLY')
+      CHECK(COALESCE(metadata->>'data_classification','') = 'SYNTHETIC_DEMO_ONLY')
     );
     CREATE INDEX ix_demo_portfolio_accounts_customer
       ON demo_portfolio_accounts(tenant_id, customer_id);
@@ -54,7 +54,7 @@ def upgrade():
       UNIQUE(tenant_id, loan_ref),
       FOREIGN KEY(tenant_id, customer_id)
         REFERENCES demo_portfolio_customers(tenant_id, id) ON DELETE CASCADE,
-      CHECK(metadata->>'data_classification' = 'SYNTHETIC_DEMO_ONLY')
+      CHECK(COALESCE(metadata->>'data_classification','') = 'SYNTHETIC_DEMO_ONLY')
     );
     CREATE INDEX ix_demo_portfolio_loans_queue
       ON demo_portfolio_loans(tenant_id, status, created_at DESC);
@@ -72,7 +72,7 @@ def upgrade():
       UNIQUE(tenant_id, lc_ref),
       FOREIGN KEY(tenant_id, customer_id)
         REFERENCES demo_portfolio_customers(tenant_id, id) ON DELETE CASCADE,
-      CHECK(metadata->>'data_classification' = 'SYNTHETIC_DEMO_ONLY')
+      CHECK(COALESCE(metadata->>'data_classification','') = 'SYNTHETIC_DEMO_ONLY')
     );
     CREATE INDEX ix_demo_portfolio_lc_queue
       ON demo_portfolio_letters_of_credit(tenant_id, status, created_at DESC);
