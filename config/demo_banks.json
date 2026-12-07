@@ -1,0 +1,220 @@
+{
+  "schema_version": "1.0.0",
+  "environment": "demo",
+  "institution_count": 10,
+  "shared_sovereign_api_count": 5,
+  "external_banker_api_count": 5,
+  "common_sovereign_api_base": "http://api:8000/api/v1",
+  "external_api_policy": {
+    "mode": "mock_only",
+    "network_scope": "docker_internal",
+    "tls_required_for_nonlocal": true,
+    "credentials_source": "runtime_secret_manager_only",
+    "retry": "bounded_exponential_with_jitter",
+    "idempotency_required": true,
+    "signature": "HMAC-SHA256 demo key per bank; production requires asymmetric mTLS/signing",
+    "writes_enabled": false
+  },
+  "banks": [
+    {
+      "bank_id": "bank-01",
+      "display_name": "Aster National Demo Bank",
+      "tenant_id": "bank-01-tenant",
+      "integration_mode": "shared_sovereign_api",
+      "api_base": "http://api:8000/api/v1",
+      "adapter_profile": "sovereign_native_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-02",
+      "display_name": "BlueRiver Demo Bank",
+      "tenant_id": "bank-02-tenant",
+      "integration_mode": "shared_sovereign_api",
+      "api_base": "http://api:8000/api/v1",
+      "adapter_profile": "sovereign_native_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-03",
+      "display_name": "Cedar Finance Demo Bank",
+      "tenant_id": "bank-03-tenant",
+      "integration_mode": "shared_sovereign_api",
+      "api_base": "http://api:8000/api/v1",
+      "adapter_profile": "sovereign_native_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-04",
+      "display_name": "Delta Union Demo Bank",
+      "tenant_id": "bank-04-tenant",
+      "integration_mode": "shared_sovereign_api",
+      "api_base": "http://api:8000/api/v1",
+      "adapter_profile": "sovereign_native_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-05",
+      "display_name": "Evergreen Trust Demo Bank",
+      "tenant_id": "bank-05-tenant",
+      "integration_mode": "shared_sovereign_api",
+      "api_base": "http://api:8000/api/v1",
+      "adapter_profile": "sovereign_native_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-06",
+      "display_name": "Fjord Digital Demo Bank",
+      "tenant_id": "bank-06-tenant",
+      "integration_mode": "external_banker_api",
+      "api_base": "http://banker-01:8080/api/v1",
+      "adapter_profile": "banker_mock_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-07",
+      "display_name": "Granite Commercial Demo Bank",
+      "tenant_id": "bank-07-tenant",
+      "integration_mode": "external_banker_api",
+      "api_base": "http://banker-02:8080/api/v1",
+      "adapter_profile": "banker_mock_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-08",
+      "display_name": "Harbor Mutual Demo Bank",
+      "tenant_id": "bank-08-tenant",
+      "integration_mode": "external_banker_api",
+      "api_base": "http://banker-03:8080/api/v1",
+      "adapter_profile": "banker_mock_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-09",
+      "display_name": "Indigo Islamic Demo Bank",
+      "tenant_id": "bank-09-tenant",
+      "integration_mode": "external_banker_api",
+      "api_base": "http://banker-04:8080/api/v1",
+      "adapter_profile": "banker_mock_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    },
+    {
+      "bank_id": "bank-10",
+      "display_name": "Juniper Cooperative Demo Bank",
+      "tenant_id": "bank-10-tenant",
+      "integration_mode": "external_banker_api",
+      "api_base": "http://banker-05:8080/api/v1",
+      "adapter_profile": "banker_mock_v1",
+      "seed_profile": {
+        "accounts": 100,
+        "transactions": 200,
+        "compliance_cases": 25,
+        "risk_assessments": 20,
+        "fraud_cases": 20,
+        "loan_applications": 15,
+        "letters_of_credit": 10
+      },
+      "data_classification": "SYNTHETIC_DEMO_ONLY",
+      "writes_enabled": false,
+      "external_credentials_required": false
+    }
+  ]
+}
