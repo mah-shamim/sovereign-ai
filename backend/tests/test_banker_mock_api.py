@@ -1,4 +1,6 @@
-import os\nimport time\nos.environ.setdefault("BANKER_MOCK_BANK_ID", "bank-06")\nos.environ.setdefault("BANKER_MOCK_HMAC_KEY", "test-module-import-key-" + "z" * 32)\nfrom fastapi.testclient import TestClient
+import os
+import time
+os.environ.setdefault("BANKER_MOCK_BANK_ID", "bank-06")\nos.environ.setdefault("BANKER_MOCK_HMAC_KEY", "test-module-import-key-" + "z" * 32)\nfrom fastapi.testclient import TestClient
 from app.mock_banker_api import create_app
 from app.services.banker_mock_client import signed_headers
 
