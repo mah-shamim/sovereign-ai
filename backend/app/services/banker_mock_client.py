@@ -12,6 +12,6 @@ def signed_headers(secret: str, method: str, path: str, query: dict | None = Non
         raise ValueError("demo Banker API key must be at least 32 characters")
     ts = str(int(time.time()) if timestamp is None else int(timestamp))
     query_string = urlencode(sorted((query or {}).items()), doseq=True)
-    canonical = "\\n".join((ts, method.upper(), path, query_string))
+    canonical = "\n".join((ts, method.upper(), path, query_string))
     signature = hmac.new(secret.encode(), canonical.encode(), hashlib.sha256).hexdigest()
     return {"X-Demo-Timestamp": ts, "X-Demo-Signature": signature}
