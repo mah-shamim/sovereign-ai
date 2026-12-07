@@ -13,7 +13,7 @@ services:
 
 
   banker-mock-01:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f15f09ac4119}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-06"
@@ -28,7 +28,7 @@ services:
     restart: unless-stopped
 
   banker-mock-02:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f15f09ac4119}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-07"
@@ -43,7 +43,7 @@ services:
     restart: unless-stopped
 
   banker-mock-03:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f15f09ac4119}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-08"
@@ -58,7 +58,7 @@ services:
     restart: unless-stopped
 
   banker-mock-04:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f15f09ac4119}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-09"
@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
 
   banker-mock-05:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f15f09ac4119}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-10"
@@ -88,7 +88,7 @@ services:
     restart: unless-stopped
 
   demo-seed:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-151c7ed0c182}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f15f09ac4119}
     profiles: ["demo"]
     env_file: .env.demo
     environment:

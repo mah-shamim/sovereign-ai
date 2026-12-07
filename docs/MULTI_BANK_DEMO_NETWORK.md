@@ -147,3 +147,8 @@ This implements isolated mock upstream services and their request-signing primit
 **not** yet implement a scheduled ingestion worker, a production Banker API connector, mTLS,
 secret-manager delivery, or durable cross-bank PostgreSQL portfolio seeding. Do not describe the
 five mock services as live-bank integrations.
+
+
+### Demo signing-key defaults
+
+The five `BANKER_06_HMAC_KEY` through `BANKER_10_HMAC_KEY` entries in `.env.example` are fixed synthetic placeholders used only so CI can parse the optional demo Compose overlay. They are public test values and must never be reused outside this synthetic, read-only demo. The `demo.sh` and `demo.ps1` launchers instead generate distinct cryptographically random 256-bit keys in the local `.env.demo` file and preserve existing local keys. The launchers pin API and web images to `sha-f15f09ac4119`, published after the mock service merge.

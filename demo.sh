@@ -19,7 +19,7 @@ if [ ! -f .env.demo ]; then
   COMPLIANCE_PASSWORD="$(openssl rand -hex 16)"
   cat > .env.demo <<EOF
 SOVEREIGN_ENV_FILE=.env.demo
-SOVEREIGN_AI_VERSION=sha-151c7ed0c182
+SOVEREIGN_AI_VERSION=sha-f15f09ac4119
 API_IMAGE=docker.io/mahshamim/sovereign-ai-api
 WEB_IMAGE=docker.io/mahshamim/sovereign-ai-web
 ENVIRONMENT=development
@@ -58,7 +58,7 @@ for bank in 06 07 08 09 10; do
 done
 
 # Upgrade the image pin without replacing local secrets or demo passwords.
-awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-151c7ed0c182" } { print }' .env.demo > .env.demo.tmp
+awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-f15f09ac4119" } { print }' .env.demo > .env.demo.tmp
 mv .env.demo.tmp .env.demo
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
