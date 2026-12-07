@@ -17,6 +17,20 @@ class DataControlsTests(unittest.TestCase):
         self.assertNotIn("+৮৮০১৭১২৩৪৫৬৭৮", output)
         self.assertEqual(output.count("[REDACTED_PHONE]"), 2)
 
+    def test_redacts_formatted_bangladesh_phone_numbers(self):
+        samples = (
+            "01712-345678",
+            "01712 345678",
+            "+880 1712-345678",
+            "০১৭১২-৩৪৫৬৭৮",
+            "+৮৮০ ১৭১২-৩৪৫৬৭৮",
+        )
+        for value in samples:
+            with self.subTest(value=value):
+                output = redact_unstructured_text(value)
+                self.assertNotIn(value, output)
+                self.assertIn("[REDACTED_PHONE]", output)
+
     def test_redacts_bearer_and_api_credentials(self):
         value = "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secretvalue api_key=sk_test_123456"
         output = redact_unstructured_text(value)
