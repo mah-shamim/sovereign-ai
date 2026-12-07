@@ -5,7 +5,7 @@ The deterministic baseline detects:
 - Compact three-part JWT-shaped values even when they appear outside an Authorization Bearer header
 - Recognizable AWS access-key IDs, GitHub token prefixes, Slack token prefixes, Google API-key prefixes and Stripe-style live/test secret prefixes
 - PEM private-key blocks spanning multiple lines
-- Email addresses and Bangladesh mobile numbers in ASCII or Bangla digits
+- Email addresses and Bangladesh mobile numbers in ASCII or Bangla digits, including common space/hyphen-separated forms
 - Long numeric identifiers written with either digit set
 
 ## Ingestion enforcement boundary
