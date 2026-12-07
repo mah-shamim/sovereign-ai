@@ -81,8 +81,8 @@ they must not be exposed on host interfaces by default.
    caller-controlled tenant header or request body.
 2. Set transaction-local tenant context for every database transaction and rely on FORCE RLS.
 3. Use unique service identities and signing keys per external mock bank; never share a demo key.
-4. Verify HMAC/signature, timestamp skew and replay/idempotency key before accepting an event.
-   Production integrations must use institution-approved mTLS and asymmetric signing/key rotation.
+4. Verify HMAC/signature, timestamp skew, unique nonce and replay protection before accepting a
+   request. Production integrations must use institution-approved mTLS and asymmetric signing/key rotation.
 5. Validate schemas and enforce payload size, rate limits, timeouts, bounded retries and a dead-letter
    path. Retry only idempotent operations.
 6. Preserve source bank reference, event ID, ingestion time and hash for reconciliation/audit.
@@ -94,7 +94,6 @@ they must not be exposed on host interfaces by default.
 
 Each mock bank should implement these read-only endpoints:
 
-- `GET /api/v1/health`
 - `GET /api/v1/bank/profile`
 - `GET /api/v1/accounts?cursor=...`
 - `GET /api/v1/transactions?since=...&cursor=...`
@@ -129,7 +128,7 @@ The fixture contains 40 synthetic loan records and 25 synthetic LC records, each
 
 ## Implemented mock Banker API containers
 
-The demo Compose overlay now defines five separate internal services for banks 06–10:
+The demo Compose overlay defines five separate internal services for banks 06–10:
 `banker-mock-01` through `banker-mock-05`. They share the application image but run as separate
 processes with a distinct bank ID and independently generated 256-bit HMAC key. No host ports
 are published. The PowerShell and POSIX demo launchers append missing per-bank keys to the local
@@ -137,18 +136,17 @@ are published. The PowerShell and POSIX demo launchers append missing per-bank k
 
 Each service exposes a health endpoint and the read-only contract above. All data is generated
 deterministically and carries `SYNTHETIC_DEMO_ONLY`. Requests other than health must include
-`X-Demo-Timestamp` and `X-Demo-Signature`; signatures cover timestamp, HTTP method, path and
-query string, and timestamps outside a 60-second window are rejected. The service rejects
-non-GET requests, limits page sizes and prevents reading another bank's statement/event by
-reference prefix. A small client signer and tests cover valid/invalid signatures and read-only
-behavior.
+`X-Demo-Timestamp`, `X-Demo-Nonce` and `X-Demo-Signature`. The signature covers timestamp,
+nonce, HTTP method, path and normalized query string. Timestamps outside a 60-second window,
+malformed nonces and previously accepted nonces are rejected. The nonce cache is bounded to
+10,000 entries and fails closed when full.
 
-This implements isolated mock upstream services and their request-signing primitive. It does
-**not** yet implement a scheduled ingestion worker, a production Banker API connector, mTLS,
-secret-manager delivery, or durable cross-bank PostgreSQL portfolio seeding. Do not describe the
-five mock services as live-bank integrations.
+**Demo limitation:** replay detection is process-local and expires after 60 seconds. It protects
+a single-process mock demo only; it is not a distributed replay defense. A production connector
+must use a shared durable replay store or a vetted mTLS/API gateway with institution-approved
+key custody and rotation. No replay-protection claim should be made for multi-worker or
+multi-replica deployments based on this in-memory cache.
 
-
-### Demo signing-key defaults
-
-The five `BANKER_06_HMAC_KEY` through `BANKER_10_HMAC_KEY` entries in `.env.example` are fixed synthetic placeholders used only so CI can parse the optional demo Compose overlay. They are public test values and must never be reused outside this synthetic, read-only demo. The `demo.sh` and `demo.ps1` launchers instead generate distinct cryptographically random 256-bit keys in the local `.env.demo` file and preserve existing local keys. The launchers pin API and web images to `sha-f15f09ac4119`, published after the mock service merge.
+The mock rejects non-GET requests, limits page sizes and prevents reading another bank's
+statement/event by reference prefix. The client signer generates a fresh cryptographic nonce
+for each request. These are isolated mock upstreams, not live-bank integrations.
