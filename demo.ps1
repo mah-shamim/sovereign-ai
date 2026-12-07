@@ -50,7 +50,16 @@ CLAMAV_ENABLED=true
 "@ | Set-Content -Encoding ascii ".env.demo"
   $rng.Dispose()
 }
+# Ensure each internal mock Banker API has a distinct, local-only signing key.
 $envContent = Get-Content ".env.demo"
+foreach ($bank in @("06", "07", "08", "09", "10")) {
+  $keyName = "BANKER_${bank}_HMAC_KEY"
+  if (-not ($envContent | Where-Object { $_.StartsWith("$keyName=") })) {
+    $envContent += "$keyName=$(New-HexSecret)"
+  }
+}
+Set-Content -Encoding ascii ".env.demo" $envContent
+
 if ($envContent | Where-Object { $_ -like 'SOVEREIGN_AI_VERSION=*' }) {
   $envContent = $envContent -replace '^SOVEREIGN_AI_VERSION=.*', 'SOVEREIGN_AI_VERSION=sha-151c7ed0c182'
 } else {
