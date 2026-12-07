@@ -33,10 +33,26 @@ def verify_files(export_path: str, keyring_path: str) -> dict:
         signature_result = {"valid": False, "status": "missing_or_invalid_key_id"}
     elif key_id not in keyring:
         signature_result = {"valid": False, "status": "untrusted_key_id", "key_id": key_id}
-    elif not isinstance(keyring[key_id], str):
-        signature_result = {"valid": False, "status": "invalid_trusted_key", "key_id": key_id}
     else:
-        signature_result = verify_export_signature(payload, keyring[key_id])
+        trusted_entry = keyring[key_id]
+        # Legacy string entries remain supported. New entries can explicitly
+        # revoke a signer without deleting its historical trust record.
+        if isinstance(trusted_entry, str):
+            public_key = trusted_entry
+            key_status = "active"
+        elif isinstance(trusted_entry, dict):
+            public_key = trusted_entry.get("public_key")
+            key_status = trusted_entry.get("status")
+        else:
+            public_key = None
+            key_status = None
+
+        if key_status == "revoked":
+            signature_result = {"valid": False, "status": "revoked_key", "key_id": key_id}
+        elif key_status != "active" or not isinstance(public_key, str) or not public_key:
+            signature_result = {"valid": False, "status": "invalid_trusted_key", "key_id": key_id}
+        else:
+            signature_result = verify_export_signature(payload, public_key)
 
     chain_result = verify_audit_export(payload)
     accepted = chain_result.get("valid") is True and signature_result.get("valid") is True

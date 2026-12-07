@@ -60,3 +60,42 @@ def test_cli_rejects_symlinked_export(tmp_path, capsys):
     keyring_file.write_text(json.dumps({"audit-key-2026": public}), encoding="utf-8")
     assert main([str(export_link), "--trusted-keyring", str(keyring_file)]) == 2
     assert json.loads(capsys.readouterr().out)["status"] == "input_error"
+
+
+def test_cli_rejects_revoked_signer_from_trusted_keyring(tmp_path):
+    payload, public = _signed_export()
+    export_file, keyring_file = tmp_path / "export.json", tmp_path / "trusted-keys.json"
+    export_file.write_text(json.dumps(payload), encoding="utf-8")
+    keyring_file.write_text(
+        json.dumps({"audit-key-2026": {"public_key": public, "status": "revoked"}}),
+        encoding="utf-8",
+    )
+    report = verify_files(str(export_file), str(keyring_file))
+    assert report["accepted"] is False
+    assert report["signature"]["status"] == "revoked_key"
+
+
+def test_cli_accepts_active_metadata_keyring_entry(tmp_path):
+    payload, public = _signed_export()
+    export_file, keyring_file = tmp_path / "export.json", tmp_path / "trusted-keys.json"
+    export_file.write_text(json.dumps(payload), encoding="utf-8")
+    keyring_file.write_text(
+        json.dumps({"audit-key-2026": {"public_key": public, "status": "active"}}),
+        encoding="utf-8",
+    )
+    report = verify_files(str(export_file), str(keyring_file))
+    assert report["accepted"] is True
+    assert report["signature"]["status"] == "verified"
+
+
+def test_cli_rejects_unknown_key_status(tmp_path):
+    payload, public = _signed_export()
+    export_file, keyring_file = tmp_path / "export.json", tmp_path / "trusted-keys.json"
+    export_file.write_text(json.dumps(payload), encoding="utf-8")
+    keyring_file.write_text(
+        json.dumps({"audit-key-2026": {"public_key": public, "status": "pending"}}),
+        encoding="utf-8",
+    )
+    report = verify_files(str(export_file), str(keyring_file))
+    assert report["accepted"] is False
+    assert report["signature"]["status"] == "invalid_trusted_key"
