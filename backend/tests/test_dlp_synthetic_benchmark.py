@@ -19,6 +19,7 @@ POSITIVE_CASES = (
     ("payment_restricted_key", "Payment rk_test_" + "c" * 24, "rk_test_" + "c" * 24),
     ("pem_private_key", "-----BEGIN PRIVATE KEY-----\nsynthetic-private-material\n-----END PRIVATE KEY-----", "synthetic-private-material"),
     ("bearer", "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secretvalue", "eyJhbGciOiJIUzI1NiJ9.secretvalue"),
+    ("standalone_jwt", "Log token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.signaturevalue123", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.signaturevalue123"),
     ("labelled_secret", "api_key=synthetic-secret-value", "synthetic-secret-value"),
     ("refresh_token", "refresh_token: synthetic-refresh-value", "synthetic-refresh-value"),
     ("client_secret", "client-secret=synthetic-client-secret", "synthetic-client-secret"),
@@ -35,8 +36,8 @@ NEGATIVE_CASES = (
     "Authorization: Bearer short is not a token-shaped bearer value.",
     "xoxb-short is not a token-shaped Slack credential.",
     "-----BEGIN PRIVATE KEY----- incomplete PEM block without an end marker",
+    "eyJhbGciOiJIUzI1NiJ9.payload is a two-segment near miss.",
 )
-
 
 class SyntheticDLPBenchmarkTests(unittest.TestCase):
     def test_synthetic_positive_recall_is_complete(self):
@@ -59,8 +60,8 @@ class SyntheticDLPBenchmarkTests(unittest.TestCase):
 
     def test_benchmark_reports_explicit_fixture_denominators(self):
         # Keep the small fixture's scope visible; this is not a population estimate.
-        self.assertEqual(len(POSITIVE_CASES), 16)
-        self.assertEqual(len(NEGATIVE_CASES), 10)
+        self.assertEqual(len(POSITIVE_CASES), 17)
+        self.assertEqual(len(NEGATIVE_CASES), 11)
 
 
 if __name__ == "__main__":
