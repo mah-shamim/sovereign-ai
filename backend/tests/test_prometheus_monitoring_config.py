@@ -17,6 +17,8 @@ def test_prometheus_alerts_use_only_metrics_exported_by_api():
     alerts = (ROOT / "config/prometheus/alerts.yml").read_text(encoding="utf-8")
     assert "SovereignAPIUnreachable" in alerts
     assert "sovereign_http_requests_total" in alerts
-    assert "sovereign_http_request_duration_seconds_sum" in alerts
+    assert "sovereign_http_request_duration_seconds_bucket" in alerts
+    assert "histogram_quantile" in alerts
+    assert "sovereign_http_request_duration_seconds_sum" not in alerts
     assert "tenant_id" not in alerts
     assert "Authorization" not in alerts
