@@ -28,12 +28,13 @@ groups:
           summary: Sovereign AI API 5xx rate is above 5 percent
           description: More than 5 percent of observed API requests returned 5xx over the last five minutes, with at least 20 requests.
 
-      - alert: SovereignAPIHighMeanRequestDuration
+      - alert: SovereignAPIHighP95RequestDuration
         expr: |
-          (
-            sum(rate(sovereign_http_request_duration_seconds_sum{job="sovereign-ai-api"}[5m]))
-            /
-            clamp_min(sum(rate(sovereign_http_requests_total{job="sovereign-ai-api"}[5m])), 0.001)
+          histogram_quantile(
+            0.95,
+            sum by (le) (
+              rate(sovereign_http_request_duration_seconds_bucket{job="sovereign-ai-api"}[5m])
+            )
           ) > 2
           and
           sum(increase(sovereign_http_requests_total{job="sovereign-ai-api"}[5m])) > 20
@@ -42,5 +43,5 @@ groups:
           severity: warning
           service: sovereign-ai
         annotations:
-          summary: Sovereign AI API mean request duration exceeds two seconds
-          description: Mean observed request duration exceeded two seconds over five minutes. This is a mean, not a percentile SLO.
+          summary: Sovereign AI API p95 request duration exceeds two seconds
+          description: Estimated p95 latency from fixed-bucket request histograms exceeded two seconds over five minutes. This is an alert signal, not a contractual SLO.
