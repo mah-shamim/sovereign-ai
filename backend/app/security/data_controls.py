@@ -26,7 +26,7 @@ _PATTERNS = (
     # Context labels reduce false positives on ordinary numeric references.
     (re.compile(r"(?i)(?:\bNID\b\s*(?:number|no\.?|নম্বর)?|\bnational[\s-]*id(?:entity)?(?:\s*(?:number|no\.?))?|জাতীয় পরিচয়(?:পত্র|\s*নম্বর)?)\s*[:=#-]?\s*[0-9০-৯]{10,17}"), "[REDACTED_NATIONAL_ID]"),
     (re.compile(r"(?i)(?:\baccount|\bacct\.?|অ্যাকাউন্ট)\s*(?:number|no\.?|#|নম্বর|নং)\s*[:=#-]?\s*[0-9০-৯][0-9০-৯ -]{6,24}[0-9০-৯]"), "[REDACTED_ACCOUNT_NUMBER]"),
-    (re.compile(r"(?i)\bpassport\s*(?:number|no\.?|#)?\s*[:=#-]?\s*[A-Z0-9]{6,12}\b"), "[REDACTED_PASSPORT]"),
+    (re.compile(r"(?i)\bpassport\s*(?:(?:number|no\.?|#)\s*)?[:=#]\s*[A-Z0-9]{6,12}\b"), "[REDACTED_PASSPORT]"),
     (re.compile(r"(?i)\bIBAN\s*[:=#-]?\s*[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}\b"), "[REDACTED_IBAN]"),
     (re.compile(r"(?i)(?:\b(?:credit\s+card|debit\s+card|card)|কার্ড)\s*(?:number|no\.?|#|নম্বর|নং)?\s*[:=#-]?\s*(?:[0-9০-৯][ -]?){12,18}[0-9০-৯]"), "[REDACTED_PAYMENT_CARD]"),
     (re.compile(rf"(?<![{_BD_DIGITS}])[{_BD_DIGITS}]{{13,17}}(?![{_BD_DIGITS}])"), "[REDACTED_IDENTIFIER]"),
