@@ -13,8 +13,8 @@ def test_mock_banker_api_requires_valid_hmac_and_is_read_only():
     client = TestClient(create_app("bank-06", KEY))
     assert client.get("/health").status_code == 200
     path = "/api/v1/accounts"
-    headers = signed_headers(KEY, "GET", path, {"limit": 2}, int(time.time()))
-    response = client.get(path, params={"limit": 2}, headers=headers)
+    headers = signed_headers(KEY, "GET", path, {"limit": 2, "cursor": "0"}, int(time.time()))
+    response = client.get(path, params={"limit": 2, "cursor": "0"}, headers=headers)
     assert response.status_code == 200
     body = response.json()
     assert len(body["items"]) == 2
