@@ -609,3 +609,53 @@ def test_quarantine_retention_recovers_after_object_delete_before_metadata_commi
         assert db.execute(text("""SELECT count(*) FROM audit_events
           WHERE tenant_id='rls-a' AND action='documents.quarantine.purged'
             AND details->>'evidence_id'=:id"""), {"id": evidence_id}).scalar_one() == 1
+
+
+def test_durable_multi_bank_portfolio_rows_are_tenant_isolated():
+    with engine.begin() as connection:
+        connection.execute(text("""
+          INSERT INTO tenants(id,name)
+          VALUES ('rls-multi-a','Synthetic Multi Bank A'),('rls-multi-b','Synthetic Multi Bank B')
+          ON CONFLICT DO NOTHING
+        """))
+    marker = '{"data_classification":"SYNTHETIC_DEMO_ONLY"}'
+    with db_session("rls-multi-a") as db:
+        db.execute(text("""
+          INSERT INTO demo_portfolio_customers
+            (id,tenant_id,global_customer_id,local_customer_ref,customer_type,metadata)
+          VALUES ('portfolio-customer-a','rls-multi-a','GLOBAL-CUST-00001',
+                  'BANK-A-CUST-00001','retail',CAST(:metadata AS jsonb))
+          ON CONFLICT DO NOTHING
+        """), {"metadata": marker})
+        db.execute(text("""
+          INSERT INTO demo_portfolio_accounts
+            (id,tenant_id,customer_id,local_account_ref,currency,metadata)
+          VALUES ('portfolio-account-a','rls-multi-a','portfolio-customer-a',
+                  'BANK-A-ACC-00001','BDT',CAST(:metadata AS jsonb))
+          ON CONFLICT DO NOTHING
+        """), {"metadata": marker})
+        db.execute(text("""
+          INSERT INTO demo_portfolio_loans
+            (id,tenant_id,loan_ref,customer_id,amount_bdt,product,status,decision_policy,metadata)
+          VALUES ('portfolio-loan-a','rls-multi-a','SYN-LOAN-A','portfolio-customer-a',
+                  1000,'agriculture','under_review','HUMAN_REVIEW_REQUIRED',CAST(:metadata AS jsonb))
+          ON CONFLICT DO NOTHING
+        """), {"metadata": marker})
+        db.execute(text("""
+          INSERT INTO demo_portfolio_letters_of_credit
+            (id,tenant_id,lc_ref,customer_id,amount_bdt,status,issuance_enabled,metadata)
+          VALUES ('portfolio-lc-a','rls-multi-a','SYN-LC-A','portfolio-customer-a',
+                  2000,'draft',false,CAST(:metadata AS jsonb))
+          ON CONFLICT DO NOTHING
+        """), {"metadata": marker})
+    with db_session("rls-multi-b") as db:
+        for table in ("demo_portfolio_customers", "demo_portfolio_accounts",
+                      "demo_portfolio_loans", "demo_portfolio_letters_of_credit"):
+            assert db.execute(text(f"SELECT count(*) FROM {table}")).scalar_one() == 0
+        with pytest.raises(Exception):
+            db.execute(text("""
+              INSERT INTO demo_portfolio_accounts
+                (id,tenant_id,customer_id,local_account_ref,currency,metadata)
+              VALUES ('portfolio-account-cross','rls-multi-b','portfolio-customer-a',
+                      'BANK-B-ACC-00001','BDT',CAST(:metadata AS jsonb))
+            """), {"metadata": marker})
