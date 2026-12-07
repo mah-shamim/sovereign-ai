@@ -8,10 +8,14 @@ from threading import Lock
 
 
 class HttpMetrics:
+    # Fixed buckets keep the series count bounded and support percentile alerts.
+    _LATENCY_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0)
+
     def __init__(self):
         self._lock = Lock()
         self._counts = defaultdict(int)
         self._duration_sum = defaultdict(float)
+        self._duration_bucket_counts = defaultdict(int)
 
     def observe(self, method: str, route: str, status: int, duration_seconds: float) -> None:
         # Callers must pass a framework route template, never a raw URL.
@@ -22,14 +26,19 @@ class HttpMetrics:
         status_value = int(status)
         status_label = str(status_value if 100 <= status_value <= 599 else 500)
         key = (method_label, route_label, status_label)
+        duration = max(0.0, float(duration_seconds))
         with self._lock:
             self._counts[key] += 1
-            self._duration_sum[key] += max(0.0, float(duration_seconds))
+            self._duration_sum[key] += duration
+            for boundary in self._LATENCY_BUCKETS:
+                if duration <= boundary:
+                    self._duration_bucket_counts[(key, boundary)] += 1
 
     def render(self) -> str:
         with self._lock:
             counts = dict(self._counts)
             durations = dict(self._duration_sum)
+            buckets = dict(self._duration_bucket_counts)
         lines = [
             "# HELP sovereign_http_requests_total Total HTTP requests, excluding the metrics scrape endpoint.",
             "# TYPE sovereign_http_requests_total counter",
@@ -38,12 +47,24 @@ class HttpMetrics:
             labels = f'method="{_escape(method)}",route="{_escape(route)}",status="{status}"'
             lines.append(f"sovereign_http_requests_total{{{labels}}} {count}")
         lines.extend([
-            "# HELP sovereign_http_request_duration_seconds_sum Sum of observed HTTP request durations.",
-            "# TYPE sovereign_http_request_duration_seconds_sum counter",
+            "# HELP sovereign_http_request_duration_seconds Request duration histogram.",
+            "# TYPE sovereign_http_request_duration_seconds histogram",
         ])
-        for (method, route, status), value in sorted(durations.items()):
-            labels = f'method="{_escape(method)}",route="{_escape(route)}",status="{status}"'
-            lines.append(f"sovereign_http_request_duration_seconds_sum{{{labels}}} {value:.9f}")
+        for key in sorted(counts):
+            method, route, status = key
+            base_labels = f'method="{_escape(method)}",route="{_escape(route)}",status="{status}"'
+            for boundary in self._LATENCY_BUCKETS:
+                count = buckets.get((key, boundary), 0)
+                lines.append(
+                    f'sovereign_http_request_duration_seconds_bucket{{{base_labels},le="{boundary:g}"}} {count}'
+                )
+            lines.append(
+                f'sovereign_http_request_duration_seconds_bucket{{{base_labels},le="+Inf"}} {counts[key]}'
+            )
+            lines.append(f"sovereign_http_request_duration_seconds_count{{{base_labels}}} {counts[key]}")
+            lines.append(
+                f"sovereign_http_request_duration_seconds_sum{{{base_labels}}} {durations.get(key, 0.0):.9f}"
+            )
         return "\n".join(lines) + "\n"
 
 
