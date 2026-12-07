@@ -5,7 +5,8 @@ import hashlib
 import hmac
 import os
 import time
-from fastapi import FastAPI, HTTPException, Request\nfrom fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 BANK_ID = os.getenv("BANKER_MOCK_BANK_ID", "")
 SECRET = os.getenv("BANKER_MOCK_HMAC_KEY", "")
@@ -34,7 +35,7 @@ def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI
             return JSONResponse(status_code=401, content={"detail": "invalid demo signature timestamp"})
         if abs(int(time.time()) - ts) > 60:
             return JSONResponse(status_code=401, content={"detail": "stale demo signature"})
-        canonical = "\\n".join((timestamp, request.method.upper(), request.url.path, request.url.query))
+        canonical = "\n".join((timestamp, request.method.upper(), request.url.path, request.url.query))
         expected = hmac.new(selected_secret.encode(), canonical.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(signature, expected):
             return JSONResponse(status_code=401, content={"detail": "invalid demo signature"})
