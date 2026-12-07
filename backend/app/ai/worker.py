@@ -8,8 +8,19 @@ from sqlalchemy import text
 from app.ai.rag import chunk_text
 from app.ai.providers import provider
 from app.core.db import db_session
+from app.security.data_controls import redact_unstructured_text
 
 log = logging.getLogger("sovereign.document_worker")
+
+
+def prepare_index_chunks(source: str) -> list[str]:
+    """Redact supported secrets/identifiers before any text reaches embeddings.
+
+    The source document remains unchanged for evidence fidelity and authorized
+    document review. Only derived chunk text and embeddings use this transform.
+    """
+    return chunk_text(redact_unstructured_text(source))
+
 
 def claim_job():
     # Enumerate tenant IDs, then claim under each tenant's RLS context.
@@ -33,6 +44,7 @@ def claim_job():
                 return dict(row)
     return None
 
+
 async def process_job(job: dict):
     tenant = str(job["tenant_id"])
     try:
@@ -44,7 +56,8 @@ async def process_job(job: dict):
             """), {"doc": job["document_id"], "tenant": tenant}).scalar_one_or_none()
         if source is None:
             raise ValueError("Source document is missing or outside tenant scope")
-        chunks = chunk_text(source)
+        # Redaction occurs before embedding and before derived chunk persistence.
+        chunks = prepare_index_chunks(source)
         vectors = [await provider.embed(chunk) for chunk in chunks]
         with db_session(tenant) as db:
             db.execute(text("DELETE FROM ai_document_chunks WHERE tenant_id=:t AND document_id=:d"),
@@ -83,6 +96,7 @@ async def process_job(job: dict):
                    "doc": job["document_id"], "tenant": tenant})
         log.exception("Document ingestion job %s failed", job["id"])
 
+
 async def main():
     while True:
         job = claim_job()
@@ -90,6 +104,7 @@ async def main():
             await process_job(job)
         else:
             await asyncio.sleep(float(os.getenv("WORKER_POLL_SECONDS", "2")))
+
 
 if __name__ == "__main__":
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
