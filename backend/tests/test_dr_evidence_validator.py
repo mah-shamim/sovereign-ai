@@ -3,7 +3,7 @@ import hashlib
 
 import pytest
 
-from tools.validate_dr_evidence import validate_evidence
+from app.scripts.validate_dr_evidence import validate_evidence
 
 
 def valid_report():
