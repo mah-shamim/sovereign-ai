@@ -69,7 +69,7 @@ class SyntheticDLPBenchmarkTests(unittest.TestCase):
 
     def test_benchmark_reports_explicit_fixture_denominators(self):
         # Keep the small fixture's scope visible; this is not a population estimate.
-        self.assertEqual(len(POSITIVE_CASES), 22)
+        self.assertEqual(len(POSITIVE_CASES), 23)
         self.assertEqual(len(NEGATIVE_CASES), 14)
 
 
