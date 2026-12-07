@@ -23,6 +23,22 @@ class DataControlsTests(unittest.TestCase):
         self.assertNotIn("eyJhbGciOiJIUzI1NiJ9.secretvalue", output)
         self.assertNotIn("sk_test_123456", output)
 
+    def test_redacts_standalone_three_part_jwt(self):
+        token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50aGV0aWMifQ.signaturevalue123"
+        output = redact_unstructured_text("Log event token=" + token)
+        self.assertNotIn(token, output)
+        self.assertIn("[REDACTED_JWT]", output)
+
+    def test_does_not_redact_jwt_near_misses(self):
+        samples = (
+            "eyJhbGciOiJIUzI1NiJ9.payload",  # only two segments
+            "eyJabc.def.ghi",  # segments are too short
+            "routine.note.with.dots",
+        )
+        for value in samples:
+            with self.subTest(value=value):
+                self.assertEqual(redact_unstructured_text(value), value)
+
     def test_redacts_provider_specific_key_formats(self):
         samples = (
             ("AWS AKIA1234567890ABCDEF", "AKIA1234567890ABCDEF"),
