@@ -8,9 +8,11 @@ The deterministic baseline detects:
 - Email addresses and Bangladesh mobile numbers in ASCII or Bangla digits
 - Long numeric identifiers written with either digit set
 
-## Use
+## Ingestion enforcement boundary
 
-Call `redact_unstructured_text(text)` before storing or sending supported unstructured text to a downstream component. The function rejects non-text input and returns a transformed string. Provider-specific patterns are format heuristics; they do not validate whether a credential is active.
+The asynchronous document worker calls `redact_unstructured_text` before chunking output is sent to the embedding provider and before derived chunks are persisted. The original extracted source remains in the tenant-scoped document record to preserve evidence fidelity and authorized review. Consequently, source-document access remains sensitive-data access and must continue to be protected by tenant RLS, document ACLs, encryption, retention and audit controls. This transform protects only derived retrieval chunks and embeddings; it does not sanitize the original source.
+
+The transform is deterministic and may change chunk text and retrieval results. Re-indexing after a rule update changes derived chunk content; it does not rewrite the original document. The worker tests verify the redaction boundary using synthetic fixtures.
 
 ## Security boundary
 
