@@ -8,7 +8,7 @@ def test_worker_redacts_credentials_before_creating_index_chunks():
         "Policy note for the demo institution. "
         "Contact demo.user@example.test. "
         "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secretvalue. "
-        "Bangladesh contact ০১৭১২৩৪৫৬৭৮."
+        "Bangladesh contact ০১৭১২৩৪৫৬৭৮. NID: 1234567890. Account number: 1234-5678-9012."
     )
     chunks = prepare_index_chunks(source)
     indexed_text = " ".join(chunks)
@@ -19,6 +19,10 @@ def test_worker_redacts_credentials_before_creating_index_chunks():
     assert "[REDACTED_EMAIL]" in indexed_text
     assert "[REDACTED_BEARER_TOKEN]" in indexed_text
     assert "[REDACTED_PHONE]" in indexed_text
+    assert "1234567890" not in indexed_text
+    assert "1234-5678-9012" not in indexed_text
+    assert "[REDACTED_NATIONAL_ID]" in indexed_text
+    assert "[REDACTED_ACCOUNT_NUMBER]" in indexed_text
 
 
 def test_worker_preserves_non_sensitive_text_and_chunk_contract():
