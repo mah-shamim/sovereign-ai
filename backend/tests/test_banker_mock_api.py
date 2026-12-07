@@ -26,6 +26,7 @@ def test_mock_banker_api_requires_valid_hmac_and_is_read_only():
 def test_mock_banker_api_rejects_bad_signature_and_cross_bank_account():
     client = TestClient(create_app("bank-06", KEY))
     response = client.get("/api/v1/bank/profile", headers={"X-Demo-Timestamp": str(int(time.time())),
+                                                           "X-Demo-Nonce": "a" * 32,
                                                            "X-Demo-Signature": "0" * 64})
     assert response.status_code == 401
     path = "/api/v1/statements/bank-07-SYN-ACC-0001"
@@ -33,7 +34,26 @@ def test_mock_banker_api_rejects_bad_signature_and_cross_bank_account():
     assert client.get(path, headers=headers).status_code == 404
 
 
-def test_signer_rejects_short_key():
+def test_mock_banker_api_rejects_replayed_nonce_within_timestamp_window():
+    client = TestClient(create_app("bank-06", KEY))
+    path = "/api/v1/bank/profile"
+    headers = signed_headers(KEY, "GET", path, timestamp=int(time.time()), nonce="b" * 32)
+    assert client.get(path, headers=headers).status_code == 200
+    replay = client.get(path, headers=headers)
+    assert replay.status_code == 401
+    assert "replayed" in replay.json()["detail"]
+
+
+def test_mock_banker_api_rejects_malformed_nonce():
+    client = TestClient(create_app("bank-06", KEY))
+    headers = signed_headers(KEY, "GET", "/api/v1/bank/profile")
+    headers["X-Demo-Nonce"] = "not-a-valid-nonce"
+    assert client.get("/api/v1/bank/profile", headers=headers).status_code == 401
+
+
+def test_signer_rejects_short_key_and_malformed_nonce():
     import pytest
     with pytest.raises(ValueError):
         signed_headers("short", "GET", "/api/v1/accounts")
+    with pytest.raises(ValueError):
+        signed_headers(KEY, "GET", "/api/v1/accounts", nonce="bad")
