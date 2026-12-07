@@ -1,0 +1,120 @@
+# Ten-bank synthetic demo network
+
+## Scope
+
+This adds **ten additional fictional institutions** alongside Sovereign Demo Bank. It is a
+demo topology and integration contract, not a claim that ten new production-ready bank tenants
+have already been provisioned in the live application database.
+
+- Banks 01–05 share the Sovereign AI API process and API base URL.
+- Banks 06–10 connect through five separate, Docker-internal **mock Banker API** services.
+- Every bank has a unique tenant ID. Shared API does not mean shared tenant data.
+- All records must carry `SYNTHETIC_DEMO_ONLY`; financial write operations remain disabled.
+
+The machine-readable source of truth is [`config/demo_banks.json`](../config/demo_banks.json).
+Validate it with:
+
+```bash
+python tools/validate_demo_bank_network.py
+```
+
+## Institution roster
+
+| ID | Fictional institution | Integration |
+|---|---|---|
+| bank-01 | Aster National Demo Bank | Shared Sovereign API |
+| bank-02 | BlueRiver Demo Bank | Shared Sovereign API |
+| bank-03 | Cedar Finance Demo Bank | Shared Sovereign API |
+| bank-04 | Delta Union Demo Bank | Shared Sovereign API |
+| bank-05 | Evergreen Trust Demo Bank | Shared Sovereign API |
+| bank-06 | Fjord Digital Demo Bank | External mock Banker API |
+| bank-07 | Granite Commercial Demo Bank | External mock Banker API |
+| bank-08 | Harbor Mutual Demo Bank | External mock Banker API |
+| bank-09 | Indigo Islamic Demo Bank | External mock Banker API |
+| bank-10 | Juniper Cooperative Demo Bank | External mock Banker API |
+
+Each bank's seed target is at least 100 synthetic accounts, 200 transactions, 25 compliance
+cases, 20 risk assessments, 20 fraud review cases, 15 loan applications and 10 draft/review
+letters of credit. These are target counts in the manifest, not evidence of database rows already
+created. The existing Sovereign Demo Bank seed remains a separate institution.
+
+## Topology
+
+```mermaid
+flowchart TB
+  UI[Demo UI / operator]
+  API[Sovereign AI API]
+  subgraph Shared[Five banks — shared API process]
+    B1[Bank 01 tenant]
+    B2[Bank 02 tenant]
+    B3[Bank 03 tenant]
+    B4[Bank 04 tenant]
+    B5[Bank 05 tenant]
+  end
+  subgraph External[Five banks — separate mock Banker APIs]
+    M6[Banker mock 06]
+    M7[Banker mock 07]
+    M8[Banker mock 08]
+    M9[Banker mock 09]
+    M10[Banker mock 10]
+  end
+  UI --> API
+  B1 --> API
+  B2 --> API
+  B3 --> API
+  B4 --> API
+  B5 --> API
+  M6 --> API
+  M7 --> API
+  M8 --> API
+  M9 --> API
+  M10 --> API
+```
+
+The external mock services are separate logical upstreams. A future Compose implementation must
+give each one a distinct service name, health check, per-bank service identity and network policy;
+they must not be exposed on host interfaces by default.
+
+## Security and isolation contract
+
+1. Resolve tenant identity from authenticated server-side credentials/claims, never from a
+   caller-controlled tenant header or request body.
+2. Set transaction-local tenant context for every database transaction and rely on FORCE RLS.
+3. Use unique service identities and signing keys per external mock bank; never share a demo key.
+4. Verify HMAC/signature, timestamp skew and replay/idempotency key before accepting an event.
+   Production integrations must use institution-approved mTLS and asymmetric signing/key rotation.
+5. Validate schemas and enforce payload size, rate limits, timeouts, bounded retries and a dead-letter
+   path. Retry only idempotent operations.
+6. Preserve source bank reference, event ID, ingestion time and hash for reconciliation/audit.
+7. Treat upstream data as untrusted. Sanctions/AML matches remain human-review candidates.
+8. No payment, transfer, account mutation, loan approval/disbursement, LC issuance, freeze or block
+   action is enabled in this demo.
+
+## External Banker API contract (mock v1)
+
+Each mock bank should implement these read-only endpoints:
+
+- `GET /api/v1/health`
+- `GET /api/v1/bank/profile`
+- `GET /api/v1/accounts?cursor=...`
+- `GET /api/v1/transactions?since=...&cursor=...`
+- `GET /api/v1/statements/{account_ref}`
+- `GET /api/v1/events/{event_id}`
+
+Sovereign AI's adapter boundary should normalize responses into versioned internal DTOs and
+persist them only under the configured tenant. Do not assume every real Banker API has these paths:
+real institutions require their own signed interface specification and contract tests.
+
+## Acceptance evidence
+
+- Manifest validator passes and rejects wrong counts, duplicate tenant IDs, credentials and enabled
+  writes.
+- Per-tenant database integration tests prove cross-tenant reads/writes are denied.
+- Contract tests exercise each mock service independently, including bad signature, replay,
+  malformed payload, timeout, duplicate event and pagination.
+- Reconciliation tests prove stable idempotency and report unmatched/duplicate records.
+- UI clearly labels all ten institutions as synthetic.
+
+A manifest check alone does not prove database provisioning, RLS enforcement, running services,
+or API integration. Do not claim those until corresponding Compose, integration and browser tests
+are implemented and pass.
