@@ -56,3 +56,26 @@ def test_latency_histogram_keeps_cardinality_bounded_for_long_requests():
     rendered = metrics.render()
     assert 'le="10"} 0' in rendered
     assert 'le="+Inf"} 1' in rendered
+
+
+
+def test_metrics_cap_total_distinct_series_and_aggregate_overflow():
+    metrics = HttpMetrics()
+    for index in range(metrics._MAX_SERIES + 25):
+        metrics.observe("GET", f"/route/{index}", 200, 0.01)
+    rendered = metrics.render()
+    request_series = [
+        line for line in rendered.splitlines()
+        if line.startswith("sovereign_http_requests_total{")
+    ]
+    assert len(request_series) == metrics._MAX_SERIES + 1
+    assert 'method="OTHER",route="__overflow__",status="500"} 25' in rendered
+
+
+def test_metrics_reject_non_finite_or_negative_durations():
+    import pytest
+
+    metrics = HttpMetrics()
+    for value in (float("nan"), float("inf"), float("-inf"), -0.001, True):
+        with pytest.raises(ValueError, match="finite non-negative"):
+            metrics.observe("GET", "/health", 200, value)
