@@ -7,8 +7,6 @@ import os
 import re
 import threading
 import time
-
-from sqlalchemy.exc import SQLAlchemyError
 from urllib.parse import urlencode
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
