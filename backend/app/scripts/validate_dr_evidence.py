@@ -38,11 +38,17 @@ def _timestamp(value: Any, field: str) -> datetime:
 
 
 def _positive_number(value: Any, field: str, *, allow_zero: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"{field} must be a finite number")
-    if value < 0 or (value == 0 and not allow_zero):
+    try:
+        numeric = float(value)
+    except OverflowError:
+        raise ValueError(f"{field} must be a finite number") from None
+    if not math.isfinite(numeric):
+        raise ValueError(f"{field} must be a finite number")
+    if numeric < 0 or (numeric == 0 and not allow_zero):
         raise ValueError(f"{field} must be {'non-negative' if allow_zero else 'positive'}")
-    return float(value)
+    return numeric
 
 
 def _non_negative_integer(value: Any, field: str, *, allow_zero: bool = False) -> int:
