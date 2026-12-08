@@ -51,3 +51,57 @@ def test_tampered_backup_is_rejected_before_pg_restore(monkeypatch):
     monkeypatch.setattr("app.scripts.database_restore_verify.subprocess.Popen", forbidden_process)
     with pytest.raises(InvalidTag):
         restore_authenticated_archive(io.BytesIO(damaged), "postgresql://restore:secret@restore-db:5432/demo_restore_test")
+
+
+
+def _restore_schema_payload():
+    import json
+    from app.scripts.database_restore_verify import REQUIRED_FORCE_RLS_TABLES, REQUIRED_RESTORE_TABLES
+    return json.dumps({
+        "migration_versions": ["0023_banker_stmt_ingest"],
+        "tables": sorted(REQUIRED_RESTORE_TABLES),
+        "rls": {name: {"enabled": True, "forced": True}
+                for name in REQUIRED_FORCE_RLS_TABLES},
+    })
+
+
+def test_restore_schema_verifies_current_migration_head_tables_and_force_rls(monkeypatch):
+    from types import SimpleNamespace
+    from app.scripts import database_restore_verify as verify
+
+    monkeypatch.setattr(verify, "expected_migration_heads", lambda: ["0023_banker_stmt_ingest"])
+    monkeypatch.setattr(verify.subprocess, "run", lambda *args, **kwargs:
+                        SimpleNamespace(returncode=0, stdout=_restore_schema_payload(), stderr=""))
+    result = verify.verify_restored_schema("restore-db", "5432", "restore-user",
+                                           "sovereign_restore_test", {})
+    assert result["migration_heads"] == ["0023_banker_stmt_ingest"]
+    assert result["critical_table_count"] == len(verify.REQUIRED_RESTORE_TABLES)
+    assert set(result["force_rls_verified_tables"]) == verify.REQUIRED_FORCE_RLS_TABLES
+
+
+def test_restore_schema_rejects_stale_migration_head(monkeypatch):
+    from types import SimpleNamespace
+    from app.scripts import database_restore_verify as verify
+
+    monkeypatch.setattr(verify, "expected_migration_heads", lambda: ["0023_banker_stmt_ingest"])
+    monkeypatch.setattr(verify.subprocess, "run", lambda *args, **kwargs:
+                        SimpleNamespace(returncode=0, stdout=_restore_schema_payload().replace(
+                            "0023_banker_stmt_ingest", "0022_banker_txn_ingest"), stderr=""))
+    with pytest.raises(RuntimeError, match="Alembic revision"):
+        verify.verify_restored_schema("restore-db", "5432", "restore-user",
+                                       "sovereign_restore_test", {})
+
+
+def test_restore_schema_rejects_missing_force_rls(monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from app.scripts import database_restore_verify as verify
+
+    payload = json.loads(_restore_schema_payload())
+    payload["rls"]["banker_ingested_statements"]["forced"] = False
+    monkeypatch.setattr(verify, "expected_migration_heads", lambda: ["0023_banker_stmt_ingest"])
+    monkeypatch.setattr(verify.subprocess, "run", lambda *args, **kwargs:
+                        SimpleNamespace(returncode=0, stdout=json.dumps(payload), stderr=""))
+    with pytest.raises(RuntimeError, match="FORCE RLS"):
+        verify.verify_restored_schema("restore-db", "5432", "restore-user",
+                                       "sovereign_restore_test", {})
