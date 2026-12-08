@@ -152,3 +152,10 @@ def test_rejects_non_integer_restore_counters(field, value):
     report[field] = value
     with pytest.raises(ValueError, match="integer"):
         validate_evidence(report)
+
+
+def test_rejects_integer_too_large_for_finite_metric_representation():
+    report = valid_report()
+    report["load_metrics"]["duration_seconds"] = 10 ** 10000
+    with pytest.raises(ValueError, match="finite"):
+        validate_evidence(report)
