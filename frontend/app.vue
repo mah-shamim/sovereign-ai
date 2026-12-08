@@ -14,6 +14,10 @@ const status = ref('')
 const loading = ref(false)
 async function login() {
   status.value = ''
+  if (!email.value.trim() || password.value.length < 12) {
+    status.value = 'Enter a valid email and a password with at least 12 characters.'
+    return
+  }
   try {
     const result:any = await $fetch(`${config.public.apiBase}/auth/login`, { method:'POST', body:{email:email.value,password:password.value} })
     token.value = result.access_token
