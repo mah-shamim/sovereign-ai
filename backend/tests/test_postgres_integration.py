@@ -1,9 +1,10 @@
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import inspect, text
+from sqlalchemy import create_engine, inspect, text
 from app.core.db import engine, db_session
 from app.core.audit import audit_event
+from app.core.config import settings
 
 def test_alembic_schema_and_rls_tenant_isolation():
     assert engine.dialect.name == "postgresql"
@@ -797,3 +798,62 @@ def test_synthetic_statement_ingestion_is_durable_idempotent_and_tenant_scoped()
             SELECT count(*) FROM banker_ingested_statements
             WHERE tenant_id=:tenant
         """), {"tenant": bank_id}).scalar_one() == 0
+
+
+def test_custom_rbac_roles_and_permission_mappings_are_tenant_isolated():
+    """Tenant-specific role names and their ACL mappings must not cross RLS boundaries."""
+    with engine.begin() as connection:
+        connection.execute(text("""
+            INSERT INTO tenants(id,name)
+            VALUES ('rbac-tenant-a','RBAC Tenant A'),('rbac-tenant-b','RBAC Tenant B')
+            ON CONFLICT (id) DO NOTHING
+        """))
+
+    # Role catalog writes are deliberately reserved for the schema/admin connection.
+    admin_engine = create_engine(settings.migration_database_url, pool_pre_ping=True)
+    try:
+        with admin_engine.begin() as connection:
+            connection.execute(text("""
+                INSERT INTO roles(id,tenant_id,role_key,name,is_system)
+                VALUES
+                  ('redteam-role-a','rbac-tenant-a','redteam_custom','Tenant A Custom',false),
+                  ('redteam-role-b','rbac-tenant-b','redteam_custom','Tenant B Custom',false)
+                ON CONFLICT (id) DO NOTHING
+            """))
+            connection.execute(text("""
+                INSERT INTO role_permissions(role_id,permission_id)
+                VALUES ('redteam-role-a','perm_ai_chat'),
+                       ('redteam-role-b','perm_ai_chat')
+                ON CONFLICT DO NOTHING
+            """))
+    finally:
+        admin_engine.dispose()
+
+    with db_session("rbac-tenant-a") as db:
+        visible_roles = set(db.execute(text("""
+            SELECT id FROM roles
+            WHERE id IN ('redteam-role-a','redteam-role-b')
+        """)).scalars().all())
+        visible_mappings = set(db.execute(text("""
+            SELECT role_id FROM role_permissions
+            WHERE role_id IN ('redteam-role-a','redteam-role-b')
+        """)).scalars().all())
+        assert visible_roles == {"redteam-role-a"}
+        assert visible_mappings == {"redteam-role-a"}
+        # Shared system roles remain available for permission resolution.
+        assert db.execute(text("""
+            SELECT count(*) FROM roles
+            WHERE tenant_id IS NULL AND role_key='platform_admin'
+        """)).scalar_one() == 1
+
+    with db_session("rbac-tenant-b") as db:
+        visible_roles = set(db.execute(text("""
+            SELECT id FROM roles
+            WHERE id IN ('redteam-role-a','redteam-role-b')
+        """)).scalars().all())
+        visible_mappings = set(db.execute(text("""
+            SELECT role_id FROM role_permissions
+            WHERE role_id IN ('redteam-role-a','redteam-role-b')
+        """)).scalars().all())
+        assert visible_roles == {"redteam-role-b"}
+        assert visible_mappings == {"redteam-role-b"}
