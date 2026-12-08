@@ -171,9 +171,9 @@ def validate_production_database_backup(environ=None) -> bool:
     # production fallback. A KMS endpoint override is reserved for isolated tests.
     kms_key_id = env.get("DATABASE_BACKUP_KMS_KEY_ID", "").strip()
     kms_region = env.get("DATABASE_BACKUP_KMS_REGION", "").strip()
-    if not kms_key_id or re.search(r"\\s", kms_key_id):
+    if not kms_key_id or any(character.isspace() for character in kms_key_id):
         raise RuntimeError("Production requires DATABASE_BACKUP_KMS_KEY_ID (customer-managed KMS key ARN or alias).")
-    if not re.fullmatch(r"[a-z]{2}(?:-[a-z0-9]+)+-\\d+", kms_region):
+    if not re.fullmatch(r"[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+", kms_region):
         raise RuntimeError("Production requires a valid DATABASE_BACKUP_KMS_REGION.")
     if env.get("DATABASE_BACKUP_ENCRYPTION_KEY", "").strip():
         raise RuntimeError("DATABASE_BACKUP_ENCRYPTION_KEY is demo-only; production must use KMS envelope encryption.")
