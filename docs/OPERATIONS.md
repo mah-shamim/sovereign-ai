@@ -67,6 +67,11 @@ Configure these values in the deployment environment or secret manager:
   32-byte AES key. Static-key fallback is refused when `ENVIRONMENT=production`.
 - KMS endpoint override for isolated testing: `DATABASE_BACKUP_KMS_ENDPOINT_URL`.
   Never point a production deployment at a local KMS emulator.
+Production startup validation requires both KMS settings, rejects the local
+`DATABASE_BACKUP_ENCRYPTION_KEY` fallback, and rejects
+`DATABASE_BACKUP_KMS_ENDPOINT_URL` overrides. Production must use the
+institution's approved AWS KMS endpoint and workload identity/least-privilege
+IAM policy.
 - `DATABASE_BACKUP_S3_REGION` and optional
   `DATABASE_BACKUP_S3_ENDPOINT_URL` for the object provider.
 - `DATABASE_BACKUP_S3_VERIFY_TLS=true` and provider credentials or workload
