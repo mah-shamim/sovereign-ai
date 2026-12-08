@@ -16,7 +16,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-06"
+      BANKER_MOCK_BANK_ID: "bank-01"
       BANKER_MOCK_HMAC_KEY: "${BANKER_01_HMAC_KEY:?BANKER_01_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
@@ -36,7 +36,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-07"
+      BANKER_MOCK_BANK_ID: "bank-02"
       BANKER_MOCK_HMAC_KEY: "${BANKER_02_HMAC_KEY:?BANKER_02_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
@@ -56,7 +56,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-08"
+      BANKER_MOCK_BANK_ID: "bank-03"
       BANKER_MOCK_HMAC_KEY: "${BANKER_03_HMAC_KEY:?BANKER_03_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
@@ -76,7 +76,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-09"
+      BANKER_MOCK_BANK_ID: "bank-04"
       BANKER_MOCK_HMAC_KEY: "${BANKER_04_HMAC_KEY:?BANKER_04_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
@@ -96,7 +96,7 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-5"
+      BANKER_MOCK_BANK_ID: "bank-05"
       BANKER_MOCK_HMAC_KEY: "${BANKER_05_HMAC_KEY:?BANKER_05_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
@@ -121,7 +121,7 @@ services:
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
-    ports: ["127.0.0.1:8101:8080"]
+    ports: ["127.0.0.1:8106:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
       interval: 10s
@@ -136,12 +136,12 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-06"
+      BANKER_MOCK_BANK_ID: "bank-07"
       BANKER_MOCK_HMAC_KEY: "${BANKER_07_HMAC_KEY:?BANKER_07_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
-    ports: ["127.0.0.1:8101:8080"]
+    ports: ["127.0.0.1:8107:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
       interval: 10s
@@ -156,12 +156,12 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-06"
+      BANKER_MOCK_BANK_ID: "bank-08"
       BANKER_MOCK_HMAC_KEY: "${BANKER_08_HMAC_KEY:?BANKER_08_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
-    ports: ["127.0.0.1:8101:8080"]
+    ports: ["127.0.0.1:8108:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
       interval: 10s
@@ -176,12 +176,12 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-06"
+      BANKER_MOCK_BANK_ID: "bank-09"
       BANKER_MOCK_HMAC_KEY: "${BANKER_09_HMAC_KEY:?BANKER_09_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
-    ports: ["127.0.0.1:8101:8080"]
+    ports: ["127.0.0.1:8109:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
       interval: 10s
@@ -196,12 +196,12 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-06"
+      BANKER_MOCK_BANK_ID: "bank-10"
       BANKER_MOCK_HMAC_KEY: "${BANKER_10_HMAC_KEY:?BANKER_10_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
-    ports: ["127.0.0.1:8101:8080"]
+    ports: ["127.0.0.1:8110:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
       interval: 10s
@@ -216,12 +216,12 @@ services:
     image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
     profiles: ["demo"]
     environment:
-      BANKER_MOCK_BANK_ID: "bank-06"
+      BANKER_MOCK_BANK_ID: "bank-11"
       BANKER_MOCK_HMAC_KEY: "${BANKER_11_HMAC_KEY:?BANKER_11_HMAC_KEY is required}"
       BANKER_MOCK_SHARED_NONCE_STORE: "true"
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
-    ports: ["127.0.0.1:8101:8080"]
+    ports: ["127.0.0.1:8111:8080"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3).read()"]
       interval: 10s
