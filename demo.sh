@@ -37,7 +37,7 @@ QUARANTINE_STORAGE_BACKEND=filesystem
 QUARANTINE_STORAGE_DIR=/var/lib/sovereign/quarantine
 BOOTSTRAP_TENANT_ID=sovereign-demo-bank
 BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)
-BOOTSTRAP_ADMIN_EMAIL=admin@sovereigndemo.local
+BOOTSTRAP_ADMIN_EMAIL=admin@example.com
 BOOTSTRAP_ADMIN_PASSWORD=$ADMIN_PASSWORD
 DEMO_RISK_PASSWORD=$RISK_PASSWORD
 DEMO_FRAUD_PASSWORD=$FRAUD_PASSWORD
@@ -49,6 +49,14 @@ CLAMAV_ENABLED=true
 EOF
   chmod 600 .env.demo 2>/dev/null || true
 fi
+# Ensure credentials required by the demo seed exist even in older .env.demo files.
+command -v openssl >/dev/null 2>&1 || { echo "OpenSSL is required to generate missing demo passwords." >&2; exit 1; }
+for key_name in DEMO_RISK_PASSWORD DEMO_FRAUD_PASSWORD DEMO_COMPLIANCE_PASSWORD; do
+  if ! grep -q "^${key_name}=" .env.demo; then
+    printf '%s=%s\n' "$key_name" "$(openssl rand -hex 16)" >> .env.demo
+  fi
+done
+
 # Add independent HMAC keys for all eleven isolated mock Banker API containers.
 for bank in 01 02 03 04 05 06 07 08 09 10 11; do
   key_name="BANKER_${bank}_HMAC_KEY"
@@ -57,11 +65,31 @@ for bank in 01 02 03 04 05 06 07 08 09 10 11; do
   fi
 done
 
+# Normalize legacy demo identities in an existing local env file without printing secrets.
+sed -i \
+  -e 's/^BOOTSTRAP_ADMIN_EMAIL=.*/BOOTSTRAP_ADMIN_EMAIL=admin@example.com/' \
+  -e 's/admin@example.local/admin@example.com/g' \
+  -e 's/admin@sovereigndemo.local/admin@example.com/g' \
+  -e 's/risk.analyst@sovereigndemo.local/risk.analyst@example.com/g' \
+  -e 's/fraud.analyst@sovereigndemo.local/fraud.analyst@example.com/g' \
+  -e 's/compliance.officer@sovereigndemo.local/compliance.officer@example.com/g' .env.demo
+ADMIN_PASSWORD="$(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' .env.demo | head -n 1)"
+if [ "${#ADMIN_PASSWORD}" -lt 12 ]; then
+  echo "BOOTSTRAP_ADMIN_PASSWORD in .env.demo must be at least 12 characters." >&2
+  exit 1
+fi
+unset ADMIN_PASSWORD
+
 # Upgrade the image pin without replacing local secrets or demo passwords.
 awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-ea95a7b3a6c3" } { print }' .env.demo > .env.demo.tmp
 mv .env.demo.tmp .env.demo
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml build api frontend
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml up -d db
+until docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml exec -T db pg_isready -U sovereign -d sovereign >/dev/null 2>&1; do sleep 2; done
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api alembic upgrade head
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api python -m app.scripts.migrate_demo_emails
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
 echo "Waiting for the local model download and synthetic demo seed to finish..."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
@@ -75,8 +103,8 @@ fi
 echo ""
 echo "Frontend: http://localhost:3000"
 echo "API docs: http://localhost:8000/docs"
-echo "Demo admin: admin@sovereigndemo.local / $(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' .env.demo | head -n 1)"
-echo "Risk analyst: risk.analyst@sovereigndemo.local / $(sed -n 's/^DEMO_RISK_PASSWORD=//p' .env.demo | head -n 1)"
-echo "Fraud analyst: fraud.analyst@sovereigndemo.local / $(sed -n 's/^DEMO_FRAUD_PASSWORD=//p' .env.demo | head -n 1)"
-echo "Compliance officer: compliance.officer@sovereigndemo.local / $(sed -n 's/^DEMO_COMPLIANCE_PASSWORD=//p' .env.demo | head -n 1)"
+echo "Demo admin: admin@example.com (password stored in .env.demo)"
+echo "Risk analyst: risk.analyst@example.com (password stored in .env.demo)"
+echo "Fraud analyst: fraud.analyst@example.com (password stored in .env.demo)"
+echo "Compliance officer: compliance.officer@example.com (password stored in .env.demo)"
 echo "Check seed/model logs with: docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo logs -f demo-seed ollama-model-init"
