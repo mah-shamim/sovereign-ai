@@ -55,10 +55,10 @@ from app.core.config import validate_production_database_backup
 
 
 def valid_database_backup_environment():
-    import base64
     return {
         "DATABASE_BACKUP_S3_BUCKET": "database-backups",
-        "DATABASE_BACKUP_ENCRYPTION_KEY": base64.b64encode(b"d" * 32).decode(),
+        "DATABASE_BACKUP_KMS_KEY_ID": "alias/sovereign-ai-backup",
+        "DATABASE_BACKUP_KMS_REGION": "ap-southeast-1",
         "DATABASE_BACKUP_S3_VERIFY_TLS": "true",
         "DATABASE_BACKUP_S3_ENDPOINT_URL": "https://s3.example.test",
         "DATABASE_BACKUP_INTERVAL_SECONDS": "86400",
@@ -76,7 +76,10 @@ def test_production_database_backup_requires_separate_encrypted_tls_destination(
     ("key", "value", "message"),
     [
         ("DATABASE_BACKUP_S3_BUCKET", "", "requires DATABASE_BACKUP_S3_BUCKET"),
-        ("DATABASE_BACKUP_ENCRYPTION_KEY", "bad-key", "base64-encoded 32-byte key"),
+        ("DATABASE_BACKUP_KMS_KEY_ID", "", "requires DATABASE_BACKUP_KMS_KEY_ID"),
+        ("DATABASE_BACKUP_KMS_REGION", "not-a-region", "valid DATABASE_BACKUP_KMS_REGION"),
+        ("DATABASE_BACKUP_ENCRYPTION_KEY", "static-demo-key", "is demo-only"),
+        ("DATABASE_BACKUP_KMS_ENDPOINT_URL", "https://kms.example.test", "overrides are forbidden"),
         ("DATABASE_BACKUP_S3_VERIFY_TLS", "false", "database backups require DATABASE_BACKUP_S3_VERIFY_TLS=true"),
         ("DATABASE_BACKUP_S3_ENDPOINT_URL", "http://s3.example.test", "must use HTTPS"),
         ("DATABASE_BACKUP_INTERVAL_SECONDS", "10", "at least 300"),
