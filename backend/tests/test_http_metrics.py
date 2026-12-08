@@ -68,8 +68,8 @@ def test_metrics_cap_total_distinct_series_and_aggregate_overflow():
         line for line in rendered.splitlines()
         if line.startswith("sovereign_http_requests_total{")
     ]
-    assert len(request_series) == metrics._MAX_SERIES + 1
-    assert 'method="OTHER",route="__overflow__",status="500"} 25' in rendered
+    assert len(request_series) == metrics._MAX_SERIES
+    assert 'method="OTHER",route="__overflow__",status="500"} 26' in rendered
 
 
 def test_metrics_reject_non_finite_or_negative_durations():
