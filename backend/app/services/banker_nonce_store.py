@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError
 
 from app.core.db import db_session
 
