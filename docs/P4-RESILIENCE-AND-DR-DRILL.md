@@ -26,7 +26,7 @@ No live transaction replay or automatic payment retry is permitted.
 1. Create a synthetic tenant dataset and encrypted backup.
 2. Record backup completion time and last committed transaction sequence.
 3. Isolate primary services and restore to a separate _restore_test database.
-4. Verify tenant RLS, row counts, ledger balance invariants, audit chain and object references.
+4. The restore verifier checks the current Alembic head, critical banking/model-governance tables, and FORCE RLS on the model-governance and Banker ingestion tables. Separately verify tenant row counts, ledger balance invariants, audit chain and object references.
 5. Start the app against restored services in an isolated network.
 6. Record actual data-loss window (RPO) and elapsed restore time (RTO).
 7. Obtain independent reviewer sign-off and preserve logs/report.
