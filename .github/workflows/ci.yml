@@ -216,6 +216,28 @@ jobs:
           cp .env.example .env.demo
           echo "SOVEREIGN_ENV_FILE=.env.demo" >> .env.demo
           docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo config --quiet
+      - name: Verify immutable demo image pin consistency
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          paths = (
+              "docker-compose.yml",
+              "docker-compose.demo.yml",
+              "demo.sh",
+              "demo.ps1",
+              ".env.example",
+          )
+          pins_by_file = {
+              path: set(re.findall(r"sha-[0-9a-f]{12}", Path(path).read_text(encoding="utf-8")))
+              for path in paths
+          }
+          all_pins = set().union(*pins_by_file.values())
+          if len(all_pins) != 1 or any(len(pins) != 1 for pins in pins_by_file.values()):
+              raise SystemExit(f"Inconsistent immutable demo image pins: {pins_by_file}")
+          print(f"All demo launch paths use {next(iter(all_pins))}")
+          PY
       - name: Build backend image
         run: docker build --pull -t sovereign-ai-api:ci ./backend
       - name: Build PostgreSQL backup worker image
