@@ -75,7 +75,7 @@ def test_restore_schema_verifies_current_migration_head_tables_and_force_rls(mon
     result = verify.verify_restored_schema("restore-db", "5432", "restore-user",
                                            "sovereign_restore_test", {})
     assert result["migration_heads"] == ["0023_banker_stmt_ingest"]
-    assert result["user_table_count"] == len(verify.REQUIRED_RESTORE_TABLES)
+    assert result["critical_table_count"] == len(verify.REQUIRED_RESTORE_TABLES)
     assert set(result["force_rls_verified_tables"]) == verify.REQUIRED_FORCE_RLS_TABLES
 
 
