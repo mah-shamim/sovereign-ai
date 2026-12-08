@@ -42,3 +42,10 @@ def test_rejects_duplicate_ids_and_oversized_batches():
     payload["items"] *= 101
     with pytest.raises(ValueError, match="at most"):
         validate_transaction_batch("bank-06", payload)
+
+
+def test_rejects_amount_precision_that_would_be_rounded_by_postgres():
+    payload = sample()
+    payload["items"][0]["amount"] = "10.001"
+    with pytest.raises(ValueError, match="two decimals"):
+        validate_transaction_batch("bank-06", payload)
