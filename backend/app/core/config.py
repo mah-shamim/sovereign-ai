@@ -147,7 +147,9 @@ if settings.environment == "production":
 
 
 def validate_production_database_backup(environ=None) -> bool:
-    """Require a separately encrypted PostgreSQL backup destination in production."""
+    """Require KMS envelope encryption and an isolated TLS-protected backup destination."""
+    import re
+
     env = os.environ if environ is None else environ
     bucket = env.get("DATABASE_BACKUP_S3_BUCKET", "").strip()
     if not bucket:
@@ -163,11 +165,21 @@ def validate_production_database_backup(environ=None) -> bool:
     endpoint = env.get("DATABASE_BACKUP_S3_ENDPOINT_URL", "").strip()
     if endpoint and not endpoint.startswith("https://"):
         raise RuntimeError("DATABASE_BACKUP_S3_ENDPOINT_URL must use HTTPS.")
-    try:
-        if len(base64.b64decode(env.get("DATABASE_BACKUP_ENCRYPTION_KEY", ""), validate=True)) != 32:
-            raise ValueError()
-    except Exception:
-        raise RuntimeError("Production requires DATABASE_BACKUP_ENCRYPTION_KEY (base64-encoded 32-byte key).")
+
+    # Production backup code uses GenerateDataKey/Decrypt with a customer-managed
+    # KMS key. Static AES keys are demo-only and must never be accepted as a
+    # production fallback. A KMS endpoint override is reserved for isolated tests.
+    kms_key_id = env.get("DATABASE_BACKUP_KMS_KEY_ID", "").strip()
+    kms_region = env.get("DATABASE_BACKUP_KMS_REGION", "").strip()
+    if not kms_key_id or re.search(r"\\s", kms_key_id):
+        raise RuntimeError("Production requires DATABASE_BACKUP_KMS_KEY_ID (customer-managed KMS key ARN or alias).")
+    if not re.fullmatch(r"[a-z]{2}(?:-[a-z0-9]+)+-\\d+", kms_region):
+        raise RuntimeError("Production requires a valid DATABASE_BACKUP_KMS_REGION.")
+    if env.get("DATABASE_BACKUP_ENCRYPTION_KEY", "").strip():
+        raise RuntimeError("DATABASE_BACKUP_ENCRYPTION_KEY is demo-only; production must use KMS envelope encryption.")
+    if env.get("DATABASE_BACKUP_KMS_ENDPOINT_URL", "").strip():
+        raise RuntimeError("DATABASE_BACKUP_KMS_ENDPOINT_URL overrides are forbidden in production.")
+
     try:
         interval = int(env.get("DATABASE_BACKUP_INTERVAL_SECONDS", "86400"))
     except ValueError as exc:
