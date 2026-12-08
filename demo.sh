@@ -52,8 +52,8 @@ fi
 # Ensure credentials required by the demo seed exist even in older .env.demo files.
 command -v openssl >/dev/null 2>&1 || { echo "OpenSSL is required to generate missing demo passwords." >&2; exit 1; }
 for key_name in DEMO_RISK_PASSWORD DEMO_FRAUD_PASSWORD DEMO_COMPLIANCE_PASSWORD; do
-  if ! grep -q "^\${key_name}=" .env.demo; then
-    printf '%s=%s\\n' "$key_name" "$(openssl rand -hex 16)" >> .env.demo
+  if ! grep -q "^${key_name}=" .env.demo; then
+    printf '%s=%s\n' "$key_name" "$(openssl rand -hex 16)" >> .env.demo
   fi
 done
 
