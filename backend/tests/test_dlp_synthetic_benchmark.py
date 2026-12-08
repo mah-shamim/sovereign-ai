@@ -11,6 +11,12 @@ POSITIVE_CASES = (
     ("ascii_bd_phone", "Call +8801712345678", "+8801712345678"),
     ("numeric_identifier", "Synthetic ID ১২৩৪৫৬৭৮৯০১২৩৪৫", "১২৩৪৫৬৭৮৯০১২৩৪৫"),
     ("ascii_numeric_identifier", "Synthetic ID 1234567890123456", "1234567890123456"),
+    ("bd_nid_10_digit", "NID: 1234567890", "1234567890"),
+    ("bangla_nid_10_digit", "জাতীয় পরিচয়পত্র: ১২৩৪৫৬৭৮৯০", "১২৩৪৫৬৭৮৯০"),
+    ("bank_account_label", "Account number: 1234-5678-9012", "1234-5678-9012"),
+    ("passport_label", "Passport no: AB1234567", "AB1234567"),
+    ("iban_label", "IBAN: GB82WEST12345698765432", "GB82WEST12345698765432"),
+    ("payment_card_label", "Credit card number: 4111 1111 1111 1111", "4111 1111 1111 1111"),
     ("aws_key_id", "AWS AKIA1234567890ABCDEF", "AKIA1234567890ABCDEF"),
     ("github_token", "GitHub ghp_" + "a" * 36, "ghp_" + "a" * 36),
     ("slack_token", "Slack xoxb-1234567890-abcdef", "xoxb-1234567890-abcdef"),
@@ -33,6 +39,9 @@ NEGATIVE_CASES = (
     "ghp_short is not a token-shaped credential.",
     "A routine reference number is 20261207.",
     "Bangla reference ১২৩৪৫৬৭৮৯০১২ is below the configured identifier length.",
+    "Routine reference 1234567890 has no sensitive label.",
+    "Account suffix 1234567890 is not a full account number label.",
+    "Passport appointment AB1234567 has no identifier label.",
     "Authorization: Bearer short is not a token-shaped bearer value.",
     "xoxb-short is not a token-shaped Slack credential.",
     "-----BEGIN PRIVATE KEY----- incomplete PEM block without an end marker",
@@ -60,8 +69,8 @@ class SyntheticDLPBenchmarkTests(unittest.TestCase):
 
     def test_benchmark_reports_explicit_fixture_denominators(self):
         # Keep the small fixture's scope visible; this is not a population estimate.
-        self.assertEqual(len(POSITIVE_CASES), 17)
-        self.assertEqual(len(NEGATIVE_CASES), 11)
+        self.assertEqual(len(POSITIVE_CASES), 23)
+        self.assertEqual(len(NEGATIVE_CASES), 14)
 
 
 if __name__ == "__main__":
