@@ -16,7 +16,9 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "compliance_cases", "support_tickets", "risk_assessments", "fraud_cases", "auth_login_attempts", "mfa_recovery_codes", "document_quarantine_evidence",
                 "password_reset_tokens", "password_reset_attempts", "email_outbox", "oidc_mfa_challenges",
                 "sanctions_source_snapshots", "sanctions_records", "sanctions_screening_queries",
-                "model_releases", "active_model_releases", "model_governance_audit", "data_lineage_events"}
+                "model_releases", "active_model_releases", "model_governance_audit", "data_lineage_events",
+                "demo_portfolio_customers", "demo_portfolio_accounts", "demo_portfolio_loans",
+                "demo_portfolio_letters_of_credit", "banker_api_nonces"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
