@@ -13,7 +13,7 @@ services:
 
 
   banker-mock-01:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-01"
@@ -33,7 +33,7 @@ services:
     restart: unless-stopped
 
   banker-mock-02:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-02"
@@ -53,7 +53,7 @@ services:
     restart: unless-stopped
 
   banker-mock-03:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-03"
@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
 
   banker-mock-04:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-04"
@@ -93,7 +93,7 @@ services:
     restart: unless-stopped
 
   banker-mock-05:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-05"
@@ -113,7 +113,7 @@ services:
     restart: unless-stopped
 
   banker-mock-06:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-06"
@@ -133,7 +133,7 @@ services:
     restart: unless-stopped
 
   banker-mock-07:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-07"
@@ -153,7 +153,7 @@ services:
     restart: unless-stopped
 
   banker-mock-08:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-08"
@@ -173,7 +173,7 @@ services:
     restart: unless-stopped
 
   banker-mock-09:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-09"
@@ -193,7 +193,7 @@ services:
     restart: unless-stopped
 
   banker-mock-10:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-10"
@@ -213,7 +213,7 @@ services:
     restart: unless-stopped
 
   banker-mock-11:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     environment:
       BANKER_MOCK_BANK_ID: "bank-11"
@@ -233,7 +233,7 @@ services:
     restart: unless-stopped
 
   demo-seed:
-    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-f482c009372b}
+    image: ${API_IMAGE:-docker.io/mahshamim/sovereign-ai-api}:${SOVEREIGN_AI_VERSION:-sha-ea95a7b3a6c3}
     profiles: ["demo"]
     env_file: .env.demo
     environment:
