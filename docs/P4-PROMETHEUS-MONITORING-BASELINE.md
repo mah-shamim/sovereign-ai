@@ -35,6 +35,12 @@ method, matched route template and status code. Tenant IDs, user IDs, raw
 paths, query strings, headers and request bodies are never labels. Histogram
 quantiles are estimates from these buckets, not exact per-request percentiles.
 
+The in-process collector also caps distinct method/route/status series at 512.
+Additional unseen combinations are aggregated into one fixed overflow series;
+invalid, negative, NaN and infinite request durations are rejected rather than
+corrupting histogram sums. This bounds application memory even if a middleware
+caller accidentally supplies attacker-controlled route labels.
+
 Metrics remain in-process counters and reset on API restart; this is an
 operational signal, not durable accounting or a contractual SLO. No
 Alertmanager receiver, paging destination, on-call rotation, or notification
