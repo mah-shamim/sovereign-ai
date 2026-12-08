@@ -128,3 +128,77 @@ def validate_binary_predictions(
             "Independent validation, temporal backtesting and governance review remain required.",
         ],
     }
+
+
+
+def temporal_backtest(
+    y_true: Sequence[int],
+    scores: Sequence[float],
+    periods: Sequence[str],
+    *,
+    threshold: float = 0.5,
+    min_period_size: int = 20,
+) -> dict:
+    """Compare labelled prediction quality across caller-defined chronological periods.
+
+    Period labels must be supplied by the caller in chronological order (for
+    example, month identifiers). Small windows are suppressed. This is a
+    diagnostic report only: it does not infer causality, certify fairness, or
+    authorize a production model release.
+    """
+    if not y_true or len(y_true) != len(scores) or len(y_true) != len(periods):
+        raise ValueError("y_true, scores and periods must be non-empty and have equal length")
+    if any(not isinstance(period, str) or not period.strip() for period in periods):
+        raise ValueError("period labels must be non-empty strings")
+    if type(min_period_size) is not int or min_period_size < 2:
+        raise ValueError("min_period_size must be an integer of at least 2")
+
+    baseline = validate_binary_predictions(y_true, scores, threshold=threshold)
+    grouped: dict[str, list[int]] = {}
+    for index, period in enumerate(periods):
+        grouped.setdefault(period, []).append(index)
+
+    metric_names = (
+        "accuracy", "precision", "recall", "f1",
+        "brier_score", "expected_calibration_error",
+    )
+    windows = []
+    suppressed = []
+    deltas: dict[str, list[float]] = {name: [] for name in metric_names}
+    for period, indexes in grouped.items():
+        if len(indexes) < min_period_size:
+            suppressed.append({"period": period, "count": len(indexes)})
+            continue
+        report = validate_binary_predictions(
+            [y_true[i] for i in indexes],
+            [scores[i] for i in indexes],
+            threshold=threshold,
+        )
+        comparison = {}
+        for name in metric_names:
+            baseline_value = baseline[name]
+            period_value = report[name]
+            delta = (round(period_value - baseline_value, 6)
+                     if baseline_value is not None and period_value is not None else None)
+            comparison[name] = {"period": period_value, "baseline": baseline_value, "delta": delta}
+            if delta is not None:
+                deltas[name].append(abs(delta))
+        windows.append({"period": period, "observations": len(indexes), "metrics": comparison})
+
+    max_deltas = {name: (round(max(values), 6) if values else None)
+                  for name, values in deltas.items()}
+    return {
+        "baseline": {name: baseline[name] for name in metric_names},
+        "windows": windows,
+        "suppressed_windows": suppressed,
+        "max_absolute_delta_from_baseline": max_deltas,
+        "period_order": list(grouped),
+        "diagnostic_only": True,
+        "automated_decision_allowed": False,
+        "limitations": [
+            "Period labels and chronological ordering are supplied by the caller and are not independently verified.",
+            "A pooled baseline can hide within-period or subgroup disparities.",
+            "Temporal drift signals require investigation; they are not causal explanations or release decisions.",
+            "Representative labels, independent validation and governance approval remain required.",
+        ],
+    }
