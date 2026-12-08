@@ -127,7 +127,7 @@ def verify_restored_schema(host: str, port: str, username: str, database: str,
     if unsafe:
         raise RuntimeError("Restored database is missing enabled FORCE RLS: " + ", ".join(unsafe))
     return {
-        "user_table_count": len(actual_tables),
+        "critical_table_count": len(actual_tables),
         "migration_heads": actual_heads,
         "force_rls_verified_tables": sorted(REQUIRED_FORCE_RLS_TABLES),
     }
