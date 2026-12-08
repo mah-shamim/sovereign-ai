@@ -20,7 +20,7 @@ if (-not (Test-Path ".env.demo")) {
   $compliancePassword = New-HexSecret 16
   @"
 SOVEREIGN_ENV_FILE=.env.demo
-SOVEREIGN_AI_VERSION=sha-f15f09ac4119
+SOVEREIGN_AI_VERSION=sha-e21d436c8ee1
 API_IMAGE=docker.io/mahshamim/sovereign-ai-api
 WEB_IMAGE=docker.io/mahshamim/sovereign-ai-web
 ENVIRONMENT=development
@@ -66,9 +66,9 @@ foreach ($bank in @("06", "07", "08", "09", "10")) {
 Set-Content -Encoding ascii ".env.demo" $envContent
 
 if ($envContent | Where-Object { $_ -like 'SOVEREIGN_AI_VERSION=*' }) {
-  $envContent = $envContent -replace '^SOVEREIGN_AI_VERSION=.*', 'SOVEREIGN_AI_VERSION=sha-f15f09ac4119'
+  $envContent = $envContent -replace '^SOVEREIGN_AI_VERSION=.*', 'SOVEREIGN_AI_VERSION=sha-e21d436c8ee1'
 } else {
-  $envContent += 'SOVEREIGN_AI_VERSION=sha-f15f09ac4119'
+  $envContent += 'SOVEREIGN_AI_VERSION=sha-e21d436c8ee1'
 }
 Set-Content -Encoding ascii ".env.demo" $envContent
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
