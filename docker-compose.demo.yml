@@ -18,6 +18,8 @@ services:
     environment:
       BANKER_MOCK_BANK_ID: "bank-06"
       BANKER_MOCK_HMAC_KEY: "${BANKER_06_HMAC_KEY:?BANKER_06_HMAC_KEY is required}"
+      BANKER_MOCK_SHARED_NONCE_STORE: "true"
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -25,6 +27,9 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_healthy}
     restart: unless-stopped
 
   banker-mock-02:
@@ -33,6 +38,8 @@ services:
     environment:
       BANKER_MOCK_BANK_ID: "bank-07"
       BANKER_MOCK_HMAC_KEY: "${BANKER_07_HMAC_KEY:?BANKER_07_HMAC_KEY is required}"
+      BANKER_MOCK_SHARED_NONCE_STORE: "true"
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -40,6 +47,9 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_healthy}
     restart: unless-stopped
 
   banker-mock-03:
@@ -48,6 +58,8 @@ services:
     environment:
       BANKER_MOCK_BANK_ID: "bank-08"
       BANKER_MOCK_HMAC_KEY: "${BANKER_08_HMAC_KEY:?BANKER_08_HMAC_KEY is required}"
+      BANKER_MOCK_SHARED_NONCE_STORE: "true"
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -55,6 +67,9 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_healthy}
     restart: unless-stopped
 
   banker-mock-04:
@@ -63,6 +78,8 @@ services:
     environment:
       BANKER_MOCK_BANK_ID: "bank-09"
       BANKER_MOCK_HMAC_KEY: "${BANKER_09_HMAC_KEY:?BANKER_09_HMAC_KEY is required}"
+      BANKER_MOCK_SHARED_NONCE_STORE: "true"
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -70,6 +87,9 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_healthy}
     restart: unless-stopped
 
   banker-mock-05:
@@ -78,6 +98,8 @@ services:
     environment:
       BANKER_MOCK_BANK_ID: "bank-10"
       BANKER_MOCK_HMAC_KEY: "${BANKER_10_HMAC_KEY:?BANKER_10_HMAC_KEY is required}"
+      BANKER_MOCK_SHARED_NONCE_STORE: "true"
+      DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/sovereign
     command: ["uvicorn", "app.mock_banker_api:app", "--host", "0.0.0.0", "--port", "8080"]
     expose: ["8080"]
     healthcheck:
@@ -85,6 +107,9 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    depends_on:
+      db: {condition: service_healthy}
+      api: {condition: service_healthy}
     restart: unless-stopped
 
   demo-seed:
