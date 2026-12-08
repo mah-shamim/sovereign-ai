@@ -46,8 +46,9 @@ def validate_transaction_batch(bank_id: str, payload: Mapping[str, Any]) -> list
             amount = Decimal(str(row.get("amount", "")))
         except (InvalidOperation, ValueError):
             raise ValueError("amount must be a valid decimal") from None
-        if not amount.is_finite() or amount <= 0 or amount > Decimal("1000000000"):
-            raise ValueError("amount is outside the permitted range")
+        if (not amount.is_finite() or amount <= 0 or amount > Decimal("1000000000")
+                or amount.as_tuple().exponent < -2):
+            raise ValueError("amount is outside the permitted range or has more than two decimals")
         currency = str(row.get("currency", "")).upper()
         direction = str(row.get("direction", "")).lower()
         if currency != "BDT" or direction not in {"credit", "debit"}:
