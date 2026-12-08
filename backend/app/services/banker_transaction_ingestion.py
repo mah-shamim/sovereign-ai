@@ -88,6 +88,12 @@ def ingest_synthetic_transactions(bank_id: str, payload: Mapping[str, Any]) -> d
                                         "source": "read_only_demo_banker_api"})
             }).first()
             if result is None:
+                existing_digest = db.execute(text("""
+                  SELECT source_payload_sha256 FROM banker_ingested_transactions
+                  WHERE tenant_id=:tenant_id AND source_event_id=:event_id
+                """), {"tenant_id": bank_id, "event_id": row["event_id"]}).scalar_one_or_none()
+                if existing_digest != row["source_payload_sha256"]:
+                    raise ValueError("source event ID was reused with a different payload")
                 duplicates += 1
             else:
                 inserted += 1
