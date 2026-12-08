@@ -41,7 +41,7 @@ class HttpMetrics:
             # the length of each route label. Overflow is aggregated into one
             # fixed series so attacker-controlled route templates cannot grow
             # the in-process metrics maps without limit.
-            if key not in self._counts and len(self._counts) >= self._MAX_SERIES:
+            if key not in self._counts and len(self._counts) >= self._MAX_SERIES - 1
                 key = ("OTHER", "__overflow__", "500")
             self._counts[key] += 1
             self._duration_sum[key] += duration
