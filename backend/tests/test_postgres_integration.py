@@ -18,7 +18,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
                 "sanctions_source_snapshots", "sanctions_records", "sanctions_screening_queries",
                 "model_releases", "active_model_releases", "model_governance_audit", "data_lineage_events",
                 "demo_portfolio_customers", "demo_portfolio_accounts", "demo_portfolio_loans",
-                "demo_portfolio_letters_of_credit", "banker_api_nonces", "banker_ingested_transactions"}
+                "demo_portfolio_letters_of_credit", "banker_api_nonces", "banker_ingested_transactions", "banker_ingested_statements"}
     assert expected.issubset(set(inspector.get_table_names()))
     with engine.begin() as connection:
         role = connection.execute(text("SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user")).one()
@@ -735,5 +735,65 @@ def test_synthetic_banker_transaction_ingestion_persists_idempotently_and_isolat
     with db_session("rls-a") as db:
         assert db.execute(text("""
             SELECT count(*) FROM banker_ingested_transactions
+            WHERE tenant_id=:tenant
+        """), {"tenant": bank_id}).scalar_one() == 0
+
+
+
+def test_synthetic_statement_ingestion_is_durable_idempotent_and_tenant_scoped():
+    from copy import deepcopy
+    from app.services.banker_statement_ingestion import ingest_synthetic_statement
+
+    bank_id = "bank-07"
+    with engine.begin() as connection:
+        connection.execute(text("""
+            INSERT INTO tenants(id,name)
+            VALUES (:id,'Synthetic Statement Ingestion Test')
+            ON CONFLICT (id) DO NOTHING
+        """), {"id": bank_id})
+
+    payload = {
+        "bank_id": bank_id,
+        "data_classification": "SYNTHETIC_DEMO_ONLY",
+        "statement_id": "bank-07-SYN-STMT-90001",
+        "account_ref": "BANK-07-SYN-ACC-0001",
+        "statement_date": "2026-12-01",
+        "currency": "BDT",
+        "opening_balance": "10000.00",
+        "closing_balance": "11250.50",
+        "transactions": [{
+            "transaction_id": "bank-07-SYN-TXN-90001",
+            "amount": "1250.50",
+            "currency": "BDT",
+            "status": "SUCCESS",
+            "reference": "SYN-REF-90001",
+        }],
+    }
+
+    first = ingest_synthetic_statement(bank_id, payload)
+    replay = ingest_synthetic_statement(bank_id, payload)
+    assert first["inserted"] is True
+    assert first["transaction_count"] == 1
+    assert replay == {"status": "duplicate", "inserted": False,
+                      "statement_id": "bank-07-SYN-STMT-90001"}
+
+    changed = deepcopy(payload)
+    changed["closing_balance"] = "11251.00"
+    with pytest.raises(ValueError, match="reused with a different payload"):
+        ingest_synthetic_statement(bank_id, changed)
+
+    with db_session(bank_id) as db:
+        row = db.execute(text("""
+            SELECT status,transaction_count,payload->>'data_classification' AS classification
+            FROM banker_ingested_statements
+            WHERE source_statement_id='bank-07-SYN-STMT-90001'
+        """)).one()
+        assert row.status == "RECEIVED_REVIEW_REQUIRED"
+        assert row.transaction_count == 1
+        assert row.classification == "SYNTHETIC_DEMO_ONLY"
+
+    with db_session("rls-a") as db:
+        assert db.execute(text("""
+            SELECT count(*) FROM banker_ingested_statements
             WHERE tenant_id=:tenant
         """), {"tenant": bank_id}).scalar_one() == 0

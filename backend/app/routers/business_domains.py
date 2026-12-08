@@ -1,5 +1,5 @@
 """Institutional business-domain APIs. Advisory workflows only; no autonomous money movement."""
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
@@ -30,6 +30,17 @@ class TransactionCreate(BaseModel):
     channel: str = Field(min_length=2, max_length=40)
     counterparty_ref: str | None = Field(default=None, max_length=120)
     metadata: dict = Field(default_factory=dict)
+
+class StatementIn(BaseModel):
+    data_classification: Literal["SYNTHETIC_DEMO_ONLY"]
+    statement_id: str = Field(min_length=1, max_length=120)
+    account_ref: str = Field(min_length=1, max_length=128)
+    statement_date: date
+    currency: Literal["BDT"]
+    opening_balance: Decimal = Field(ge=0, max_digits=20, decimal_places=2)
+    closing_balance: Decimal = Field(ge=0, max_digits=20, decimal_places=2)
+    transactions: list[dict] = Field(default_factory=list, max_length=500)
+
 
 class ComplianceCaseCreate(BaseModel):
     case_type: Literal["kyc", "aml", "sanctions", "pep", "regulatory"]
@@ -142,6 +153,35 @@ def create_transaction(data: TransactionCreate, user=Depends(require_permissions
         audit_event("banking.transaction.recorded", user["sub"], user["tenant"],
                     {"transaction_id": tx_id, "account_id": data.account_id, "direction": data.direction}, db=db)
     return {"id": tx_id, "status": "recorded", "idempotent_replay": False}
+
+@router.post("/banking/statements/ingest", status_code=202)
+def ingest_statement(data: StatementIn, user=Depends(require_permissions("banking.write"))):
+    """Persist a synthetic source statement for human review; never post or reconcile automatically."""
+    from app.services.banker_statement_ingestion import ingest_synthetic_statement
+    payload = {"bank_id": user["tenant"], **data.model_dump(mode="json")}
+    try:
+        result = ingest_synthetic_statement(user["tenant"], payload)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    if result["inserted"]:
+        with db_session(user["tenant"]) as db:
+            audit_event("banking.statement.ingested", user["sub"], user["tenant"],
+                        {"statement_id": result["statement_id"],
+                         "transaction_count": result["transaction_count"],
+                         "status": result["status"]}, db=db)
+    return result
+
+
+@router.get("/banking/statements")
+def list_ingested_statements(limit: int = Query(default=100, ge=1, le=500),
+                              user=Depends(require_permissions("banking.read"))):
+    with db_session(user["tenant"]) as db:
+        return _list(db, """SELECT source_statement_id,account_ref,statement_date,currency,
+          opening_balance,closing_balance,transaction_count,status,received_at
+          FROM banker_ingested_statements WHERE tenant_id=:tenant
+          ORDER BY received_at DESC LIMIT :limit""",
+          {"tenant": user["tenant"], "limit": limit})
+
 
 @router.get("/banking/transactions")
 def list_transactions(limit: int = Query(default=100, ge=1, le=500),
