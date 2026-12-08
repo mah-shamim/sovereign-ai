@@ -2,6 +2,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import DBAPIError
 from app.core.db import engine, db_session
 from app.core.audit import audit_event
 from app.core.config import settings
@@ -857,3 +858,36 @@ def test_custom_rbac_roles_and_permission_mappings_are_tenant_isolated():
         """)).scalars().all())
         assert visible_roles == {"redteam-role-b"}
         assert visible_mappings == {"redteam-role-b"}
+
+
+def test_tenant_runtime_cannot_mutate_shared_rbac_catalog():
+    """Shared system roles and their ACL mappings are readable, never tenant-writable."""
+    with pytest.raises(DBAPIError):
+        with db_session("rbac-tenant-a") as db:
+            db.execute(text("""
+                INSERT INTO roles(id,tenant_id,role_key,name,is_system)
+                VALUES (
+                    'redteam-global-write-probe',
+                    NULL,
+                    'redteam_global_write_probe',
+                    'Must be rejected',
+                    false
+                )
+            """))
+
+    with pytest.raises(DBAPIError):
+        with db_session("rbac-tenant-a") as db:
+            db.execute(text("""
+                INSERT INTO role_permissions(role_id,permission_id)
+                SELECT id, 'perm_ai_chat'
+                FROM roles
+                WHERE tenant_id IS NULL AND role_key='platform_admin'
+            """))
+
+    with db_session("rbac-tenant-a") as db:
+        changed = db.execute(text("""
+            UPDATE roles
+            SET name='Tenant tamper attempt'
+            WHERE tenant_id IS NULL AND role_key='platform_admin'
+        """))
+        assert changed.rowcount == 0
