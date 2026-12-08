@@ -418,7 +418,7 @@ def test_synthetic_demo_seed_is_idempotent_and_tenant_scoped(monkeypatch):
     from app.scripts import seed_demo
 
     tenant = "sovereign-demo-bank"
-    admin_email = "admin@sovereigndemo.local"
+    admin_email = "admin@example.com"
     monkeypatch.setattr(seed_demo, "settings", SimpleNamespace(
         environment="development",
         bootstrap_tenant_id=tenant,
@@ -462,7 +462,7 @@ def test_synthetic_demo_seed_is_idempotent_and_tenant_scoped(monkeypatch):
         assert db.execute(text("SELECT count(*) FROM support_tickets")).scalar_one() == 1
         assert db.execute(text("SELECT count(*) FROM risk_assessments")).scalar_one() == 21
         assert db.execute(text("SELECT count(*) FROM fraud_cases")).scalar_one() == 21
-        assert db.execute(text("SELECT count(*) FROM users WHERE email LIKE '%@sovereigndemo.local'")).scalar_one() == 4
+        assert db.execute(text("SELECT count(*) FROM users WHERE email LIKE '%@example.com'")).scalar_one() == 4
         assert db.execute(text("SELECT count(*) FROM loan_applications")).scalar_one() == 15
         assert db.execute(text("SELECT count(*) FROM letters_of_credit")).scalar_one() == 10
         assert db.execute(text("SELECT count(*) FROM investigations")).scalar_one() == 15
