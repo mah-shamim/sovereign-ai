@@ -4,6 +4,7 @@ Run after PostgreSQL migrations and before starting/restarting the API. This
 script only changes the configured synthetic demo tenant and never deletes data.
 """
 from pydantic import EmailStr, TypeAdapter
+from uuid import uuid4
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -64,7 +65,7 @@ def migrate_demo_emails() -> dict:
             row = old_row or new_row
 
             if old_email == "admin@example.local" and row is None:
-                user_id = "demo-bootstrap-admin"
+                user_id = str(uuid4())
                 role_id = db.execute(text("""
                     SELECT id FROM roles
                     WHERE role_key='platform_admin' AND tenant_id IS NULL
