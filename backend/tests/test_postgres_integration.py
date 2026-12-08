@@ -659,3 +659,25 @@ def test_durable_multi_bank_portfolio_rows_are_tenant_isolated():
               VALUES ('portfolio-account-cross','rls-multi-b','portfolio-customer-a',
                       'BANK-B-ACC-00001','BDT',CAST(:metadata AS jsonb))
             """), {"metadata": marker})
+
+
+def test_shared_banker_nonce_store_is_durable_tenant_scoped_and_expires():
+    from app.services.banker_nonce_store import consume_nonce
+    from sqlalchemy import text
+
+    nonce = "c" * 32
+    now = int(datetime.now(timezone.utc).timestamp())
+    assert consume_nonce("rls-a", nonce, now) is True
+    # A second API worker/process using the same database sees the replay.
+    assert consume_nonce("rls-a", nonce, now) is False
+    # Nonces are scoped to the bank tenant, not globally shared.
+    assert consume_nonce("rls-b", nonce, now) is True
+    # Expired entries are cleaned atomically before capacity checks.
+    assert consume_nonce("rls-a", nonce, now + 61) is True
+    with db_session("rls-a") as db:
+        assert db.execute(text("""
+          SELECT count(*) FROM banker_api_nonces
+          WHERE tenant_id='rls-a' AND nonce_sha256=:digest
+        """), {"digest": __import__("hashlib").sha256(nonce.encode()).hexdigest()}).scalar_one() == 1
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM banker_api_nonces")).scalar_one() == 1
