@@ -72,7 +72,9 @@ def expected_migration_heads() -> list[str]:
     config_path = Path(__file__).resolve().parents[2] / "alembic.ini"
     if not config_path.is_file():
         raise RuntimeError("Alembic configuration is unavailable for restore verification")
-    heads = sorted(ScriptDirectory.from_config(Config(str(config_path))).get_heads())
+    config = Config(str(config_path))
+    config.set_main_option("script_location", str(config_path.parent / "migrations"))
+    heads = sorted(ScriptDirectory.from_config(config).get_heads())
     if not heads:
         raise RuntimeError("No Alembic migration head is configured")
     return heads
@@ -95,7 +97,7 @@ def verify_restored_schema(host: str, port: str, username: str, database: str,
       'rls', COALESCE((SELECT json_object_agg(c.relname,
                          json_build_object('enabled',c.relrowsecurity,'forced',c.relforcerowsecurity))
                        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-                       WHERE n.nspname='public' AND c.relname = ANY(ARRAY[
+                       WHERE n.nspname='public' AND c.relname::text = ANY(ARRAY[
                          'model_releases','active_model_releases','model_governance_audit',
                          'banker_api_nonces','banker_ingested_transactions','banker_ingested_statements'
                        ])), '{}'::json)
