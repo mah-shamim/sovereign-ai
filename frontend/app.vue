@@ -5,7 +5,7 @@ const authMode = ref(route.query.token ? 'reset' : 'login')
 const resetToken = ref(typeof route.query.token === 'string' ? route.query.token : '')
 const newPassword = ref('')
 const token = useState<string | null>('token', () => null)
-const email = ref('admin@example.local')
+const email = ref('admin@example.com')
 const password = ref('')
 const question = ref('')
 const answer = ref('')
@@ -67,8 +67,8 @@ async function ask() {
       <article class="panel">
         <div class="panel-head"><h2>Institution access</h2><span class="dot">● PRIVATE</span></div>
         <template v-if="authMode === 'login'">
-          <label>Email</label><input v-model="email" type="email" autocomplete="username">
-          <label>Password</label><input v-model="password" type="password" autocomplete="current-password">
+          <label>Email</label><input v-model="email" type="email" autocomplete="username" required>
+          <label>Password</label><input v-model="password" type="password" autocomplete="current-password" minlength="12" required>
           <button @click="login">Authenticate <span>→</span></button>
           <button class="text-link" @click="authMode = 'forgot'">Forgot password?</button>
         </template>
