@@ -49,8 +49,8 @@ CLAMAV_ENABLED=true
 EOF
   chmod 600 .env.demo 2>/dev/null || true
 fi
-# Add independent HMAC keys for the five internal mock Banker APIs.
-for bank in 06 07 08 09 10; do
+# Add independent HMAC keys for all eleven isolated mock Banker API containers.
+for bank in 01 02 03 04 05 06 07 08 09 10 11; do
   key_name="BANKER_${bank}_HMAC_KEY"
   if ! grep -q "^${key_name}=" .env.demo; then
     printf '%s=%s\n' "$key_name" "$(openssl rand -hex 32)" >> .env.demo
