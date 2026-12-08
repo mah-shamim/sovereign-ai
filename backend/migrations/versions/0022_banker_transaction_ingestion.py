@@ -25,23 +25,7 @@ def upgrade():
       received_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       UNIQUE(tenant_id, source_event_id),
       CHECK(bank_id = tenant_id),
-      CHECK(account_ref ~ ('^' || upper(bank_id) || '-SYN-ACC-[0-9]{4}
-      CHECK(COALESCE(metadata->>'data_classification','') = 'SYNTHETIC_DEMO_ONLY')
-    );
-    CREATE INDEX ix_banker_ingested_transactions_review
-      ON banker_ingested_transactions(tenant_id, received_at DESC);
-    ALTER TABLE banker_ingested_transactions ENABLE ROW LEVEL SECURITY;
-    ALTER TABLE banker_ingested_transactions FORCE ROW LEVEL SECURITY;
-    CREATE POLICY tenant_isolation ON banker_ingested_transactions
-      USING (tenant_id = NULLIF(current_setting('app.tenant_id',true),''))
-      WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id',true),''));
-    GRANT SELECT, INSERT ON banker_ingested_transactions TO sovereign_app;
-    """)
-
-
-def downgrade():
-    op.execute("DROP TABLE IF EXISTS banker_ingested_transactions")
-)),
+      CHECK(account_ref ~ ('^' || upper(bank_id) || '-SYN-ACC-[0-9]{4}$')),
       CHECK(COALESCE(metadata->>'data_classification','') = 'SYNTHETIC_DEMO_ONLY')
     );
     CREATE INDEX ix_banker_ingested_transactions_review
