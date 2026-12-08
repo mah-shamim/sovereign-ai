@@ -7,6 +7,8 @@ import os
 import re
 import threading
 import time
+
+from sqlalchemy.exc import SQLAlchemyError
 from urllib.parse import urlencode
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -28,6 +30,7 @@ def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI
     # production must use a shared durable nonce store or an institution-approved mTLS gateway.
     seen_nonces: dict[str, int] = {}
     nonce_lock = threading.Lock()
+    shared_nonce_store = os.getenv("BANKER_MOCK_SHARED_NONCE_STORE", "false").lower() in {"1", "true", "yes"}
 
     @app.get("/health")
     async def health():
@@ -59,15 +62,30 @@ def create_app(bank_id: str | None = None, secret: str | None = None) -> FastAPI
 
         # Atomically consume a nonce only after its signature is valid. A replay is rejected
         # even inside the timestamp acceptance window; capacity exhaustion fails closed.
-        with nonce_lock:
-            expired = [key for key, expires in seen_nonces.items() if expires <= now]
-            for key in expired:
-                del seen_nonces[key]
-            if nonce in seen_nonces:
+        if shared_nonce_store:
+            try:
+                from app.services.banker_nonce_store import consume_nonce, NonceStoreFull
+                accepted = consume_nonce(selected_bank, nonce, now)
+            except NonceStoreFull:
+                return JSONResponse(status_code=503, content={"detail": "shared demo nonce store is full"})
+            except Exception:
+                # Never fall back to process-local state when shared replay protection
+                # was explicitly enabled: an outage must fail closed.
+                return JSONResponse(status_code=503, content={"detail": "shared demo nonce store unavailable"})
+            if not accepted:
                 return JSONResponse(status_code=401, content={"detail": "replayed demo signature nonce"})
-            if len(seen_nonces) >= MAX_CACHED_NONCES:
-                return JSONResponse(status_code=503, content={"detail": "demo nonce cache is full"})
-            seen_nonces[nonce] = now + NONCE_TTL_SECONDS
+        else:
+            # Process-local mode is retained only for isolated unit tests. The ten-bank
+            # Compose demo explicitly enables the shared PostgreSQL store.
+            with nonce_lock:
+                expired = [key for key, expires in seen_nonces.items() if expires <= now]
+                for key in expired:
+                    del seen_nonces[key]
+                if nonce in seen_nonces:
+                    return JSONResponse(status_code=401, content={"detail": "replayed demo signature nonce"})
+                if len(seen_nonces) >= MAX_CACHED_NONCES:
+                    return JSONResponse(status_code=503, content={"detail": "demo nonce cache is full"})
+                seen_nonces[nonce] = now + NONCE_TTL_SECONDS
         return await call_next(request)
 
     def marker(payload: dict) -> dict:
