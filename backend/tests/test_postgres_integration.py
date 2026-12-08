@@ -664,6 +664,7 @@ def test_durable_multi_bank_portfolio_rows_are_tenant_isolated():
 def test_shared_banker_nonce_store_is_durable_tenant_scoped_and_expires():
     from app.services.banker_nonce_store import consume_nonce
     from sqlalchemy import text
+    from datetime import datetime, timezone
 
     nonce = "c" * 32
     now = int(datetime.now(timezone.utc).timestamp())
