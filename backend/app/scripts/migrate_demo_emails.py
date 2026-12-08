@@ -1,21 +1,20 @@
-"""One-time, idempotent migration for legacy synthetic demo login emails.
+"""Idempotently migrate legacy synthetic demo login emails and admin password.
 
-Run before restarting the API with the new BOOTSTRAP_ADMIN_EMAIL. This script
-only touches users in the configured synthetic Sovereign Demo Bank tenant.
-It never prints credentials or deletes users.
+Run after PostgreSQL migrations and before starting/restarting the API. This
+script only changes the configured synthetic demo tenant and never deletes data.
 """
-from pydantic import EmailStr, TypeAdapter, ValidationError
+from pydantic import EmailStr, TypeAdapter
 from sqlalchemy import text
 
 from app.core.config import settings
 from app.core.db import db_session
 from app.core.security import hash_password
 
-LEGACY_EMAILS = {
-    "admin@example.local": "admin",
-    "risk.analyst@sovereigndemo.local": "risk_analyst",
-    "fraud.analyst@sovereigndemo.local": "fraud_analyst",
-    "compliance.officer@sovereigndemo.local": "compliance_officer",
+LEGACY_USERS = {
+    "admin@example.local": "admin@example.com",
+    "risk.analyst@sovereigndemo.local": "risk.analyst@example.com",
+    "fraud.analyst@sovereigndemo.local": "fraud.analyst@example.com",
+    "compliance.officer@sovereigndemo.local": "compliance.officer@example.com",
 }
 
 
@@ -34,18 +33,21 @@ def validate_config() -> tuple[str, str]:
 
 def migrate_demo_emails() -> dict:
     tenant_id, admin_email = validate_config()
-    mapping = dict(LEGACY_EMAILS)
-    mapping["admin@example.local"] = "admin"
-
+    mapping = dict(LEGACY_USERS)
+    mapping["admin@example.local"] = admin_email
     migrated = 0
+
+    # Ensure the synthetic tenant exists before applying tenant-scoped updates.
+    with db_session() as db:
+        db.execute(text("""
+            INSERT INTO tenants(id, name)
+            VALUES (:tenant, 'Sovereign Demo Bank (Synthetic)')
+            ON CONFLICT (id) DO NOTHING
+        """), {"tenant": tenant_id})
+
     with db_session(auth_lookup=True) as db:
-        for old_email, account_kind in mapping.items():
-            new_email = admin_email if account_kind == "admin" else {
-                "risk_analyst": "risk.analyst@example.com",
-                "fraud_analyst": "fraud.analyst@example.com",
-                "compliance_officer": "compliance.officer@example.com",
-            }[account_kind]
-            # Email is globally unique, so inspect both addresses before updating.
+        for old_email, new_email in mapping.items():
+            kind = "admin" if old_email == "admin@example.local" else "demo analyst"
             rows = db.execute(text("""
                 SELECT id, lower(email) AS email, tenant_id
                 FROM users
@@ -56,31 +58,54 @@ def migrate_demo_emails() -> dict:
             new_row = next((row for row in rows if row["email"] == new_email), None)
             for row in (old_row, new_row):
                 if row and row["tenant_id"] != tenant_id:
-                    raise RuntimeError(f"Refusing to modify an account outside {tenant_id}")
+                    raise RuntimeError(f"Refusing to modify {kind} outside {tenant_id}")
             if old_row and new_row and old_row["id"] != new_row["id"]:
-                raise RuntimeError(f"Email migration conflict for {account_kind}: both old and new users exist")
+                raise RuntimeError(f"Email migration conflict: both legacy and target {kind} accounts exist")
             row = old_row or new_row
-            if not row:
-                raise RuntimeError(f"Missing demo account for {account_kind}; run demo seed after admin migration")
+
+            if old_email == "admin@example.local" and row is None:
+                user_id = "demo-bootstrap-admin"
+                role_id = db.execute(text("""
+                    SELECT id FROM roles
+                    WHERE role_key='platform_admin' AND tenant_id IS NULL
+                """)).scalar_one()
+                db.execute(text("""
+                    INSERT INTO users(id,email,password_hash,role,tenant_id,active)
+                    VALUES (:id,:email,:password,'platform_admin',:tenant,true)
+                """), {"id": user_id, "email": admin_email,
+                       "password": hash_password(settings.bootstrap_admin_password),
+                       "tenant": tenant_id})
+                db.execute(text("""
+                    INSERT INTO user_roles(user_id,role_id,tenant_id)
+                    VALUES (:user,:role,:tenant) ON CONFLICT DO NOTHING
+                """), {"user": user_id, "role": role_id, "tenant": tenant_id})
+                migrated += 1
+                continue
+
+            # Role accounts may not exist yet when an earlier seed stopped before writes.
+            if row is None:
+                continue
             if old_row:
-                if account_kind == "admin":
+                if old_email == "admin@example.local":
                     db.execute(text("""
                         UPDATE users SET email=:email, password_hash=:password
                         WHERE id=:id AND tenant_id=:tenant
-                    """), {"email": new_email, "password": hash_password(settings.bootstrap_admin_password),
+                    """), {"email": new_email,
+                           "password": hash_password(settings.bootstrap_admin_password),
                            "id": row["id"], "tenant": tenant_id})
                 else:
                     db.execute(text("""
                         UPDATE users SET email=:email WHERE id=:id AND tenant_id=:tenant
                     """), {"email": new_email, "id": row["id"], "tenant": tenant_id})
                 migrated += 1
-            elif account_kind == "admin":
-                # Idempotent rerun also synchronizes the admin password with .env.demo.
+            elif old_email == "admin@example.local":
+                # Reruns also synchronize the admin hash to the password in .env.demo.
                 db.execute(text("""
                     UPDATE users SET password_hash=:password
                     WHERE id=:id AND tenant_id=:tenant
                 """), {"password": hash_password(settings.bootstrap_admin_password),
                        "id": row["id"], "tenant": tenant_id})
+
     return {"tenant_id": tenant_id, "accounts_migrated": migrated, "status": "ok"}
 
 
