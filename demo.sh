@@ -57,11 +57,31 @@ for bank in 01 02 03 04 05 06 07 08 09 10 11; do
   fi
 done
 
+# Normalize legacy demo identities in an existing local env file without printing secrets.
+sed -i \
+  -e 's/^BOOTSTRAP_ADMIN_EMAIL=.*/BOOTSTRAP_ADMIN_EMAIL=admin@example.com/' \
+  -e 's/admin@example.local/admin@example.com/g' \
+  -e 's/admin@sovereigndemo.local/admin@example.com/g' \
+  -e 's/risk.analyst@sovereigndemo.local/risk.analyst@example.com/g' \
+  -e 's/fraud.analyst@sovereigndemo.local/fraud.analyst@example.com/g' \
+  -e 's/compliance.officer@sovereigndemo.local/compliance.officer@example.com/g' .env.demo
+ADMIN_PASSWORD="$(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' .env.demo | head -n 1)"
+if [ "${#ADMIN_PASSWORD}" -lt 12 ]; then
+  echo "BOOTSTRAP_ADMIN_PASSWORD in .env.demo must be at least 12 characters." >&2
+  exit 1
+fi
+unset ADMIN_PASSWORD
+
 # Upgrade the image pin without replacing local secrets or demo passwords.
 awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-ea95a7b3a6c3" } { print }' .env.demo > .env.demo.tmp
 mv .env.demo.tmp .env.demo
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml build api frontend
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml up -d db
+until docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml exec -T db pg_isready -U sovereign -d sovereign >/dev/null 2>&1; do sleep 2; done
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api alembic upgrade head
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api python -m app.scripts.migrate_demo_emails
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
 echo "Waiting for the local model download and synthetic demo seed to finish..."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
