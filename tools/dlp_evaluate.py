@@ -21,38 +21,52 @@ MAX_RECORDS = 100_000
 MAX_TEXT_CHARS = 1_000_000
 
 
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject ambiguous JSON objects instead of silently accepting last-key-wins."""
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON field")
+        result[key] = value
+    return result
+
+
 def load_cases(path: Path) -> list[dict[str, object]]:
     try:
-        size = path.stat().st_size
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_INPUT_BYTES + 1)
     except OSError:
         raise ValueError("input file cannot be accessed") from None
-    if size <= 0 or size > MAX_INPUT_BYTES:
+    if not raw or len(raw) > MAX_INPUT_BYTES:
         raise ValueError("input must be between 1 byte and 10 MiB")
-    cases: list[dict[str, object]] = []
     try:
-        with path.open("r", encoding="utf-8") as stream:
-            for line_number, line in enumerate(stream, start=1):
-                if len(cases) >= MAX_RECORDS:
-                    raise ValueError("input exceeds the 100,000-record limit")
-                if len(line) > MAX_TEXT_CHARS + 4096:
-                    raise ValueError(f"record {line_number} exceeds the size limit")
-                if not line.strip():
-                    continue
-                try:
-                    item = json.loads(line)
-                except json.JSONDecodeError:
-                    raise ValueError(f"record {line_number} is not valid JSON") from None
-                if not isinstance(item, dict):
-                    raise ValueError(f"record {line_number} must be a JSON object")
-                if set(item) != {"text", "contains_sensitive"}:
-                    raise ValueError(f"record {line_number} must contain only text and contains_sensitive")
-                if not isinstance(item["text"], str) or len(item["text"]) > MAX_TEXT_CHARS:
-                    raise ValueError(f"record {line_number} text must be a string up to 1 MiB")
-                if not isinstance(item["contains_sensitive"], bool):
-                    raise ValueError(f"record {line_number} contains_sensitive must be boolean")
-                cases.append(item)
+        content = raw.decode("utf-8")
     except UnicodeDecodeError:
         raise ValueError("input must be UTF-8 encoded") from None
+
+    cases: list[dict[str, object]] = []
+    for line_number, line in enumerate(content.splitlines(), start=1):
+        if len(cases) >= MAX_RECORDS and line.strip():
+            raise ValueError("input exceeds the 100,000-record limit")
+        if len(line) > MAX_TEXT_CHARS + 4096:
+            raise ValueError(f"record {line_number} exceeds the size limit")
+        if not line.strip():
+            continue
+        try:
+            item = json.loads(line, object_pairs_hook=_reject_duplicate_keys)
+        except json.JSONDecodeError:
+            raise ValueError(f"record {line_number} is not valid JSON") from None
+        except ValueError:
+            raise ValueError(f"record {line_number} contains duplicate JSON fields") from None
+        if not isinstance(item, dict):
+            raise ValueError(f"record {line_number} must be a JSON object")
+        if set(item) != {"text", "contains_sensitive"}:
+            raise ValueError(f"record {line_number} must contain only text and contains_sensitive")
+        if not isinstance(item["text"], str) or len(item["text"]) > MAX_TEXT_CHARS:
+            raise ValueError(f"record {line_number} text must be a string up to 1 MiB")
+        if not isinstance(item["contains_sensitive"], bool):
+            raise ValueError(f"record {line_number} contains_sensitive must be boolean")
+        cases.append(item)
     if not cases:
         raise ValueError("input contains no labelled records")
     return cases
