@@ -6,6 +6,7 @@ sets an accepted status, or substitutes for an independent reviewer.
 import argparse
 import hashlib
 import json
+import math
 import re
 import sys
 from datetime import datetime
@@ -37,11 +38,19 @@ def _timestamp(value: Any, field: str) -> datetime:
 
 
 def _positive_number(value: Any, field: str, *, allow_zero: bool = False) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError(f"{field} must be numeric")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{field} must be a finite number")
     if value < 0 or (value == 0 and not allow_zero):
         raise ValueError(f"{field} must be {'non-negative' if allow_zero else 'positive'}")
     return float(value)
+
+
+def _non_negative_integer(value: Any, field: str, *, allow_zero: bool = False) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{field} must be an integer")
+    if value < 0 or (value == 0 and not allow_zero):
+        raise ValueError(f"{field} must be {'a non-negative integer' if allow_zero else 'a positive integer'}")
+    return value
 
 
 def validate_evidence(report: dict[str, Any]) -> dict[str, Any]:
@@ -79,9 +88,7 @@ def validate_evidence(report: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("Restored transaction timestamp cannot be newer than the source checkpoint")
 
     for field in ("dataset_rows", "last_committed_sequence", "restored_sequence"):
-        value = report[field]
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            raise ValueError(f"{field} must be a non-negative integer")
+        _non_negative_integer(report[field], field, allow_zero=(field != "dataset_rows"))
     if report["dataset_rows"] < 1:
         raise ValueError("dataset_rows must be greater than zero")
     if report["restored_sequence"] > report["last_committed_sequence"]:
@@ -104,19 +111,21 @@ def validate_evidence(report: dict[str, Any]) -> dict[str, Any]:
     metrics = report["load_metrics"]
     if not isinstance(metrics, dict):
         raise ValueError("load_metrics must be an object")
-    for field in ("concurrency", "duration_seconds", "request_count", "p50_ms", "p95_ms", "p99_ms"):
+    for field in ("concurrency", "duration_seconds", "request_count", "p50_ms", "p95_ms", "p99_ms", "error_count"):
         if field not in metrics:
             raise ValueError(f"load_metrics.{field} is required")
-        _positive_number(metrics[field], f"load_metrics.{field}", allow_zero=field in ("p50_ms", "p95_ms", "p99_ms"))
+    _non_negative_integer(metrics["concurrency"], "load_metrics.concurrency")
+    _non_negative_integer(metrics["request_count"], "load_metrics.request_count")
+    _non_negative_integer(metrics["error_count"], "load_metrics.error_count", allow_zero=True)
+    _positive_number(metrics["duration_seconds"], "load_metrics.duration_seconds")
+    for field in ("p50_ms", "p95_ms", "p99_ms"):
+        _positive_number(metrics[field], f"load_metrics.{field}", allow_zero=True)
     if metrics["request_count"] < 1:
         raise ValueError("load_metrics.request_count must be greater than zero")
+    if metrics["error_count"] > metrics["request_count"]:
+        raise ValueError("error_count cannot exceed request_count")
     if not (metrics["p50_ms"] <= metrics["p95_ms"] <= metrics["p99_ms"]):
         raise ValueError("Latency percentiles must satisfy p50 <= p95 <= p99")
-    if "error_count" not in metrics:
-        raise ValueError("load_metrics.error_count is required")
-    errors = _positive_number(metrics["error_count"], "load_metrics.error_count", allow_zero=True)
-    if errors > metrics["request_count"]:
-        raise ValueError("error_count cannot exceed request_count")
 
     people = [report[key] for key in ("operator", "approver", "independent_reviewer")]
     if any(not isinstance(person, str) or not person.strip() for person in people):
@@ -133,10 +142,7 @@ def validate_evidence(report: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(artifact.get("sha256"), str) or not SHA256_RE.fullmatch(artifact["sha256"]):
             raise ValueError("Each evidence artifact requires a lowercase SHA-256 digest")
 
-    rpo_seconds = max(
-        0.0,
-        (times["last_committed_transaction_at"] - times["last_restored_transaction_at"]).total_seconds(),
-    )
+    rpo_seconds = (times["last_committed_transaction_at"] - times["last_restored_transaction_at"]).total_seconds()
     rto_seconds = (times["restore_completed_at"] - times["restore_started_at"]).total_seconds()
     return {
         "operation": "synthetic-dr-evidence-validation",

@@ -116,3 +116,39 @@ def test_rejects_missing_artifact_hash():
     report["evidence_artifacts"][0]["sha256"] = "not-a-hash"
     with pytest.raises(ValueError, match="SHA-256"):
         validate_evidence(report)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("duration_seconds", float("nan")),
+    ("p95_ms", float("inf")),
+    ("p99_ms", float("-inf")),
+])
+def test_rejects_non_finite_latency_and_duration(field, value):
+    report = valid_report()
+    report["load_metrics"][field] = value
+    with pytest.raises(ValueError, match="finite"):
+        validate_evidence(report)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("concurrency", 2.5),
+    ("request_count", float("nan")),
+    ("error_count", 0.5),
+])
+def test_rejects_non_integer_load_counters(field, value):
+    report = valid_report()
+    report["load_metrics"][field] = value
+    with pytest.raises(ValueError, match="integer"):
+        validate_evidence(report)
+
+
+@pytest.mark.parametrize("field,value", [
+    ("dataset_rows", 1.5),
+    ("last_committed_sequence", float("inf")),
+    ("restored_sequence", True),
+])
+def test_rejects_non_integer_restore_counters(field, value):
+    report = valid_report()
+    report[field] = value
+    with pytest.raises(ValueError, match="integer"):
+        validate_evidence(report)
