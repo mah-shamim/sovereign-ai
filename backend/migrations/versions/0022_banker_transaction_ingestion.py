@@ -1,7 +1,7 @@
 """Durable tenant-isolated inbox for read-only synthetic bank transaction events."""
 from alembic import op
 
-revision = "0022_banker_transaction_ingestion"
+revision = "0022_banker_txn_ingest"
 down_revision = "0021_shared_banker_nonce_store"
 branch_labels = None
 depends_on = None
