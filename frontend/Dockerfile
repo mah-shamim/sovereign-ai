@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package*.json ./
 RUN npm install --global npm@11.21.2 \
-    && npm install --no-audit --no-fund \
+    && npm install --no-audit --no-fund --prefer-online \
     && npm audit --audit-level=moderate
 
 COPY . .

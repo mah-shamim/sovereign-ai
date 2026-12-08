@@ -23,6 +23,7 @@
       "readdir-glob": "^4.0.0"
     },
     "minimatch": "^11.0.10",
+    "@babel/helper-member-expression-to-functions": "7.29.7",
     "tar": "^8.0.5"
   }
 }
