@@ -689,6 +689,7 @@ def test_shared_banker_nonce_store_is_durable_tenant_scoped_and_expires():
 
 def test_synthetic_banker_transaction_ingestion_persists_idempotently_and_isolates_tenants():
     from copy import deepcopy
+    from decimal import Decimal
     from app.services.banker_transaction_ingestion import ingest_synthetic_transactions
 
     bank_id = "bank-06"
