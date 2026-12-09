@@ -91,6 +91,18 @@ def _list(db, query: str, params: dict):
     rows = db.execute(text(query), params).mappings().all()
     return {"items": [dict(row) for row in rows]}
 
+
+def _optional_status_filter(query: str, params: dict, status: str | None):
+    """Add a status predicate only when a status filter was supplied.
+
+    Avoid binding NULL to a PostgreSQL parameter used only by IS NULL:
+    PostgreSQL cannot infer that parameter's type in that expression.
+    """
+    if status is not None:
+        query += " AND status=:status"
+        params["status"] = status
+    return query, params
+
 @router.post("/banking/accounts", status_code=201)
 def create_account(data: AccountCreate, user=Depends(require_permissions("banking.write"))):
     account_id = str(uuid4())
@@ -210,11 +222,14 @@ def list_compliance_cases(status: str | None = None, limit: int = Query(default=
                           user=Depends(require_permissions("compliance.read"))):
     if status and status not in {"open", "investigating", "escalated", "closed", "dismissed"}:
         raise HTTPException(422, "Invalid compliance case status")
+    query = """SELECT id,case_type,subject_ref,severity,status,summary,assigned_to,created_at,updated_at
+          FROM compliance_cases WHERE tenant_id=:tenant"""
+    query, params = _optional_status_filter(
+        query, {"tenant": user["tenant"], "limit": limit}, status
+    )
+    query += " ORDER BY created_at DESC LIMIT :limit"
     with db_session(user["tenant"]) as db:
-        return _list(db, """SELECT id,case_type,subject_ref,severity,status,summary,assigned_to,created_at,updated_at
-          FROM compliance_cases WHERE tenant_id=:tenant AND (:status IS NULL OR status=:status)
-          ORDER BY created_at DESC LIMIT :limit""",
-          {"tenant": user["tenant"], "status": status, "limit": limit})
+        return _list(db, query, params)
 
 @router.patch("/compliance/cases/{case_id}")
 def update_compliance_case(case_id: str, data: CaseStatusUpdate,
@@ -248,11 +263,14 @@ def list_tickets(status: str | None = None, limit: int = Query(default=100, ge=1
                  user=Depends(require_permissions("support.read"))):
     if status and status not in {"open", "assigned", "pending_customer", "resolved", "closed"}:
         raise HTTPException(422, "Invalid ticket status")
+    query = """SELECT id,customer_ref,channel,subject,priority,status,assigned_to,created_at,updated_at
+          FROM support_tickets WHERE tenant_id=:tenant"""
+    query, params = _optional_status_filter(
+        query, {"tenant": user["tenant"], "limit": limit}, status
+    )
+    query += " ORDER BY created_at DESC LIMIT :limit"
     with db_session(user["tenant"]) as db:
-        return _list(db, """SELECT id,customer_ref,channel,subject,priority,status,assigned_to,created_at,updated_at
-          FROM support_tickets WHERE tenant_id=:tenant AND (:status IS NULL OR status=:status)
-          ORDER BY created_at DESC LIMIT :limit""",
-          {"tenant": user["tenant"], "status": status, "limit": limit})
+        return _list(db, query, params)
 
 @router.patch("/support/tickets/{ticket_id}")
 def update_ticket(ticket_id: str, data: TicketUpdate, user=Depends(require_permissions("support.write"))):
