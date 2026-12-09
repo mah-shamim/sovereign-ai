@@ -9,10 +9,10 @@ test('Sovereign AI console renders in supported browser', async ({ page }) => {
   await expect(page.locator('input[type="password"]')).toBeVisible()
 })
 
-test('login form displays a result message', async ({ page }) => {
+test('login form displays client-side validation feedback', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Authenticate/i }).click()
-  await expect(page.getByText(/Login failed|Signed in/i)).toBeVisible()
+  await expect(page.locator('.hint')).toContainText('Enter a valid email')
 })
 
 test('console remains usable at a mobile viewport', async ({ page }) => {
