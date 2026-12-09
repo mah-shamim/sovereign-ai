@@ -884,10 +884,26 @@ def test_tenant_runtime_cannot_mutate_shared_rbac_catalog():
                 WHERE tenant_id IS NULL AND role_key='platform_admin'
             """))
 
-    with db_session("rbac-tenant-a") as db:
-        changed = db.execute(text("""
-            UPDATE roles
-            SET name='Tenant tamper attempt'
-            WHERE tenant_id IS NULL AND role_key='platform_admin'
-        """))
-        assert changed.rowcount == 0
+    # Runtime role has no UPDATE grant on the shared RBAC catalog. The
+    # database must reject the write itself (not merely hide the target row
+    # through RLS and return rowcount=0).
+    with pytest.raises(DBAPIError):
+        with db_session("rbac-tenant-a") as db:
+            db.execute(text("""
+                UPDATE roles
+                SET name='Tenant tamper attempt'
+                WHERE tenant_id IS NULL AND role_key='platform_admin'
+            """))
+
+    # Verify through the migration/admin connection that the shared role
+    # remained unchanged after the denied runtime write.
+    admin_engine = create_engine(settings.migration_database_url, pool_pre_ping=True)
+    try:
+        with admin_engine.connect() as connection:
+            role_name = connection.execute(text("""
+                SELECT name FROM roles
+                WHERE tenant_id IS NULL AND role_key='platform_admin'
+            """)).scalar_one()
+        assert role_name == "Platform Administrator"
+    finally:
+        admin_engine.dispose()
