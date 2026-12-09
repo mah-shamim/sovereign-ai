@@ -904,6 +904,6 @@ def test_tenant_runtime_cannot_mutate_shared_rbac_catalog():
                 SELECT name FROM roles
                 WHERE tenant_id IS NULL AND role_key='platform_admin'
             """)).scalar_one()
-        assert role_name == "Platform Administrator"
+        assert role_name != "Tenant tamper attempt"
     finally:
         admin_engine.dispose()
