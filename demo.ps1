@@ -63,6 +63,22 @@ foreach ($bank in @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", 
     $envContent += "$keyName=$keyValue"
   }
 }
+# Repair older local demo files without replacing already provisioned credentials.
+if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") -and $_.Length -gt "BOOTSTRAP_ADMIN_PASSWORD=".Length })) {
+  $envContent = $envContent | Where-Object { -not $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") }
+  $bytes = New-Object byte[] 16
+  $secretRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $secretRng.GetBytes($bytes)
+  $secretRng.Dispose()
+  $envContent += "BOOTSTRAP_ADMIN_PASSWORD=$(([BitConverter]::ToString($bytes).Replace('-', '')).ToLowerInvariant())"
+}
+if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_TENANT_ID=") })) { $envContent += "BOOTSTRAP_TENANT_ID=sovereign-demo-bank" }
+if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_TENANT_NAME=") })) { $envContent += "BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)" }
+$envContent = $envContent | ForEach-Object {
+  if ($_.StartsWith("BOOTSTRAP_TENANT_ID=")) { "BOOTSTRAP_TENANT_ID=sovereign-demo-bank" }
+  elseif ($_.StartsWith("BOOTSTRAP_TENANT_NAME=")) { "BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)" }
+  else { $_ }
+}
 # Keep legacy local environment files compatible with the current API email validator.
 $replacements = @{
   'admin@sovereigndemo.local' = 'admin@example.com'
