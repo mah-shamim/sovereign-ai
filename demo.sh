@@ -85,9 +85,9 @@ sed -i \
   -e 's/fraud.analyst@sovereigndemo.local/fraud.analyst@example.com/g' \
   -e 's/compliance.officer@sovereigndemo.local/compliance.officer@example.com/g' .env.demo
 ADMIN_PASSWORD="$(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' .env.demo | head -n 1)"
-if [ "${#ADMIN_PASSWORD}" -lt 12 ]; then
-  echo "BOOTSTRAP_ADMIN_PASSWORD in .env.demo must be at least 12 characters." >&2
-  exit 1
+if [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
+  sed -i '/^BOOTSTRAP_ADMIN_PASSWORD=/d' .env.demo
+  printf 'BOOTSTRAP_ADMIN_PASSWORD=%s\\n' "$(openssl rand -hex 16)" >> .env.demo
 fi
 unset ADMIN_PASSWORD
 chmod 600 .env.demo 2>/dev/null || true
