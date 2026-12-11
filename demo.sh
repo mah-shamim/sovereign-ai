@@ -114,6 +114,9 @@ docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml build api frontend
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml up -d db
 until docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml exec -T db pg_isready -U sovereign -d sovereign >/dev/null 2>&1; do sleep 2; done
+# The API image CMD normally creates this least-privilege role before migrations.
+# This one-off command overrides the image CMD, so bootstrap the role explicitly.
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api python -m app.bootstrap_db_role
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api alembic upgrade head
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api python -m app.scripts.migrate_demo_emails
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
