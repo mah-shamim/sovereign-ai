@@ -93,7 +93,9 @@ if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_ADMIN_EMAIL=") }
   $envContent += 'BOOTSTRAP_ADMIN_EMAIL=admin@example.com'
 }
 foreach ($keyName in @("DEMO_RISK_PASSWORD", "DEMO_FRAUD_PASSWORD", "DEMO_COMPLIANCE_PASSWORD")) {
-  if (-not ($envContent | Where-Object { $_.StartsWith("$keyName=") })) {
+  $existingLine = $envContent | Where-Object { $_.StartsWith("$keyName=") } | Select-Object -First 1
+  if (-not $existingLine -or $existingLine.Substring($keyName.Length + 1).Length -lt 16) {
+    $envContent = $envContent | Where-Object { -not $_.StartsWith("$keyName=") }
     $bytes = New-Object byte[] 16
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     $rng.GetBytes($bytes)
@@ -102,8 +104,13 @@ foreach ($keyName in @("DEMO_RISK_PASSWORD", "DEMO_FRAUD_PASSWORD", "DEMO_COMPLI
   }
 }
 $adminLine = $envContent | Where-Object { $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") } | Select-Object -First 1
-if (-not $adminLine -or $adminLine.Substring("BOOTSTRAP_ADMIN_PASSWORD=".Length).Length -lt 12) {
-  throw "BOOTSTRAP_ADMIN_PASSWORD in .env.demo must be at least 12 characters."
+if (-not $adminLine -or $adminLine.Substring("BOOTSTRAP_ADMIN_PASSWORD=".Length).Length -lt 16) {
+  $envContent = $envContent | Where-Object { -not $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") }
+  $bytes = New-Object byte[] 16
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($bytes)
+  $rng.Dispose()
+  $envContent += "BOOTSTRAP_ADMIN_PASSWORD=$(([BitConverter]::ToString($bytes).Replace('-', '')).ToLowerInvariant())"
 }
 Set-Content -Encoding ascii ".env.demo" $envContent
 
