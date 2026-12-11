@@ -47,6 +47,9 @@ def migrate_demo_emails() -> dict:
         """), {"tenant": tenant_id})
 
     with db_session(auth_lookup=True) as db:
+        # Resolve every legacy/current identity globally first, while the narrowly
+        # scoped pre-auth lookup exception is active. No writes occur in this phase.
+        resolved = {}
         for old_email, new_email in mapping.items():
             kind = "admin" if old_email == "admin@example.local" else "demo analyst"
             rows = db.execute(text("""
@@ -55,13 +58,23 @@ def migrate_demo_emails() -> dict:
                 WHERE lower(email) IN (:old_email, :new_email)
                 FOR UPDATE
             """), {"old_email": old_email, "new_email": new_email}).mappings().all()
-            old_row = next((row for row in rows if row["email"] == old_email), None)
-            new_row = next((row for row in rows if row["email"] == new_email), None)
+            old_row = next((dict(row) for row in rows if row["email"] == old_email), None)
+            new_row = next((dict(row) for row in rows if row["email"] == new_email), None)
             for row in (old_row, new_row):
                 if row and row["tenant_id"] != tenant_id:
-                    raise RuntimeError(f"Refusing to modify {kind} outside {tenant_id}")
+                    raise RuntimeError(f"Refusing to modify {kind} outside configured demo tenant")
             if old_row and new_row and old_row["id"] != new_row["id"]:
                 raise RuntimeError(f"Email migration conflict: both legacy and target {kind} accounts exist")
+            resolved[old_email] = (old_row, new_row)
+
+        # Switch from cross-tenant read-only lookup to the one configured tenant
+        # before any insert/update so FORCE RLS WITH CHECK remains enforced.
+        db.execute(text("SELECT set_config('app.tenant_id', :tenant, true)"),
+                   {"tenant": tenant_id})
+        db.execute(text("SELECT set_config('app.auth_lookup', 'false', true)"))
+
+        for old_email, new_email in mapping.items():
+            old_row, new_row = resolved[old_email]
             row = old_row or new_row
 
             if old_email == "admin@example.local" and row is None:
