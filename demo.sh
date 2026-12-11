@@ -65,6 +65,17 @@ for bank in 01 02 03 04 05 06 07 08 09 10 11; do
   fi
 done
 
+# Ensure the bootstrap password and demo tenant settings exist in older local files.
+if ! grep -q '^BOOTSTRAP_ADMIN_PASSWORD=.' .env.demo; then
+  sed -i '/^BOOTSTRAP_ADMIN_PASSWORD=/d' .env.demo
+  printf 'BOOTSTRAP_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> .env.demo
+fi
+if ! grep -q '^BOOTSTRAP_TENANT_ID=' .env.demo; then
+  printf '%s\n' 'BOOTSTRAP_TENANT_ID=sovereign-demo-bank' >> .env.demo
+fi
+if ! grep -q '^BOOTSTRAP_TENANT_NAME=' .env.demo; then
+  printf '%s\n' 'BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)' >> .env.demo
+fi
 # Normalize legacy demo identities in an existing local env file without printing secrets.
 sed -i \
   -e 's/^BOOTSTRAP_ADMIN_EMAIL=.*/BOOTSTRAP_ADMIN_EMAIL=admin@example.com/' \
@@ -79,6 +90,7 @@ if [ "${#ADMIN_PASSWORD}" -lt 12 ]; then
   exit 1
 fi
 unset ADMIN_PASSWORD
+chmod 600 .env.demo 2>/dev/null || true
 
 # Upgrade the image pin without replacing local secrets or demo passwords.
 awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-ea95a7b3a6c3" } { print }' .env.demo > .env.demo.tmp
