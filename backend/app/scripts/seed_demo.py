@@ -22,7 +22,7 @@ def seed_demo() -> dict:
         raise RuntimeError("Demo seed is disabled in production")
     tenant_id = settings.bootstrap_tenant_id
     if tenant_id not in {"sovereign-demo-bank", "demo-bank"}:
-        raise RuntimeError("Demo seed requires a supported non-production demo tenant id")
+        raise RuntimeError("Demo seed requires BOOTSTRAP_TENANT_ID=sovereign-demo-bank or legacy demo-bank")
 
     counts = {}
     now = datetime.now(timezone.utc)
