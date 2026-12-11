@@ -50,6 +50,18 @@ CLAMAV_ENABLED=true
 "@ | Set-Content -Encoding ascii ".env.demo"
   $rng.Dispose()
 }
+# Rotate legacy demo passwords once; keep the resulting values in the local env file.
+if (-not ($envContent | Where-Object { $_ -eq "DEMO_CREDENTIALS_ROTATED=true" })) {
+  foreach ($keyName in @("BOOTSTRAP_ADMIN_PASSWORD", "DEMO_RISK_PASSWORD", "DEMO_FRAUD_PASSWORD", "DEMO_COMPLIANCE_PASSWORD")) {
+    $envContent = $envContent | Where-Object { -not $_.StartsWith("$keyName=") }
+    $bytes = New-Object byte[] 16
+    $rotationRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $rotationRng.GetBytes($bytes)
+    $rotationRng.Dispose()
+    $envContent += "$keyName=$(([BitConverter]::ToString($bytes).Replace('-', '')).ToLowerInvariant())"
+  }
+  $envContent += "DEMO_CREDENTIALS_ROTATED=true"
+}
 # Ensure all eleven isolated mock Banker API containers have distinct local-only signing keys.
 $envContent = Get-Content ".env.demo"
 foreach ($bank in @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11")) {
