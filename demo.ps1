@@ -43,6 +43,7 @@ BOOTSTRAP_ADMIN_PASSWORD=$adminPassword
 DEMO_RISK_PASSWORD=$riskPassword
 DEMO_FRAUD_PASSWORD=$fraudPassword
 DEMO_COMPLIANCE_PASSWORD=$compliancePassword
+DEMO_CREDENTIALS_ROTATED=true
 OLLAMA_MODEL=qwen2.5:3b
 CORS_ORIGINS=http://localhost:3000
 EMAIL_OUTBOX_ENCRYPTION_KEY=$(New-Base64Secret)
@@ -50,6 +51,8 @@ CLAMAV_ENABLED=true
 "@ | Set-Content -Encoding ascii ".env.demo"
   $rng.Dispose()
 }
+# Ensure all eleven isolated mock Banker API containers have distinct local-only signing keys.
+$envContent = Get-Content ".env.demo"
 # Rotate legacy demo passwords once; keep the resulting values in the local env file.
 if (-not ($envContent | Where-Object { $_ -eq "DEMO_CREDENTIALS_ROTATED=true" })) {
   foreach ($keyName in @("BOOTSTRAP_ADMIN_PASSWORD", "DEMO_RISK_PASSWORD", "DEMO_FRAUD_PASSWORD", "DEMO_COMPLIANCE_PASSWORD")) {
@@ -62,8 +65,7 @@ if (-not ($envContent | Where-Object { $_ -eq "DEMO_CREDENTIALS_ROTATED=true" })
   }
   $envContent += "DEMO_CREDENTIALS_ROTATED=true"
 }
-# Ensure all eleven isolated mock Banker API containers have distinct local-only signing keys.
-$envContent = Get-Content ".env.demo"
+
 foreach ($bank in @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11")) {
   $keyName = "BANKER_${bank}_HMAC_KEY"
   if (-not ($envContent | Where-Object { $_.StartsWith("$keyName=") })) {
