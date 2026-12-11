@@ -5,6 +5,7 @@ All records are fabricated. This script must never be used to seed production.
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from sqlalchemy import text
 
@@ -20,8 +21,8 @@ def seed_demo() -> dict:
     if settings.environment == "production":
         raise RuntimeError("Demo seed is disabled in production")
     tenant_id = settings.bootstrap_tenant_id
-    if tenant_id != "sovereign-demo-bank":
-        raise RuntimeError("Demo seed requires BOOTSTRAP_TENANT_ID=sovereign-demo-bank")
+    if tenant_id not in {"sovereign-demo-bank", "demo-bank"}:
+        raise RuntimeError("Demo seed requires a supported non-production demo tenant id")
 
     counts = {}
     now = datetime.now(timezone.utc)
