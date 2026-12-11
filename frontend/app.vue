@@ -100,6 +100,7 @@ async function ask() {
       </article>
     </section>
     <DemoDashboard v-if="token" :token="token || ''" />
+    <UserManagement v-if="token" :token="token || ''" />
     <section class="foot"><span>SECURE BY DESIGN · TENANT-AWARE · HUMAN OVERSIGHT</span><span>DEVELOPMENT STARTER · v0.1</span></section>
   </main>
 </template>
