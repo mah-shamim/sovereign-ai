@@ -1,0 +1,47 @@
+# Institution user and role administration
+
+The authenticated administration API is tenant-scoped and requires the `users.manage`
+permission. Migration `0026_admin_user_management` grants this permission to the
+built-in `platform_admin` and `institution_admin` roles.
+
+## Endpoints
+
+All endpoints are under `/api/v1/admin` and require a Bearer access token.
+
+- `GET /roles`: list assignable built-in or tenant roles.
+- `GET /users`: list users in the caller's institution.
+- `POST /users`: create an active user and assign one or more roles. If `password`
+  is omitted, the API generates a strong temporary password and returns it once.
+- `PUT /users/{id}/roles`: replace role assignments. Existing sessions are revoked.
+- `PATCH /users/{id}/status`: activate or deactivate an account. Deactivation revokes sessions.
+- `POST /users/{id}/reset-password`: generate a new one-time temporary password and revoke sessions.
+
+Only a platform administrator may grant the `platform_admin` or
+`institution_admin` roles. Institution administrators can assign the analyst and
+employee roles. Administrators cannot change their own roles or deactivate their
+own account; the last active platform administrator is protected. User creation,
+role changes, status changes and password resets are written to the tenant's
+append-only audit chain.
+
+The current role catalogue is fixed to the built-in roles:
+`platform_admin`, `institution_admin`, `risk_analyst`, `fraud_analyst`,
+`compliance_officer`, and `employee`. This release assigns existing roles; it
+does not create arbitrary permission bundles or custom role definitions.
+
+## Demo credentials
+
+Run `./demo.sh` (Linux/macOS) or `./demo.ps1` (Windows). The launcher creates
+`.env.demo` with independent random passwords for the bootstrap administrator,
+Risk Analyst, Fraud Analyst and Compliance Officer. It sets the required
+`BOOTSTRAP_TENANT_ID=sovereign-demo-bank` and protects the file with owner-only
+permissions where supported. The file is local-only and must never be committed.
+
+The demo seed synchronizes the three analyst passwords from `.env.demo` on each
+seed run, so the configured credentials and database hashes do not silently drift.
+The admin password is synchronized by `migrate_demo_emails`. To inspect credentials
+locally, read the relevant variables from `.env.demo`; never paste the file into
+tickets, chat, logs or source control. If a credential has been disclosed, rotate it.
+
+Generated passwords returned by the admin API are shown once. Deliver them through
+an approved secret-sharing channel and require users to change them through the
+institution's password-reset process. Do not place them in audit details or logs.
