@@ -55,7 +55,7 @@ def _resolve_roles(db, tenant: str, role_keys: list[str], actor: dict) -> list[d
     rows = db.execute(text("""
         SELECT id, role_key, name FROM roles
         WHERE (tenant_id IS NULL OR tenant_id=:tenant)
-          AND role_key = ANY(:keys)
+          AND role_key = ANY(CAST(:keys AS varchar[]))
         ORDER BY role_key
     """), {"tenant": tenant, "keys": role_keys}).mappings().all()
     by_key = {row["role_key"]: dict(row) for row in rows}
