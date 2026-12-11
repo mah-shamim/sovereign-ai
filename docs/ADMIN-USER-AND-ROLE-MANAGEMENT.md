@@ -34,11 +34,10 @@ Run `./demo.sh` (Linux/macOS) or `./demo.ps1` (Windows). The launcher creates
 `.env.demo` with independent random passwords for the bootstrap administrator,
 Risk Analyst, Fraud Analyst and Compliance Officer. It provisions `BOOTSTRAP_TENANT_ID=sovereign-demo-bank` for new installations and preserves the existing tenant identifier on older local demo installations (including the legacy `demo-bank` tenant), so existing database records are not orphaned. The file is protected with owner-only permissions where supported. The file is local-only and must never be committed.
 
-The demo seed synchronizes the three analyst passwords from `.env.demo` on each
-seed run, so the configured credentials and database hashes do not silently drift.
+On the first run with this update, the launcher rotates the bootstrap admin and all three demo analyst passwords once because older local credentials may have been disclosed. The new values are retained in `.env.demo`. The demo seed synchronizes the three analyst passwords from that file on each seed run, and `migrate_demo_emails` synchronizes the admin password, so the configured credentials and database hashes do not silently drift.
 The admin password is synchronized by `migrate_demo_emails`. To inspect credentials
 locally, read the relevant variables from `.env.demo`; never paste the file into
-tickets, chat, logs or source control. If a credential has been disclosed, rotate it.
+tickets, chat, logs or source control. To view the local demo login values on your own machine, run `grep -E '^(BOOTSTRAP_ADMIN_EMAIL|BOOTSTRAP_ADMIN_PASSWORD|DEMO_RISK_PASSWORD|DEMO_FRAUD_PASSWORD|DEMO_COMPLIANCE_PASSWORD)=' .env.demo`. This prints secrets to your terminal; do not paste the output into chat, issues or logs. If a credential has been disclosed, rotate it.
 
 Generated passwords returned by the admin API are shown once. Deliver them through
 an approved secret-sharing channel and require users to change them through the
