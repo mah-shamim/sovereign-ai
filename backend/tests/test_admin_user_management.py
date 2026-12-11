@@ -77,7 +77,7 @@ def test_platform_admin_can_resolve_existing_system_role():
 
 def test_last_active_platform_admin_cannot_be_removed():
     actor = {"role": "platform_admin", "permissions": set()}
-    db = FakeDb([FakeScalar(True), FakeScalar(0)])
+    db = FakeDb([object(), FakeScalar(True), FakeScalar(0)])
     with pytest.raises(HTTPException) as exc:
         _protect_last_platform_admin(db, "tenant-a", "last-admin", actor)
     assert exc.value.status_code == 409
