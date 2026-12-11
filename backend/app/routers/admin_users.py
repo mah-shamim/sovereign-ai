@@ -205,8 +205,9 @@ def update_user_roles(user_id: str, data: UserRolesIn,
         if not target:
             raise HTTPException(404, "User not found")
         _protect_elevated_account(db, user["tenant"], user_id, user)
-        _protect_last_platform_admin(db, user["tenant"], user_id, user)
         roles = _resolve_roles(db, user["tenant"], data.roles, user)
+        if "platform_admin" not in data.roles:
+            _protect_last_platform_admin(db, user["tenant"], user_id, user)
         _replace_user_roles(db, user["tenant"], user_id, roles)
         db.execute(text("""
             UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
@@ -232,8 +233,8 @@ def update_user_status(user_id: str, data: UserStatusIn,
         """), {"id": user_id, "tenant": user["tenant"]}).mappings().first()
         if not target:
             raise HTTPException(404, "User not found")
+        _protect_elevated_account(db, user["tenant"], user_id, user)
         if target["active"] and not data.active:
-            _protect_elevated_account(db, user["tenant"], user_id, user)
             _protect_last_platform_admin(db, user["tenant"], user_id, user)
         db.execute(text("""
             UPDATE users SET active=:active WHERE id=:id AND tenant_id=:tenant
