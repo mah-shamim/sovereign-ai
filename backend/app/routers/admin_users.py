@@ -100,6 +100,8 @@ def _protect_elevated_account(db, tenant: str, target_id: str, actor: dict) -> N
 
 
 def _protect_last_platform_admin(db, tenant: str, target_id: str, actor: dict) -> None:
+    # Serialize administrator demotions/deactivations to prevent concurrent last-admin removal.
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:tenant))"), {"tenant": tenant})
     target_has_admin = db.execute(text("""
         SELECT EXISTS (
           SELECT 1 FROM users u
