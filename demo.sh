@@ -95,6 +95,7 @@ chmod 600 .env.demo 2>/dev/null || true
 # Upgrade the image pin without replacing local secrets or demo passwords.
 awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-ea95a7b3a6c3" } { print }' .env.demo > .env.demo.tmp
 mv .env.demo.tmp .env.demo
+chmod 600 .env.demo 2>/dev/null || true
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml build api frontend
