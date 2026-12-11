@@ -43,6 +43,7 @@ BOOTSTRAP_ADMIN_PASSWORD=$adminPassword
 DEMO_RISK_PASSWORD=$riskPassword
 DEMO_FRAUD_PASSWORD=$fraudPassword
 DEMO_COMPLIANCE_PASSWORD=$compliancePassword
+DEMO_CREDENTIALS_ROTATED=true
 OLLAMA_MODEL=qwen2.5:3b
 CORS_ORIGINS=http://localhost:3000
 EMAIL_OUTBOX_ENCRYPTION_KEY=$(New-Base64Secret)
@@ -52,6 +53,19 @@ CLAMAV_ENABLED=true
 }
 # Ensure all eleven isolated mock Banker API containers have distinct local-only signing keys.
 $envContent = Get-Content ".env.demo"
+# Rotate legacy demo passwords once; keep the resulting values in the local env file.
+if (-not ($envContent | Where-Object { $_ -eq "DEMO_CREDENTIALS_ROTATED=true" })) {
+  foreach ($keyName in @("BOOTSTRAP_ADMIN_PASSWORD", "DEMO_RISK_PASSWORD", "DEMO_FRAUD_PASSWORD", "DEMO_COMPLIANCE_PASSWORD")) {
+    $envContent = $envContent | Where-Object { -not $_.StartsWith("$keyName=") }
+    $bytes = New-Object byte[] 16
+    $rotationRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+    $rotationRng.GetBytes($bytes)
+    $rotationRng.Dispose()
+    $envContent += "$keyName=$(([BitConverter]::ToString($bytes).Replace('-', '')).ToLowerInvariant())"
+  }
+  $envContent += "DEMO_CREDENTIALS_ROTATED=true"
+}
+
 foreach ($bank in @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11")) {
   $keyName = "BANKER_${bank}_HMAC_KEY"
   if (-not ($envContent | Where-Object { $_.StartsWith("$keyName=") })) {
@@ -62,6 +76,21 @@ foreach ($bank in @("01", "02", "03", "04", "05", "06", "07", "08", "09", "10", 
     $keyValue = ([BitConverter]::ToString($keyBytes).Replace("-", "")).ToLowerInvariant()
     $envContent += "$keyName=$keyValue"
   }
+}
+# Repair older local demo files without replacing already provisioned credentials.
+if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") -and $_.Length -gt "BOOTSTRAP_ADMIN_PASSWORD=".Length })) {
+  $envContent = $envContent | Where-Object { -not $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") }
+  $bytes = New-Object byte[] 16
+  $secretRng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $secretRng.GetBytes($bytes)
+  $secretRng.Dispose()
+  $envContent += "BOOTSTRAP_ADMIN_PASSWORD=$(([BitConverter]::ToString($bytes).Replace('-', '')).ToLowerInvariant())"
+}
+if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_TENANT_ID=") })) { $envContent += "BOOTSTRAP_TENANT_ID=sovereign-demo-bank" }
+if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_TENANT_NAME=") })) { $envContent += "BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)" }
+$envContent = $envContent | ForEach-Object {
+  if ($_.StartsWith("BOOTSTRAP_TENANT_NAME=")) { "BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)" }
+  else { $_ }
 }
 # Keep legacy local environment files compatible with the current API email validator.
 $replacements = @{
@@ -78,7 +107,9 @@ if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_ADMIN_EMAIL=") }
   $envContent += 'BOOTSTRAP_ADMIN_EMAIL=admin@example.com'
 }
 foreach ($keyName in @("DEMO_RISK_PASSWORD", "DEMO_FRAUD_PASSWORD", "DEMO_COMPLIANCE_PASSWORD")) {
-  if (-not ($envContent | Where-Object { $_.StartsWith("$keyName=") })) {
+  $existingLine = $envContent | Where-Object { $_.StartsWith("$keyName=") } | Select-Object -First 1
+  if (-not $existingLine -or $existingLine.Substring($keyName.Length + 1).Length -lt 16) {
+    $envContent = $envContent | Where-Object { -not $_.StartsWith("$keyName=") }
     $bytes = New-Object byte[] 16
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
     $rng.GetBytes($bytes)
@@ -87,8 +118,13 @@ foreach ($keyName in @("DEMO_RISK_PASSWORD", "DEMO_FRAUD_PASSWORD", "DEMO_COMPLI
   }
 }
 $adminLine = $envContent | Where-Object { $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") } | Select-Object -First 1
-if (-not $adminLine -or $adminLine.Substring("BOOTSTRAP_ADMIN_PASSWORD=".Length).Length -lt 12) {
-  throw "BOOTSTRAP_ADMIN_PASSWORD in .env.demo must be at least 12 characters."
+if (-not $adminLine -or $adminLine.Substring("BOOTSTRAP_ADMIN_PASSWORD=".Length).Length -lt 16) {
+  $envContent = $envContent | Where-Object { -not $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD=") }
+  $bytes = New-Object byte[] 16
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($bytes)
+  $rng.Dispose()
+  $envContent += "BOOTSTRAP_ADMIN_PASSWORD=$(([BitConverter]::ToString($bytes).Replace('-', '')).ToLowerInvariant())"
 }
 Set-Content -Encoding ascii ".env.demo" $envContent
 

@@ -42,6 +42,7 @@ BOOTSTRAP_ADMIN_PASSWORD=$ADMIN_PASSWORD
 DEMO_RISK_PASSWORD=$RISK_PASSWORD
 DEMO_FRAUD_PASSWORD=$FRAUD_PASSWORD
 DEMO_COMPLIANCE_PASSWORD=$COMPLIANCE_PASSWORD
+DEMO_CREDENTIALS_ROTATED=true
 OLLAMA_MODEL=qwen2.5:3b
 CORS_ORIGINS=http://localhost:3000
 EMAIL_OUTBOX_ENCRYPTION_KEY=$EMAIL_KEY
@@ -52,10 +53,22 @@ fi
 # Ensure credentials required by the demo seed exist even in older .env.demo files.
 command -v openssl >/dev/null 2>&1 || { echo "OpenSSL is required to generate missing demo passwords." >&2; exit 1; }
 for key_name in DEMO_RISK_PASSWORD DEMO_FRAUD_PASSWORD DEMO_COMPLIANCE_PASSWORD; do
-  if ! grep -q "^${key_name}=" .env.demo; then
+  current_password="$(sed -n "s/^${key_name}=//p" .env.demo | head -n 1)"
+  if [ "${#current_password}" -lt 16 ]; then
+    sed -i "/^${key_name}=/d" .env.demo
     printf '%s=%s\n' "$key_name" "$(openssl rand -hex 16)" >> .env.demo
   fi
+  unset current_password
 done
+
+# Rotate legacy demo credentials once because older local credentials may have been exposed.
+if ! grep -q '^DEMO_CREDENTIALS_ROTATED=true$' .env.demo; then
+  for key_name in BOOTSTRAP_ADMIN_PASSWORD DEMO_RISK_PASSWORD DEMO_FRAUD_PASSWORD DEMO_COMPLIANCE_PASSWORD; do
+    sed -i "/^${key_name}=/d" .env.demo
+    printf '%s=%s\n' "$key_name" "$(openssl rand -hex 16)" >> .env.demo
+  done
+  printf '%s\n' 'DEMO_CREDENTIALS_ROTATED=true' >> .env.demo
+fi
 
 # Add independent HMAC keys for all eleven isolated mock Banker API containers.
 for bank in 01 02 03 04 05 06 07 08 09 10 11; do
@@ -65,6 +78,17 @@ for bank in 01 02 03 04 05 06 07 08 09 10 11; do
   fi
 done
 
+# Ensure the bootstrap password and demo tenant settings exist in older local files.
+if ! grep -q '^BOOTSTRAP_ADMIN_PASSWORD=.' .env.demo; then
+  sed -i '/^BOOTSTRAP_ADMIN_PASSWORD=/d' .env.demo
+  printf 'BOOTSTRAP_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> .env.demo
+fi
+if ! grep -q '^BOOTSTRAP_TENANT_ID=' .env.demo; then
+  printf '%s\n' 'BOOTSTRAP_TENANT_ID=sovereign-demo-bank' >> .env.demo
+fi
+if ! grep -q '^BOOTSTRAP_TENANT_NAME=' .env.demo; then
+  printf '%s\n' 'BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)' >> .env.demo
+fi
 # Normalize legacy demo identities in an existing local env file without printing secrets.
 sed -i \
   -e 's/^BOOTSTRAP_ADMIN_EMAIL=.*/BOOTSTRAP_ADMIN_EMAIL=admin@example.com/' \
@@ -74,15 +98,17 @@ sed -i \
   -e 's/fraud.analyst@sovereigndemo.local/fraud.analyst@example.com/g' \
   -e 's/compliance.officer@sovereigndemo.local/compliance.officer@example.com/g' .env.demo
 ADMIN_PASSWORD="$(sed -n 's/^BOOTSTRAP_ADMIN_PASSWORD=//p' .env.demo | head -n 1)"
-if [ "${#ADMIN_PASSWORD}" -lt 12 ]; then
-  echo "BOOTSTRAP_ADMIN_PASSWORD in .env.demo must be at least 12 characters." >&2
-  exit 1
+if [ "${#ADMIN_PASSWORD}" -lt 16 ]; then
+  sed -i '/^BOOTSTRAP_ADMIN_PASSWORD=/d' .env.demo
+  printf 'BOOTSTRAP_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)" >> .env.demo
 fi
 unset ADMIN_PASSWORD
+chmod 600 .env.demo 2>/dev/null || true
 
 # Upgrade the image pin without replacing local secrets or demo passwords.
 awk -F= '$1 == "SOVEREIGN_AI_VERSION" { $0 = "SOVEREIGN_AI_VERSION=sha-ea95a7b3a6c3" } { print }' .env.demo > .env.demo.tmp
 mv .env.demo.tmp .env.demo
+chmod 600 .env.demo 2>/dev/null || true
 echo "Starting Sovereign Demo Bank. Initial image/model downloads may take several minutes."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo pull
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml build api frontend

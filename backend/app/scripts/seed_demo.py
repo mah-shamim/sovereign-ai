@@ -5,6 +5,7 @@ All records are fabricated. This script must never be used to seed production.
 import json
 import os
 from datetime import datetime, timedelta, timezone
+from uuid import uuid4
 
 from sqlalchemy import text
 
@@ -20,8 +21,8 @@ def seed_demo() -> dict:
     if settings.environment == "production":
         raise RuntimeError("Demo seed is disabled in production")
     tenant_id = settings.bootstrap_tenant_id
-    if tenant_id != "sovereign-demo-bank":
-        raise RuntimeError("Demo seed requires BOOTSTRAP_TENANT_ID=sovereign-demo-bank")
+    if tenant_id not in {"sovereign-demo-bank", "demo-bank"}:
+        raise RuntimeError("Demo seed requires BOOTSTRAP_TENANT_ID=sovereign-demo-bank or legacy demo-bank")
 
     counts = {}
     now = datetime.now(timezone.utc)
@@ -34,31 +35,50 @@ def seed_demo() -> dict:
             raise RuntimeError("Bootstrap demo administrator is missing")
 
         demo_users = [
-            ("demo-risk-analyst", "risk.analyst@example.com", os.environ["DEMO_RISK_PASSWORD"], "risk_analyst"),
-            ("demo-fraud-analyst", "fraud.analyst@example.com", os.environ["DEMO_FRAUD_PASSWORD"], "fraud_analyst"),
-            ("demo-compliance-officer", "compliance.officer@example.com", os.environ["DEMO_COMPLIANCE_PASSWORD"], "compliance_officer"),
+            ("risk.analyst@example.com", os.environ.get("DEMO_RISK_PASSWORD", ""), "risk_analyst"),
+            ("fraud.analyst@example.com", os.environ.get("DEMO_FRAUD_PASSWORD", ""), "fraud_analyst"),
+            ("compliance.officer@example.com", os.environ.get("DEMO_COMPLIANCE_PASSWORD", ""), "compliance_officer"),
         ]
         users_created = 0
-        for user_id, email, password, role_key in demo_users:
-            existing = db.execute(text(
-                "SELECT id FROM users WHERE lower(email)=lower(:email) AND tenant_id=:tenant"
-            ), {"email": email, "tenant": tenant_id}).scalar_one_or_none()
-            if existing:
-                continue
+        users_synchronized = 0
+        for email, password, role_key in demo_users:
+            if len(password) < 16:
+                raise RuntimeError(f"{role_key} demo password is missing or too short; run demo.sh to provision local credentials")
             role_id = db.execute(text(
                 "SELECT id FROM roles WHERE role_key=:role AND tenant_id IS NULL"
             ), {"role": role_key}).scalar_one()
-            db.execute(text("""
-                INSERT INTO users(id,email,password_hash,role,tenant_id,active)
-                VALUES (:id,:email,:password,:role,:tenant,true)
-            """), {"id": user_id, "email": email, "password": hash_password(password),
-                   "role": role_key, "tenant": tenant_id})
+            existing = db.execute(text(
+                "SELECT id FROM users WHERE lower(email)=lower(:email) AND tenant_id=:tenant FOR UPDATE"
+            ), {"email": email, "tenant": tenant_id}).scalar_one_or_none()
+            password_hash = hash_password(password)
+            if existing:
+                user_id = existing
+                db.execute(text("""
+                    UPDATE users SET password_hash=:password,role=:role,active=true
+                    WHERE id=:id AND tenant_id=:tenant
+                """), {"password": password_hash, "role": role_key,
+                       "id": user_id, "tenant": tenant_id})
+                db.execute(text("""
+                    UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+                    WHERE user_id=:user AND tenant_id=:tenant
+                """), {"user": user_id, "tenant": tenant_id})
+                db.execute(text("DELETE FROM user_roles WHERE user_id=:user AND tenant_id=:tenant"),
+                           {"user": user_id, "tenant": tenant_id})
+                users_synchronized += 1
+            else:
+                user_id = str(uuid4())
+                db.execute(text("""
+                    INSERT INTO users(id,email,password_hash,role,tenant_id,active)
+                    VALUES (:id,:email,:password,:role,:tenant,true)
+                """), {"id": user_id, "email": email, "password": password_hash,
+                       "role": role_key, "tenant": tenant_id})
+                users_created += 1
             db.execute(text("""
                 INSERT INTO user_roles(user_id,role_id,tenant_id)
                 VALUES (:user,:role,:tenant) ON CONFLICT DO NOTHING
             """), {"user": user_id, "role": role_id, "tenant": tenant_id})
-            users_created += 1
         counts["demo_users_created"] = users_created
+        counts["demo_users_synchronized"] = users_synchronized
 
         accounts = [
             ("demo-account-001", "SDB-CUST-0001-CHK", "checking", "BDT"),
