@@ -81,3 +81,13 @@ def test_last_active_platform_admin_cannot_be_removed():
     with pytest.raises(HTTPException) as exc:
         _protect_last_platform_admin(db, "tenant-a", "last-admin", actor)
     assert exc.value.status_code == 409
+
+
+def test_institution_admin_cannot_manage_elevated_account():
+    from app.routers.admin_users import _protect_elevated_account
+
+    actor = {"role": "institution_admin", "permissions": {"users.manage"}}
+    db = FakeDb([FakeScalar(True)])
+    with pytest.raises(HTTPException) as exc:
+        _protect_elevated_account(db, "tenant-a", "admin-id", actor)
+    assert exc.value.status_code == 403
