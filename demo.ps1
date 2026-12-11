@@ -75,8 +75,7 @@ if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_ADMIN_PASSWORD="
 if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_TENANT_ID=") })) { $envContent += "BOOTSTRAP_TENANT_ID=sovereign-demo-bank" }
 if (-not ($envContent | Where-Object { $_.StartsWith("BOOTSTRAP_TENANT_NAME=") })) { $envContent += "BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)" }
 $envContent = $envContent | ForEach-Object {
-  if ($_.StartsWith("BOOTSTRAP_TENANT_ID=")) { "BOOTSTRAP_TENANT_ID=sovereign-demo-bank" }
-  elseif ($_.StartsWith("BOOTSTRAP_TENANT_NAME=")) { "BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)" }
+  if ($_.StartsWith("BOOTSTRAP_TENANT_NAME=")) { "BOOTSTRAP_TENANT_NAME=Sovereign Demo Bank (Synthetic)" }
   else { $_ }
 }
 # Keep legacy local environment files compatible with the current API email validator.
