@@ -32,9 +32,7 @@ does not create arbitrary permission bundles or custom role definitions.
 
 Run `./demo.sh` (Linux/macOS) or `./demo.ps1` (Windows). The launcher creates
 `.env.demo` with independent random passwords for the bootstrap administrator,
-Risk Analyst, Fraud Analyst and Compliance Officer. It sets the required
-`BOOTSTRAP_TENANT_ID=sovereign-demo-bank` and protects the file with owner-only
-permissions where supported. The file is local-only and must never be committed.
+Risk Analyst, Fraud Analyst and Compliance Officer. It provisions `BOOTSTRAP_TENANT_ID=sovereign-demo-bank` for new installations and preserves the existing tenant identifier on older local demo installations (including the legacy `demo-bank` tenant), so existing database records are not orphaned. The file is protected with owner-only permissions where supported. The file is local-only and must never be committed.
 
 The demo seed synchronizes the three analyst passwords from `.env.demo` on each
 seed run, so the configured credentials and database hashes do not silently drift.
