@@ -79,12 +79,39 @@ def _replace_user_roles(db, tenant: str, user_id: str, roles: list[dict]) -> Non
     """), {"primary": roles[0]["role_key"], "user": user_id, "tenant": tenant})
 
 
+def _protect_elevated_account(db, tenant: str, target_id: str, actor: dict) -> None:
+    elevated = db.execute(text("""
+        SELECT EXISTS (
+          SELECT 1 FROM users u
+          WHERE u.id=:user AND u.tenant_id=:tenant
+            AND (
+              u.role = ANY(CAST(:elevated AS varchar[]))
+              OR EXISTS (
+                SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+                WHERE ur.user_id=u.id AND ur.tenant_id=u.tenant_id
+                  AND r.role_key = ANY(CAST(:elevated AS varchar[]))
+              )
+            )
+        )
+    """), {"user": target_id, "tenant": tenant,
+           "elevated": list(ELEVATED_ROLES)}).scalar_one()
+    if elevated and not _is_platform_admin(actor):
+        raise HTTPException(403, "Only a platform administrator can manage an administrator account")
+
+
 def _protect_last_platform_admin(db, tenant: str, target_id: str, actor: dict) -> None:
     target_has_admin = db.execute(text("""
         SELECT EXISTS (
-          SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
-          WHERE ur.user_id=:user AND ur.tenant_id=:tenant
-            AND r.role_key='platform_admin'
+          SELECT 1 FROM users u
+          WHERE u.id=:user AND u.tenant_id=:tenant
+            AND (
+              u.role='platform_admin'
+              OR EXISTS (
+                SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+                WHERE ur.user_id=u.id AND ur.tenant_id=u.tenant_id
+                  AND r.role_key='platform_admin'
+              )
+            )
         )
     """), {"user": target_id, "tenant": tenant}).scalar_one()
     if not target_has_admin:
@@ -93,14 +120,19 @@ def _protect_last_platform_admin(db, tenant: str, target_id: str, actor: dict) -
         raise HTTPException(403, "Only a platform administrator can change a platform administrator")
     remaining = db.execute(text("""
         SELECT count(DISTINCT u.id)
-        FROM users u JOIN user_roles ur ON ur.user_id=u.id AND ur.tenant_id=u.tenant_id
-        JOIN roles r ON r.id=ur.role_id
-        WHERE u.tenant_id=:tenant AND u.active=true AND r.role_key='platform_admin'
-          AND u.id<>:target
+        FROM users u
+        WHERE u.tenant_id=:tenant AND u.active=true AND u.id<>:target
+          AND (
+            u.role='platform_admin'
+            OR EXISTS (
+              SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id
+              WHERE ur.user_id=u.id AND ur.tenant_id=u.tenant_id
+                AND r.role_key='platform_admin'
+            )
+          )
     """), {"tenant": tenant, "target": target_id}).scalar_one()
     if remaining < 1:
         raise HTTPException(409, "The last active platform administrator cannot be removed or disabled")
-
 
 @router.get("/roles")
 def list_assignable_roles(user=Depends(require_permissions("users.manage"))):
@@ -172,6 +204,7 @@ def update_user_roles(user_id: str, data: UserRolesIn,
         """), {"id": user_id, "tenant": user["tenant"]}).mappings().first()
         if not target:
             raise HTTPException(404, "User not found")
+        _protect_elevated_account(db, user["tenant"], user_id, user)
         _protect_last_platform_admin(db, user["tenant"], user_id, user)
         roles = _resolve_roles(db, user["tenant"], data.roles, user)
         _replace_user_roles(db, user["tenant"], user_id, roles)
@@ -200,6 +233,7 @@ def update_user_status(user_id: str, data: UserStatusIn,
         if not target:
             raise HTTPException(404, "User not found")
         if target["active"] and not data.active:
+            _protect_elevated_account(db, user["tenant"], user_id, user)
             _protect_last_platform_admin(db, user["tenant"], user_id, user)
         db.execute(text("""
             UPDATE users SET active=:active WHERE id=:id AND tenant_id=:tenant
@@ -224,6 +258,7 @@ def reset_user_password(user_id: str, user=Depends(require_permissions("users.ma
         """), {"id": user_id, "tenant": user["tenant"]}).mappings().first()
         if not target:
             raise HTTPException(404, "User not found")
+        _protect_elevated_account(db, user["tenant"], user_id, user)
         db.execute(text("""
             UPDATE users SET password_hash=:password
             WHERE id=:id AND tenant_id=:tenant
