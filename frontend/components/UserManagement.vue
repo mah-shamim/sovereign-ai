@@ -134,9 +134,9 @@ onMounted(load)
       <div class="user-row user-head"><span>Email / ID</span><span>Assigned role</span><span>Status / actions</span></div>
       <div v-for="row in users" :key="row.id" class="user-row">
         <div><strong>{{ row.email }}</strong><small>{{ row.id }}</small></div>
-        <select :value="row.roles?.[0] || row.role" :disabled="busyId === row.id" @change="changeRole(row, $event)">
+        <div><select :value="row.role" :disabled="busyId === row.id" @change="changeRole(row, $event)">
           <option v-for="role in roles" :key="role.role_key" :value="role.role_key">{{ role.name }}</option>
-        </select>
+        </select><small>{{ (row.roles || []).join(', ') }}</small></div>
         <div class="actions"><span :class="row.active ? 'active' : 'inactive'">{{ row.active ? 'Active' : 'Disabled' }}</span><button class="small-action" :disabled="busyId === row.id" @click="toggleActive(row)">{{ row.active ? 'Disable' : 'Enable' }}</button><button class="small-action" :disabled="busyId === row.id" @click="resetPassword(row)">Reset password</button></div>
       </div>
       <p v-if="!users.length && !loading" class="muted">No users found.</p>
