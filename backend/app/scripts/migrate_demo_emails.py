@@ -22,8 +22,8 @@ LEGACY_USERS = {
 def validate_config() -> tuple[str, str]:
     if settings.environment == "production":
         raise RuntimeError("Demo email migration is disabled in production")
-    if settings.bootstrap_tenant_id != "sovereign-demo-bank":
-        raise RuntimeError("Migration requires BOOTSTRAP_TENANT_ID=sovereign-demo-bank")
+    if settings.bootstrap_tenant_id not in {"sovereign-demo-bank", "demo-bank"}:
+        raise RuntimeError("Migration requires a supported non-production demo tenant id")
     target = str(TypeAdapter(EmailStr).validate_python(settings.bootstrap_admin_email))
     if len(settings.bootstrap_admin_password) < 12:
         raise RuntimeError("BOOTSTRAP_ADMIN_PASSWORD must contain at least 12 characters")
