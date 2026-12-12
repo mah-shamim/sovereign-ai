@@ -2,6 +2,7 @@
 const props = defineProps<{ token: string }>()
 const config = useRuntimeConfig()
 const busy = ref(false)
+const counts = reactive<Record<string, number>>({})
 const error = ref('')
 const data = reactive({
   accounts: [] as any[], transactions: [] as any[], compliance: [] as any[],
@@ -42,6 +43,8 @@ async function refresh() {
   busy.value = true
   error.value = ''
   try {
+    const overview:any = await $fetch(`${config.public.apiBase}/data-collection/summary`, { headers: headers.value })
+    Object.assign(counts, overview.counts || {})
     const paths = await Promise.all([
       '/banking/accounts', '/banking/transactions', '/compliance/cases',
       '/support/tickets', '/risk/assessments', '/fraud/cases',
@@ -66,12 +69,12 @@ onMounted(refresh)
     </div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="stats">
-      <article><span>Accounts</span><strong>{{ data.accounts.length }}</strong></article>
-      <article><span>Transactions</span><strong>{{ data.transactions.length }}</strong></article>
-      <article><span>Compliance cases</span><strong>{{ data.compliance.length }}</strong></article>
-      <article><span>Support tickets</span><strong>{{ data.support.length }}</strong></article>
-      <article><span>Risk reviews</span><strong>{{ data.risk.length }}</strong></article>
-      <article><span>Fraud investigations</span><strong>{{ data.fraud.length }}</strong></article>
+      <article><span>Accounts</span><strong>{{ counts.accounts ?? data.accounts.length }}</strong></article>
+      <article><span>Transactions</span><strong>{{ counts.transactions ?? data.transactions.length }}</strong></article>
+      <article><span>Compliance cases</span><strong>{{ counts.compliance_cases ?? data.compliance.length }}</strong></article>
+      <article><span>Support tickets</span><strong>{{ counts.support_tickets ?? data.support.length }}</strong></article>
+      <article><span>Risk reviews</span><strong>{{ counts.risk_assessments ?? data.risk.length }}</strong></article>
+      <article><span>Fraud investigations</span><strong>{{ counts.fraud_cases ?? data.fraud.length }}</strong></article>
     </div>
     <div class="tables">
       <article class="table-card">
