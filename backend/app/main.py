@@ -8,7 +8,7 @@ import os
 import time
 
 import pyotp
-from fastapi import FastAPI, Depends, HTTPException, Request
+from fastapi import FastAPI, Depends, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
@@ -41,6 +41,13 @@ from app.routers.sanctions import router as sanctions_router
 from app.routers.admin_users import router as admin_users_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
+
+from pydantic import BaseModel, Field
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=16, max_length=200)
+
 app.include_router(ai_platform_router)
 app.include_router(business_domains_router)
 app.include_router(sso_router, prefix=settings.api_prefix)
@@ -164,6 +171,8 @@ def login(data: LoginIn, request: Request):
 @app.post(settings.api_prefix + "/auth/refresh")
 def refresh(data: RefreshIn):
     tenant = refresh_tenant(data.refresh_token)
+    replay_detected = False
+    pair = None
     with db_session(tenant) as db:
         row = db.execute(text("""
             SELECT s.id,s.user_id,s.tenant_id,s.expires_at,s.revoked_at,u.role,u.active
@@ -171,15 +180,38 @@ def refresh(data: RefreshIn):
             WHERE s.refresh_token_hash=:hash AND s.tenant_id=:tenant
             FOR UPDATE
         """), {"hash": token_hash(data.refresh_token), "tenant": tenant}).mappings().first()
-        if not row or row["revoked_at"] is not None or row["expires_at"] <= datetime.now(timezone.utc) or not row["active"]:
-            raise HTTPException(401, "Refresh token is invalid, expired or revoked")
-        replacement = new_refresh_token(tenant)
-        db.execute(text("UPDATE user_sessions SET refresh_token_hash=:hash,last_used_at=now() WHERE id=:id"),
-                   {"hash": token_hash(replacement), "id": row["id"]})
-        access = issue_token(row["user_id"], row["role"], tenant, row["id"])
-        audit_event("auth.refresh", row["user_id"], tenant, {}, db=db)
-        return {"access_token": access, "refresh_token": replacement, "token_type": "bearer",
-                "expires_in": settings.access_token_minutes * 60}
+        if not row:
+            consumed = db.execute(text("""
+                SELECT session_id FROM user_session_refresh_history
+                WHERE token_hash=:hash AND tenant_id=:tenant
+            """), {"hash": token_hash(data.refresh_token), "tenant": tenant}).mappings().first()
+            if consumed:
+                db.execute(text("""
+                    UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+                    WHERE id=:sid AND tenant_id=:tenant
+                """), {"sid": consumed["session_id"], "tenant": tenant})
+                audit_event("auth.refresh_replay_detected", "unknown", tenant,
+                            {"session_id": consumed["session_id"], "session_revoked": True}, db=db)
+                replay_detected = True
+        else:
+            if row["revoked_at"] is not None or row["expires_at"] <= datetime.now(timezone.utc) or not row["active"]:
+                raise HTTPException(401, "Refresh token is invalid, expired or revoked")
+            db.execute(text("""
+                INSERT INTO user_session_refresh_history(id,tenant_id,session_id,token_hash)
+                VALUES (:id,:tenant,:sid,:hash)
+            """), {"id": str(uuid4()), "tenant": tenant, "sid": row["id"],
+                   "hash": token_hash(data.refresh_token)})
+            replacement = new_refresh_token(tenant)
+            db.execute(text("UPDATE user_sessions SET refresh_token_hash=:hash,last_used_at=now() WHERE id=:id"),
+                       {"hash": token_hash(replacement), "id": row["id"]})
+            access = issue_token(row["user_id"], row["role"], tenant, row["id"])
+            audit_event("auth.refresh", row["user_id"], tenant, {}, db=db)
+            pair = {"access_token": access, "refresh_token": replacement, "token_type": "bearer",
+                    "expires_in": settings.access_token_minutes * 60}
+    # Raise only after the replay revocation transaction commits.
+    if replay_detected or pair is None:
+        raise HTTPException(401, "Refresh token is invalid, expired, revoked or replayed")
+    return pair
 
 @app.post(settings.api_prefix + "/auth/logout")
 def logout(user=Depends(current_user)):
@@ -189,6 +221,101 @@ def logout(user=Depends(current_user)):
         audit_event("auth.logout", user["sub"], user["tenant"], {}, db=db)
     return {"status": "logged_out"}
 
+
+
+# Browser session bridge: refresh credentials are held only in an HttpOnly cookie.
+SESSION_COOKIE = "sovereign_refresh"
+SESSION_COOKIE_PATH = settings.api_prefix + "/auth/session"
+
+def _session_cookie(response: Response, value: str, max_age: int):
+    response.set_cookie(
+        key=SESSION_COOKIE, value=value, max_age=max_age, httponly=True,
+        secure=settings.environment == "production", samesite="lax",
+        path=SESSION_COOKIE_PATH,
+    )
+
+def _clear_session_cookie(response: Response):
+    response.delete_cookie(
+        key=SESSION_COOKIE, httponly=True,
+        secure=settings.environment == "production", samesite="lax",
+        path=SESSION_COOKIE_PATH,
+    )
+
+def _check_session_origin(request: Request):
+    origin = request.headers.get("origin")
+    if origin and origin not in settings.cors_origins:
+        raise HTTPException(403, "Untrusted browser origin")
+
+@app.post(settings.api_prefix + "/auth/session/login")
+def browser_session_login(data: LoginIn, request: Request, response: Response):
+    _check_session_origin(request)
+    pair = login(data, request)
+    refresh_value = pair.pop("refresh_token")
+    _session_cookie(response, refresh_value, settings.refresh_token_days * 86400)
+    return pair
+
+@app.post(settings.api_prefix + "/auth/session/refresh")
+def browser_session_refresh(request: Request, response: Response):
+    _check_session_origin(request)
+    refresh_value = request.cookies.get(SESSION_COOKIE)
+    if not refresh_value:
+        raise HTTPException(401, "Browser session is missing or expired")
+    pair = refresh(RefreshIn(refresh_token=refresh_value))
+    _session_cookie(response, pair["refresh_token"], settings.refresh_token_days * 86400)
+    pair.pop("refresh_token", None)
+    return pair
+
+@app.post(settings.api_prefix + "/auth/session/logout")
+def browser_session_logout(request: Request, response: Response):
+    _check_session_origin(request)
+    refresh_value = request.cookies.get(SESSION_COOKIE)
+    if refresh_value:
+        tenant = refresh_tenant(refresh_value)
+        with db_session(tenant) as db:
+            row = db.execute(text("""
+                SELECT id,user_id FROM user_sessions
+                WHERE tenant_id=:tenant AND refresh_token_hash=:hash
+                FOR UPDATE
+            """), {"tenant": tenant, "hash": token_hash(refresh_value)}).mappings().first()
+            if row:
+                db.execute(text("""
+                    UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+                    WHERE id=:id AND tenant_id=:tenant
+                """), {"id": row["id"], "tenant": tenant})
+                audit_event("auth.logout", row["user_id"], tenant, {"session_id": row["id"]}, db=db)
+            else:
+                # If this cookie was already rotated, revoke the associated session
+                # family as a defensive response to a stale browser cookie.
+                prior = db.execute(text("""
+                    SELECT h.session_id,s.user_id FROM user_session_refresh_history h
+                    JOIN user_sessions s ON s.id=h.session_id AND s.tenant_id=h.tenant_id
+                    WHERE h.tenant_id=:tenant AND h.token_hash=:hash
+                """), {"tenant": tenant, "hash": token_hash(refresh_value)}).mappings().first()
+                if prior:
+                    db.execute(text("""
+                        UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+                        WHERE id=:id AND tenant_id=:tenant
+                    """), {"id": prior["session_id"], "tenant": tenant})
+                    audit_event("auth.logout_stale_cookie", prior["user_id"], tenant,
+                                {"session_id": prior["session_id"]}, db=db)
+    _clear_session_cookie(response)
+    return {"status": "logged_out"}
+
+@app.post(settings.api_prefix + "/auth/password/change")
+def change_own_password(data: PasswordChangeIn, user=Depends(current_user)):
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("SELECT password_hash FROM users WHERE id=:id AND tenant_id=:tenant FOR UPDATE"),
+                         {"id": user["sub"], "tenant": user["tenant"]}).mappings().first()
+        if not row or not verify_password(data.current_password, row["password_hash"]):
+            raise HTTPException(403, "Current password is incorrect")
+        if verify_password(data.new_password, row["password_hash"]):
+            raise HTTPException(422, "New password must be different from the current password")
+        db.execute(text("UPDATE users SET password_hash=:password WHERE id=:id AND tenant_id=:tenant"),
+                   {"password": hash_password(data.new_password), "id": user["sub"], "tenant": user["tenant"]})
+        db.execute(text("UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=:id AND tenant_id=:tenant"),
+                   {"id": user["sub"], "tenant": user["tenant"]})
+        audit_event("auth.password_changed", user["sub"], user["tenant"], {"sessions_revoked": True}, db=db)
+    return {"status": "password_changed", "message": "Password changed. Sign in again."}
 
 @app.post(settings.api_prefix + "/auth/password/forgot", status_code=202)
 def request_password_reset(data: PasswordResetRequestIn, request: Request):
