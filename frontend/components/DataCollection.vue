@@ -17,9 +17,10 @@ async function refresh() {
 async function submitAccount() {
   busy.value = true; error.value=''; notice.value=''
   try {
-    await $fetch(`${api}/banking/accounts`, { method:'POST', headers:headers.value, body:account })
+    const result:any = await $fetch(`${api}/banking/accounts`, { method:'POST', headers:headers.value, body:account })
+    transaction.account_id = result.id
     Object.assign(account, { external_ref:'', account_type:'savings', currency:'BDT' })
-    notice.value='Account record created.'; await refresh()
+    notice.value=`Account created. ID: ${result.id} (copied into the transaction form).`; await refresh()
   } catch(e:any) { error.value=e?.data?.detail || 'Account could not be created.' }
   finally { busy.value=false }
 }
