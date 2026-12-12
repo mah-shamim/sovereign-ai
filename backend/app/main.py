@@ -282,8 +282,9 @@ def browser_session_logout(request: Request, response: Response):
                 # If this cookie was already rotated, revoke the associated session
                 # family as a defensive response to a stale browser cookie.
                 prior = db.execute(text("""
-                    SELECT session_id,user_id FROM user_session_refresh_history
-                    WHERE tenant_id=:tenant AND token_hash=:hash
+                    SELECT h.session_id,s.user_id FROM user_session_refresh_history h
+                    JOIN user_sessions s ON s.id=h.session_id AND s.tenant_id=h.tenant_id
+                    WHERE h.tenant_id=:tenant AND h.token_hash=:hash
                 """), {"tenant": tenant, "hash": token_hash(refresh_value)}).mappings().first()
                 if prior:
                     db.execute(text("""
