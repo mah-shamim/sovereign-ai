@@ -1,11 +1,11 @@
 """Persist consumed refresh-token hashes to detect replay and revoke sessions.
 
-Revision ID: 0028_refresh_token_replay_detection
+Revision ID: 0028_refresh_replay
 Revises: 0027_shared_fraud_investigation
 """
 from alembic import op
 
-revision = "0028_refresh_token_replay_detection"
+revision = "0028_refresh_replay"
 down_revision = "0027_shared_fraud_investigation"
 branch_labels = None
 depends_on = None
