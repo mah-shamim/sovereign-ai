@@ -2,7 +2,7 @@
 
 ## Scope
 
-The first delivery provides authenticated manual account and transaction entry, plus tenant-scoped CSV/XLSX import for those two record types. Existing authenticated APIs remain the manual-entry path for compliance cases, support tickets, risk assessments and fraud cases. Additional UI forms and provider-specific CBS adapters are separate follow-up work.
+The first delivery provides authenticated manual entry for accounts, transactions, compliance cases, support tickets, risk assessments and fraud cases, plus tenant-scoped CSV/XLSX import for accounts and transactions. Provider-specific CBS adapters and file mappings for the other domains are separate follow-up work.
 
 ## User workflow
 
