@@ -8,6 +8,8 @@ const authMode = ref(route.query.token ? 'reset' : 'login')
 const resetToken = ref(typeof route.query.token === 'string' ? route.query.token : '')
 const email = ref('')
 const password = ref('')
+const otp = ref('')
+const recoveryCode = ref('')
 const newPassword = ref('')
 const currentPassword = ref('')
 const question = ref('')
@@ -80,10 +82,10 @@ async function login() {
   loading.value = true
   try {
     const result:any = await $fetch(`${api}/auth/session/login`, {
-      method:'POST', credentials:'include', body:{ email:email.value, password:password.value }
+      method:'POST', credentials:'include', body:{ email:email.value, password:password.value, ...(otp.value ? { otp:otp.value } : {}), ...(recoveryCode.value ? { recovery_code:recoveryCode.value } : {}) }
     })
     token.value = result.access_token
-    password.value = ''
+    password.value = ''; otp.value = ''; recoveryCode.value = ''
     await loadMe()
     status.value = 'Signed in securely.'
   } catch (e:any) { error.value = e?.data?.detail || 'Login failed. Check credentials, MFA requirements and API availability.' }
@@ -158,6 +160,8 @@ onMounted(restoreSession)
           <h2>Institution access</h2>
           <label>Email</label><input v-model="email" type="email" autocomplete="username" required>
           <label>Password</label><input v-model="password" type="password" autocomplete="current-password" minlength="12" required>
+          <label>Authenticator code (if MFA is enabled)</label><input v-model="otp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code">
+          <label>Recovery code (instead of authenticator code)</label><input v-model="recoveryCode" type="text" autocomplete="off" placeholder="One-time recovery code">
           <button :disabled="loading" @click="login">{{ loading ? 'Authenticating…' : 'Authenticate →' }}</button>
           <button class="text-link" @click="authMode='forgot'">Forgot password?</button>
         </template>
