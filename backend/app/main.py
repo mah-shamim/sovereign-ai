@@ -178,8 +178,28 @@ def refresh(data: RefreshIn):
             WHERE s.refresh_token_hash=:hash AND s.tenant_id=:tenant
             FOR UPDATE
         """), {"hash": token_hash(data.refresh_token), "tenant": tenant}).mappings().first()
-        if not row or row["revoked_at"] is not None or row["expires_at"] <= datetime.now(timezone.utc) or not row["active"]:
+        if not row:
+            # A previously consumed refresh token is evidence of replay. Revoke
+            # the entire session family rather than allowing the stolen token to race.
+            consumed = db.execute(text("""
+                SELECT session_id FROM user_session_refresh_history
+                WHERE token_hash=:hash AND tenant_id=:tenant
+            """), {"hash": token_hash(data.refresh_token), "tenant": tenant}).mappings().first()
+            if consumed:
+                db.execute(text("""
+                    UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+                    WHERE id=:sid AND tenant_id=:tenant
+                """), {"sid": consumed["session_id"], "tenant": tenant})
+                audit_event("auth.refresh_replay_detected", "unknown", tenant,
+                            {"session_id": consumed["session_id"], "session_revoked": True}, db=db)
+            raise HTTPException(401, "Refresh token is invalid, expired, revoked or replayed")
+        if row["revoked_at"] is not None or row["expires_at"] <= datetime.now(timezone.utc) or not row["active"]:
             raise HTTPException(401, "Refresh token is invalid, expired or revoked")
+        db.execute(text("""
+            INSERT INTO user_session_refresh_history(id,tenant_id,session_id,token_hash)
+            VALUES (:id,:tenant,:sid,:hash)
+        """), {"id": str(uuid4()), "tenant": tenant, "sid": row["id"],
+               "hash": token_hash(data.refresh_token)})
         replacement = new_refresh_token(tenant)
         db.execute(text("UPDATE user_sessions SET refresh_token_hash=:hash,last_used_at=now() WHERE id=:id"),
                    {"hash": token_hash(replacement), "id": row["id"]})
