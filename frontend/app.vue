@@ -57,12 +57,13 @@ async function restoreSession() {
   finally { restoring.value = false }
 }
 async function apiFetch<T>(path:string, options:any = {}):Promise<T> {
+  const { __retried, ...requestOptions } = options
   try {
-    return await $fetch<T>(`${api}${path}`, { ...options, headers:{ ...authHeaders(), ...(options.headers || {}) } })
+    return await $fetch<T>(`${api}${path}`, { ...requestOptions, headers:{ ...authHeaders(), ...(requestOptions.headers || {}) } })
   } catch (e:any) {
-    if ((e?.statusCode === 401 || e?.status === 401) && !options.__retried) {
+    if ((e?.statusCode === 401 || e?.status === 401) && !__retried) {
       await refreshSession()
-      return await $fetch<T>(`${api}${path}`, { ...options, __retried:true, headers:{ ...authHeaders(), ...(options.headers || {}) } })
+      return await $fetch<T>(`${api}${path}`, { ...requestOptions, headers:{ ...authHeaders(), ...(requestOptions.headers || {}) } })
     }
     throw e
   }
