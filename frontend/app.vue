@@ -199,7 +199,7 @@ onMounted(restoreSession)
             <DemoDashboard :token="token || ''" />
           </template>
           <template v-else-if="activeModule==='Data Collection'">
-            <DataCollection :token="token || ''" />
+            <DataCollection :token="token || ''" :permissions="permissions" />
           </template>
           <template v-else-if="activeModule==='Users & Roles'">
             <UserManagement :token="token || ''" />
