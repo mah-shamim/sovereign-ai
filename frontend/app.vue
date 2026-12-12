@@ -25,6 +25,7 @@ let refreshPromise: Promise<void> | null = null
 
 const modules = [
   { name:'Dashboard', group:'Workspace', permission:'admin.overview.read', description:'Institution overview and operational indicators.' },
+  { name:'Data Collection', group:'Workspace', permission:'banking.read', description:'Manual records, CSV/XLSX ingestion and import history.' },
   { name:'Banking & Accounts', group:'Core banking', permission:'banking.read', description:'Tenant-scoped banking accounts and transaction records.' },
   { name:'Transactions', group:'Core banking', permission:'banking.read', description:'Transaction analysis and monitoring.' },
   { name:'Document Intelligence', group:'AI intelligence', permission:'documents.read', description:'Document ingestion, processing and intelligence.' },
@@ -194,7 +195,13 @@ onMounted(restoreSession)
           <p class="tenant">Tenant: {{ currentUser.tenant_id }}</p>
         </aside>
         <section class="main-content">
-          <template v-if="activeModule==='Users & Roles'">
+          <template v-if="activeModule==='Dashboard'">
+            <DemoDashboard :token="token || ''" />
+          </template>
+          <template v-else-if="activeModule==='Data Collection'">
+            <DataCollection :token="token || ''" />
+          </template>
+          <template v-else-if="activeModule==='Users & Roles'">
             <UserManagement :token="token || ''" />
           </template>
           <template v-else-if="activeModule==='Private RAG / Knowledge Base'">
