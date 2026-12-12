@@ -1,6 +1,7 @@
 """Tenant-scoped manual data intake and bounded CSV/XLSX imports."""
 import csv
 import io
+import itertools
 import json
 import re
 import uuid
@@ -27,14 +28,21 @@ def _read_rows(raw: bytes, filename: str):
             decoded = raw.decode("utf-8-sig")
         except UnicodeDecodeError as exc:
             raise HTTPException(422, "CSV must use UTF-8 encoding") from exc
-        return list(csv.DictReader(io.StringIO(decoded))), "csv"
+        reader = csv.DictReader(io.StringIO(decoded))
+        if not reader.fieldnames or any(not name or not name.strip() for name in reader.fieldnames):
+            raise HTTPException(422, "CSV must have non-empty column headers")
+        if len(set(reader.fieldnames)) != len(reader.fieldnames):
+            raise HTTPException(422, "CSV column headers must be unique")
+        return list(itertools.islice(reader, MAX_ROWS + 1)), "csv"
     if suffix == "xlsx":
         try:
             workbook = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
             sheet = workbook.active
             values = sheet.iter_rows(values_only=True)
             headers = [str(v).strip() if v is not None else "" for v in next(values, ())]
-            rows = [dict(zip(headers, row)) for row in values]
+            if not headers or any(not name for name in headers) or len(set(headers)) != len(headers):
+                raise HTTPException(422, "XLSX must have unique, non-empty column headers")
+            rows = [dict(zip(headers, row)) for row in itertools.islice(values, MAX_ROWS + 1)]
             workbook.close()
             return rows, "xlsx"
         except Exception as exc:
@@ -94,7 +102,8 @@ async def import_file(data_type: str, file: UploadFile = File(...),
             try:
                 if data_type == "accounts":
                     ref, account_type, currency = row["external_ref"], row["account_type"], row["currency"].upper()
-                    if not ref or not 2 <= len(account_type) <= 40 or len(currency) != 3 or not currency.isalpha():
+                    if (not ref or len(ref) > 120 or not 2 <= len(account_type) <= 40
+                            or not re.fullmatch(r"[A-Z]{3}", currency)):
                         raise ValueError("invalid external_ref, account_type or currency")
                     result = db.execute(text("""
                       INSERT INTO banking_accounts(id,tenant_id,external_ref,account_type,currency,metadata,created_by)
