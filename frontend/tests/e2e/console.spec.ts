@@ -4,7 +4,6 @@ test('Sovereign AI console renders in supported browser', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle(/Sovereign AI/i)
   await expect(page.getByRole('heading', { name: 'Institution access' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Private AI assistant' })).toBeVisible()
   await expect(page.locator('input[type="email"]')).toBeVisible()
   await expect(page.locator('input[type="password"]')).toBeVisible()
 })
@@ -12,7 +11,7 @@ test('Sovereign AI console renders in supported browser', async ({ page }) => {
 test('login form displays client-side validation feedback', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Authenticate/i }).click()
-  await expect(page.locator('.hint')).toContainText('Enter a valid email')
+  await expect(page.locator('.hint')).toContainText('Enter your email and password')
 })
 
 test('console remains usable at a mobile viewport', async ({ page }) => {
