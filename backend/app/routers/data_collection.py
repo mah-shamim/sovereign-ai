@@ -2,6 +2,7 @@
 import csv
 import io
 import json
+import re
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -108,7 +109,11 @@ async def import_file(data_type: str, file: UploadFile = File(...),
                     amount = Decimal(row["amount"])
                     occurred = datetime.fromisoformat(row["occurred_at"].replace("Z", "+00:00"))
                     currency, direction = row["currency"].upper(), row["direction"].lower()
-                    if not ref or amount <= 0 or currency != "BDT" and len(currency) != 3 or direction not in {"debit", "credit"}:
+                    if (not ref or len(ref) > 120 or amount <= 0 or amount > Decimal("9999999999999999.9999")
+                            or not re.fullmatch(r"[A-Z]{3}", currency)
+                            or direction not in {"debit", "credit"}
+                            or not 2 <= len(row["channel"]) <= 40
+                            or occurred.tzinfo is None):
                         raise ValueError("invalid transaction reference, amount, currency or direction")
                     account = db.execute(text("""
                       SELECT id,currency,status FROM banking_accounts
