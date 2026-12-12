@@ -261,11 +261,39 @@ def browser_session_refresh(request: Request, response: Response):
     return pair
 
 @app.post(settings.api_prefix + "/auth/session/logout")
-def browser_session_logout(request: Request, response: Response, user=Depends(current_user)):
+def browser_session_logout(request: Request, response: Response):
     _check_session_origin(request)
-    result = logout(user)
+    refresh_value = request.cookies.get(SESSION_COOKIE)
+    if refresh_value:
+        tenant = refresh_tenant(refresh_value)
+        with db_session(tenant) as db:
+            row = db.execute(text("""
+                SELECT id,user_id FROM user_sessions
+                WHERE tenant_id=:tenant AND refresh_token_hash=:hash
+                FOR UPDATE
+            """), {"tenant": tenant, "hash": token_hash(refresh_value)}).mappings().first()
+            if row:
+                db.execute(text("""
+                    UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+                    WHERE id=:id AND tenant_id=:tenant
+                """), {"id": row["id"], "tenant": tenant})
+                audit_event("auth.logout", row["user_id"], tenant, {"session_id": row["id"]}, db=db)
+            else:
+                # If this cookie was already rotated, revoke the associated session
+                # family as a defensive response to a stale browser cookie.
+                prior = db.execute(text("""
+                    SELECT session_id,user_id FROM user_session_refresh_history
+                    WHERE tenant_id=:tenant AND token_hash=:hash
+                """), {"tenant": tenant, "hash": token_hash(refresh_value)}).mappings().first()
+                if prior:
+                    db.execute(text("""
+                        UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now())
+                        WHERE id=:id AND tenant_id=:tenant
+                    """), {"id": prior["session_id"], "tenant": tenant})
+                    audit_event("auth.logout_stale_cookie", prior["user_id"], tenant,
+                                {"session_id": prior["session_id"]}, db=db)
     _clear_session_cookie(response)
-    return result
+    return {"status": "logged_out"}
 
 @app.post(settings.api_prefix + "/auth/password/change")
 def change_own_password(data: PasswordChangeIn, user=Depends(current_user)):
