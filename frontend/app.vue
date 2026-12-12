@@ -19,6 +19,7 @@ const loading = ref(false)
 const restoring = ref(true)
 const activeModule = ref('Dashboard')
 const showPasswordChange = ref(false)
+let refreshPromise: Promise<void> | null = null
 
 const modules = [
   { name:'Dashboard', group:'Workspace', permission:'admin.overview.read', description:'Institution overview and operational indicators.' },
@@ -41,9 +42,14 @@ function authHeaders() {
   return token.value ? { Authorization: `Bearer ${token.value}` } : {}
 }
 async function refreshSession() {
-  const result:any = await $fetch(`${api}/auth/session/refresh`, { method:'POST', credentials:'include' })
-  token.value = result.access_token
-  await loadMe()
+  if (refreshPromise) return await refreshPromise
+  refreshPromise = (async () => {
+    const result:any = await $fetch(`${api}/auth/session/refresh`, { method:'POST', credentials:'include' })
+    token.value = result.access_token
+    await loadMe()
+  })()
+  try { await refreshPromise }
+  finally { refreshPromise = null }
 }
 async function loadMe() {
   if (!token.value) return
