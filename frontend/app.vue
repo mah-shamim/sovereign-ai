@@ -25,7 +25,7 @@ let refreshPromise: Promise<void> | null = null
 
 const modules = [
   { name:'Dashboard', group:'Workspace', permission:'admin.overview.read', description:'Institution overview and operational indicators.' },
-  { name:'Data Collection', group:'Workspace', permission:'banking.read', description:'Manual records, CSV/XLSX ingestion and import history.' },
+  { name:'Data Collection', group:'Workspace', permission:'banking.write', description:'Manual records, CSV/XLSX ingestion and import history.' },
   { name:'Banking & Accounts', group:'Core banking', permission:'banking.read', description:'Tenant-scoped banking accounts and transaction records.' },
   { name:'Transactions', group:'Core banking', permission:'banking.read', description:'Transaction analysis and monitoring.' },
   { name:'Document Intelligence', group:'AI intelligence', permission:'documents.read', description:'Document ingestion, processing and intelligence.' },
