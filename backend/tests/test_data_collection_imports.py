@@ -43,13 +43,13 @@ def test_import_rejects_non_utf8_csv():
 
 def test_csv_import_rejects_duplicate_headers():
     with pytest.raises(HTTPException) as error:
-        _read_rows(b"external_ref,external_ref,currency\\nACC-1,ACC-2,BDT\\n", "accounts.csv")
+        _read_rows(b"external_ref,external_ref,currency\nACC-1,ACC-2,BDT\n", "accounts.csv")
     assert error.value.status_code == 422
 
 
 def test_csv_parser_caps_materialized_rows():
-    rows = "external_ref,account_type,currency\\n" + "".join(
-        f"ACC-{i},savings,BDT\\n" for i in range(5002)
+    rows = "external_ref,account_type,currency\n" + "".join(
+        f"ACC-{i},savings,BDT\n" for i in range(5002)
     )
     parsed, _ = _read_rows(rows.encode(), "accounts.csv")
     assert len(parsed) == 5001
