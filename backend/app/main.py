@@ -41,6 +41,13 @@ from app.routers.sanctions import router as sanctions_router
 from app.routers.admin_users import router as admin_users_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
+
+from pydantic import BaseModel, Field
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=16, max_length=200)
+
 app.include_router(ai_platform_router)
 app.include_router(business_domains_router)
 app.include_router(sso_router, prefix=settings.api_prefix)
@@ -189,6 +196,72 @@ def logout(user=Depends(current_user)):
         audit_event("auth.logout", user["sub"], user["tenant"], {}, db=db)
     return {"status": "logged_out"}
 
+
+
+# Browser session bridge: refresh credentials are held only in an HttpOnly cookie.
+SESSION_COOKIE = "sovereign_refresh"
+SESSION_COOKIE_PATH = settings.api_prefix + "/auth/session"
+
+def _session_cookie(response: Response, value: str, max_age: int):
+    response.set_cookie(
+        key=SESSION_COOKIE, value=value, max_age=max_age, httponly=True,
+        secure=settings.environment == "production", samesite="lax",
+        path=SESSION_COOKIE_PATH,
+    )
+
+def _clear_session_cookie(response: Response):
+    response.delete_cookie(
+        key=SESSION_COOKIE, httponly=True,
+        secure=settings.environment == "production", samesite="lax",
+        path=SESSION_COOKIE_PATH,
+    )
+
+def _check_session_origin(request: Request):
+    origin = request.headers.get("origin")
+    if origin and origin not in settings.cors_origins:
+        raise HTTPException(403, "Untrusted browser origin")
+
+@app.post(settings.api_prefix + "/auth/session/login")
+def browser_session_login(data: LoginIn, request: Request, response: Response):
+    _check_session_origin(request)
+    pair = login(data, request)
+    refresh_value = pair.pop("refresh_token")
+    _session_cookie(response, refresh_value, settings.refresh_token_days * 86400)
+    return pair
+
+@app.post(settings.api_prefix + "/auth/session/refresh")
+def browser_session_refresh(request: Request, response: Response):
+    _check_session_origin(request)
+    refresh_value = request.cookies.get(SESSION_COOKIE)
+    if not refresh_value:
+        raise HTTPException(401, "Browser session is missing or expired")
+    pair = refresh(RefreshIn(refresh_token=refresh_value))
+    _session_cookie(response, pair["refresh_token"], settings.refresh_token_days * 86400)
+    pair.pop("refresh_token", None)
+    return pair
+
+@app.post(settings.api_prefix + "/auth/session/logout")
+def browser_session_logout(request: Request, response: Response, user=Depends(current_user)):
+    _check_session_origin(request)
+    result = logout(user)
+    _clear_session_cookie(response)
+    return result
+
+@app.post(settings.api_prefix + "/auth/password/change")
+def change_own_password(data: PasswordChangeIn, user=Depends(current_user)):
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("SELECT password_hash FROM users WHERE id=:id AND tenant_id=:tenant FOR UPDATE"),
+                         {"id": user["sub"], "tenant": user["tenant"]}).mappings().first()
+        if not row or not verify_password(data.current_password, row["password_hash"]):
+            raise HTTPException(403, "Current password is incorrect")
+        if verify_password(data.new_password, row["password_hash"]):
+            raise HTTPException(422, "New password must be different from the current password")
+        db.execute(text("UPDATE users SET password_hash=:password WHERE id=:id AND tenant_id=:tenant"),
+                   {"password": hash_password(data.new_password), "id": user["sub"], "tenant": user["tenant"]})
+        db.execute(text("UPDATE user_sessions SET revoked_at=COALESCE(revoked_at,now()) WHERE user_id=:id AND tenant_id=:tenant"),
+                   {"id": user["sub"], "tenant": user["tenant"]})
+        audit_event("auth.password_changed", user["sub"], user["tenant"], {"sessions_revoked": True}, db=db)
+    return {"status": "password_changed", "message": "Password changed. Sign in again."}
 
 @app.post(settings.api_prefix + "/auth/password/forgot", status_code=202)
 def request_password_reset(data: PasswordResetRequestIn, request: Request):
