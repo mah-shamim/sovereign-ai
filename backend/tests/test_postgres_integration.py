@@ -907,3 +907,32 @@ def test_tenant_runtime_cannot_mutate_shared_rbac_catalog():
         assert role_name != "Tenant tamper attempt"
     finally:
         admin_engine.dispose()
+
+
+def test_data_import_jobs_are_tenant_scoped_and_insertable():
+    from uuid import uuid4
+
+    job_id = str(uuid4())
+    with db_session("rls-a") as db:
+        db.execute(text("""
+          INSERT INTO data_import_jobs
+            (id,tenant_id,data_type,source_name,source_format,status,
+             rows_total,rows_created,rows_skipped,error_summary,created_by)
+          VALUES (:id,'rls-a','accounts','tenant-a.csv','csv','completed',
+                  1,1,0,'[]'::jsonb,'user-a')
+        """), {"id": job_id})
+        assert db.execute(text("SELECT count(*) FROM data_import_jobs WHERE id=:id"),
+                          {"id": job_id}).scalar_one() == 1
+
+    with db_session("rls-b") as db:
+        assert db.execute(text("SELECT count(*) FROM data_import_jobs WHERE id=:id"),
+                          {"id": job_id}).scalar_one() == 0
+        assert db.execute(text("SELECT count(*) FROM data_import_jobs WHERE tenant_id='rls-a'")).scalar_one() == 0
+
+    with db_session() as db:
+        assert db.execute(text("SELECT count(*) FROM data_import_jobs WHERE id=:id"),
+                          {"id": job_id}).scalar_one() == 0
+
+    with db_session("rls-a") as db:
+        assert db.execute(text("SELECT count(*) FROM data_import_jobs WHERE id=:id"),
+                          {"id": job_id}).scalar_one() == 1
