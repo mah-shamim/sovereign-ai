@@ -1,12 +1,12 @@
 """Track tenant-scoped data imports and source lineage.
 
 Revision ID: 0029_data_collection_imports
-Revises: 0028_refresh_token_replay_detection
+Revises: 0028_refresh_replay
 """
 from alembic import op
 
 revision = "0029_data_collection_imports"
-down_revision = "0028_refresh_token_replay_detection"
+down_revision = "0028_refresh_replay"
 branch_labels = None
 depends_on = None
 
