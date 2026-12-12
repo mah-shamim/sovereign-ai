@@ -171,6 +171,8 @@ def login(data: LoginIn, request: Request):
 @app.post(settings.api_prefix + "/auth/refresh")
 def refresh(data: RefreshIn):
     tenant = refresh_tenant(data.refresh_token)
+    replay_detected = False
+    pair = None
     with db_session(tenant) as db:
         row = db.execute(text("""
             SELECT s.id,s.user_id,s.tenant_id,s.expires_at,s.revoked_at,u.role,u.active
@@ -179,8 +181,6 @@ def refresh(data: RefreshIn):
             FOR UPDATE
         """), {"hash": token_hash(data.refresh_token), "tenant": tenant}).mappings().first()
         if not row:
-            # A previously consumed refresh token is evidence of replay. Revoke
-            # the entire session family rather than allowing the stolen token to race.
             consumed = db.execute(text("""
                 SELECT session_id FROM user_session_refresh_history
                 WHERE token_hash=:hash AND tenant_id=:tenant
@@ -192,21 +192,26 @@ def refresh(data: RefreshIn):
                 """), {"sid": consumed["session_id"], "tenant": tenant})
                 audit_event("auth.refresh_replay_detected", "unknown", tenant,
                             {"session_id": consumed["session_id"], "session_revoked": True}, db=db)
-            raise HTTPException(401, "Refresh token is invalid, expired, revoked or replayed")
-        if row["revoked_at"] is not None or row["expires_at"] <= datetime.now(timezone.utc) or not row["active"]:
-            raise HTTPException(401, "Refresh token is invalid, expired or revoked")
-        db.execute(text("""
-            INSERT INTO user_session_refresh_history(id,tenant_id,session_id,token_hash)
-            VALUES (:id,:tenant,:sid,:hash)
-        """), {"id": str(uuid4()), "tenant": tenant, "sid": row["id"],
-               "hash": token_hash(data.refresh_token)})
-        replacement = new_refresh_token(tenant)
-        db.execute(text("UPDATE user_sessions SET refresh_token_hash=:hash,last_used_at=now() WHERE id=:id"),
-                   {"hash": token_hash(replacement), "id": row["id"]})
-        access = issue_token(row["user_id"], row["role"], tenant, row["id"])
-        audit_event("auth.refresh", row["user_id"], tenant, {}, db=db)
-        return {"access_token": access, "refresh_token": replacement, "token_type": "bearer",
-                "expires_in": settings.access_token_minutes * 60}
+                replay_detected = True
+        else:
+            if row["revoked_at"] is not None or row["expires_at"] <= datetime.now(timezone.utc) or not row["active"]:
+                raise HTTPException(401, "Refresh token is invalid, expired or revoked")
+            db.execute(text("""
+                INSERT INTO user_session_refresh_history(id,tenant_id,session_id,token_hash)
+                VALUES (:id,:tenant,:sid,:hash)
+            """), {"id": str(uuid4()), "tenant": tenant, "sid": row["id"],
+                   "hash": token_hash(data.refresh_token)})
+            replacement = new_refresh_token(tenant)
+            db.execute(text("UPDATE user_sessions SET refresh_token_hash=:hash,last_used_at=now() WHERE id=:id"),
+                       {"hash": token_hash(replacement), "id": row["id"]})
+            access = issue_token(row["user_id"], row["role"], tenant, row["id"])
+            audit_event("auth.refresh", row["user_id"], tenant, {}, db=db)
+            pair = {"access_token": access, "refresh_token": replacement, "token_type": "bearer",
+                    "expires_in": settings.access_token_minutes * 60}
+    # Raise only after the replay revocation transaction commits.
+    if replay_detected or pair is None:
+        raise HTTPException(401, "Refresh token is invalid, expired, revoked or replayed")
+    return pair
 
 @app.post(settings.api_prefix + "/auth/logout")
 def logout(user=Depends(current_user)):
