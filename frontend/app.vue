@@ -1,110 +1,218 @@
 <script setup lang="ts">
 const config = useRuntimeConfig()
 const route = useRoute()
+const api = String(config.public.apiBase).replace(/\/$/, '')
+const token = useState<string | null>('access-token', () => null)
+const currentUser = useState<any | null>('current-user', () => null)
 const authMode = ref(route.query.token ? 'reset' : 'login')
 const resetToken = ref(typeof route.query.token === 'string' ? route.query.token : '')
-const newPassword = ref('')
-const token = useState<string | null>('token', () => null)
-const email = ref('admin@example.com')
+const email = ref('')
 const password = ref('')
+const newPassword = ref('')
+const currentPassword = ref('')
 const question = ref('')
 const answer = ref('')
 const language = ref<'en'|'bn'>('en')
 const status = ref('')
+const error = ref('')
 const loading = ref(false)
+const restoring = ref(true)
+const activeModule = ref('Dashboard')
+const showPasswordChange = ref(false)
+
+const modules = [
+  { name:'Dashboard', group:'Workspace', permission:'admin.overview.read', description:'Institution overview and operational indicators.' },
+  { name:'Banking & Accounts', group:'Core banking', permission:'banking.read', description:'Tenant-scoped banking accounts and transaction records.' },
+  { name:'Transactions', group:'Core banking', permission:'banking.read', description:'Transaction analysis and monitoring.' },
+  { name:'Document Intelligence', group:'AI intelligence', permission:'documents.read', description:'Document ingestion, processing and intelligence.' },
+  { name:'Private RAG / Knowledge Base', group:'AI intelligence', permission:'ai.chat', description:'Institution-approved private knowledge assistant.' },
+  { name:'AML / KYC & Compliance', group:'Compliance', permission:'compliance.read', description:'Compliance cases and review queues.' },
+  { name:'Sanctions Screening', group:'Compliance', permission:'sanctions.screen', description:'Screening against imported sanctions sources.' },
+  { name:'Risk Management', group:'Risk', permission:'risk.read', description:'Risk assessments and human review.' },
+  { name:'Fraud Investigation', group:'Risk', permission:'fraud.cases.read', description:'Fraud cases and investigation workflows.' },
+  { name:'Loans & Credit', group:'Banking products', permission:'lending.read', description:'Loan application lifecycle.' },
+  { name:'Letters of Credit (LC)', group:'Banking products', permission:'trade.read', description:'Trade finance and letters of credit.' },
+]
+const permissions = computed<string[]>(() => currentUser.value?.permissions || [])
+const visibleModules = computed(() => modules.filter(m => permissions.value.includes('*') || permissions.value.includes(m.permission)))
+const isAdmin = computed(() => permissions.value.includes('*') || permissions.value.includes('users.manage'))
+
+function authHeaders() {
+  return token.value ? { Authorization: `Bearer ${token.value}` } : {}
+}
+async function refreshSession() {
+  const result:any = await $fetch(`${api}/auth/session/refresh`, { method:'POST', credentials:'include' })
+  token.value = result.access_token
+  await loadMe()
+}
+async function loadMe() {
+  if (!token.value) return
+  currentUser.value = await $fetch(`${api}/me`, { headers: authHeaders() })
+  if (!visibleModules.value.some(m => m.name === activeModule.value)) activeModule.value = visibleModules.value[0]?.name || ''
+}
+async function restoreSession() {
+  restoring.value = true
+  try { await refreshSession() }
+  catch { token.value = null; currentUser.value = null }
+  finally { restoring.value = false }
+}
+async function apiFetch<T>(path:string, options:any = {}):Promise<T> {
+  try {
+    return await $fetch<T>(`${api}${path}`, { ...options, headers:{ ...authHeaders(), ...(options.headers || {}) } })
+  } catch (e:any) {
+    if ((e?.statusCode === 401 || e?.status === 401) && !options.__retried) {
+      await refreshSession()
+      return await $fetch<T>(`${api}${path}`, { ...options, __retried:true, headers:{ ...authHeaders(), ...(options.headers || {}) } })
+    }
+    throw e
+  }
+}
 async function login() {
-  status.value = ''
-  if (!email.value.trim() || password.value.length < 12) {
-    status.value = 'Enter a valid email and a password with at least 12 characters.'
-    return
-  }
+  error.value = ''; status.value = ''
+  if (!email.value.trim() || password.value.length < 12) { error.value = 'Enter your email and password.'; return }
+  loading.value = true
   try {
-    const result:any = await $fetch(`${config.public.apiBase}/auth/login`, { method:'POST', body:{email:email.value,password:password.value} })
+    const result:any = await $fetch(`${api}/auth/session/login`, {
+      method:'POST', credentials:'include', body:{ email:email.value, password:password.value }
+    })
     token.value = result.access_token
-    status.value = 'Signed in'
-  } catch { status.value = 'Login failed. Check credentials and API availability.' }
-}
-async function requestPasswordReset() {
-  status.value = ''
-  try {
-    await $fetch(`${config.public.apiBase}/auth/password/forgot`, {
-      method: 'POST', body: { email: email.value }
-    })
-    status.value = 'If the account exists, password reset instructions will be sent.'
-    authMode.value = 'login'
-  } catch {
-    status.value = 'Unable to submit the request. Please try again later.'
-  }
-}
-async function completePasswordReset() {
-  status.value = ''
-  try {
-    await $fetch(`${config.public.apiBase}/auth/password/reset`, {
-      method: 'POST', body: { token: resetToken.value, password: newPassword.value }
-    })
-    newPassword.value = ''
     password.value = ''
-    resetToken.value = ''
-    authMode.value = 'login'
-    await navigateTo(route.path, { replace: true })
-    status.value = 'Password updated. Please sign in again.'
-  } catch {
-    status.value = 'The reset link is invalid, expired, or could not be used.'
-  }
-}
-async function ask() {
-  if (!token.value || !question.value.trim()) return
-  loading.value = true; answer.value = ''
-  try {
-    const result:any = await $fetch(`${config.public.apiBase}/ai/chat`, { method:'POST', headers:{Authorization:`Bearer ${token.value}`}, body:{message:question.value,language:language.value} })
-    answer.value = result.answer
-  } catch { answer.value = 'Request failed. Check API, token, and local model status.' }
+    await loadMe()
+    status.value = 'Signed in securely.'
+  } catch (e:any) { error.value = e?.data?.detail || 'Login failed. Check credentials, MFA requirements and API availability.' }
   finally { loading.value = false }
 }
+async function logout() {
+  try {
+    if (token.value) await $fetch(`${api}/auth/session/logout`, {
+      method:'POST', credentials:'include', headers:authHeaders()
+    })
+  } catch { /* Clear local state even if the network is unavailable. */ }
+  token.value = null
+  currentUser.value = null
+  answer.value = ''
+  question.value = ''
+  activeModule.value = ''
+  status.value = 'You have been signed out.'
+}
+async function ask() {
+  if (!question.value.trim()) return
+  loading.value = true; answer.value = ''; error.value = ''
+  try {
+    const result:any = await apiFetch('/ai/chat', { method:'POST', body:{ message:question.value, language:language.value } })
+    answer.value = result.answer
+  } catch (e:any) { error.value = e?.data?.detail || 'Request failed. Check permissions, API and local model status.' }
+  finally { loading.value = false }
+}
+async function changePassword() {
+  error.value = ''
+  try {
+    await apiFetch('/auth/password/change', { method:'POST', body:{ current_password:currentPassword.value, new_password:newPassword.value } })
+    currentPassword.value = ''; newPassword.value = ''; showPasswordChange.value = false
+    await logout()
+    status.value = 'Password changed. Please sign in again.'
+  } catch (e:any) { error.value = e?.data?.detail || 'Password change failed.' }
+}
+async function requestPasswordReset() {
+  try {
+    await $fetch(`${api}/auth/password/forgot`, { method:'POST', body:{ email:email.value } })
+    status.value = 'If the account exists, reset instructions will be sent.'
+    authMode.value = 'login'
+  } catch { error.value = 'Unable to submit reset request.' }
+}
+async function completePasswordReset() {
+  try {
+    await $fetch(`${api}/auth/password/reset`, { method:'POST', body:{ token:resetToken.value, password:newPassword.value } })
+    newPassword.value = ''; resetToken.value = ''; authMode.value = 'login'
+    await navigateTo(route.path, { replace:true })
+    status.value = 'Password updated. Sign in again.'
+  } catch { error.value = 'Reset link is invalid, expired, or could not be used.' }
+}
+onMounted(restoreSession)
 </script>
 
 <template>
   <main class="shell">
-    <header><div class="brand">◈ SOVEREIGN <span>AI</span></div><div class="tag">PRIVATE FINANCIAL INTELLIGENCE</div></header>
-    <section class="hero"><div><p class="eyebrow">INSTITUTION-CONTROLLED AI</p><h1>Your intelligence.<br><em>Your infrastructure.</em></h1><p class="muted">A private AI workspace for financial institutions, with tenant-scoped knowledge and human-governed workflows.</p></div><div class="orb">◈</div></section>
-    <section class="grid">
+    <header class="topbar">
+      <div class="brand">◈ SOVEREIGN <span>AI</span></div>
+      <div v-if="currentUser" class="account">
+        <span class="identity">{{ currentUser.email }} · {{ currentUser.role }}</span>
+        <button class="icon-button" title="Change password" aria-label="Change password" @click="showPasswordChange = !showPassword">⚙</button>
+        <button class="icon-button logout" title="Logout" aria-label="Logout" @click="logout">↪</button>
+      </div>
+      <div v-else class="tag">PRIVATE FINANCIAL INTELLIGENCE</div>
+    </header>
+
+    <section v-if="!currentUser" class="auth-layout">
+      <div class="hero"><p class="eyebrow">INSTITUTION-CONTROLLED AI</p><h1>Your intelligence.<br><em>Your infrastructure.</em></h1><p class="muted">A private AI workspace for financial institutions, with tenant-scoped knowledge and human-governed workflows.</p></div>
       <article class="panel">
-        <div class="panel-head"><h2>Institution access</h2><span class="dot">● PRIVATE</span></div>
-        <template v-if="authMode === 'login'">
+        <p v-if="restoring" class="muted">Restoring secure session…</p>
+        <template v-else-if="authMode === 'login'">
+          <h2>Institution access</h2>
           <label>Email</label><input v-model="email" type="email" autocomplete="username" required>
           <label>Password</label><input v-model="password" type="password" autocomplete="current-password" minlength="12" required>
-          <button @click="login">Authenticate <span>→</span></button>
-          <button class="text-link" @click="authMode = 'forgot'">Forgot password?</button>
+          <button :disabled="loading" @click="login">{{ loading ? 'Authenticating…' : 'Authenticate →' }}</button>
+          <button class="text-link" @click="authMode='forgot'">Forgot password?</button>
         </template>
         <template v-else-if="authMode === 'forgot'">
-          <p class="muted small">Enter your account email. If it matches an active account, we will send a one-time reset link.</p>
-          <label>Email</label><input v-model="email" type="email" autocomplete="email">
-          <button @click="requestPasswordReset">Send reset link <span>→</span></button>
-          <button class="text-link" @click="authMode = 'login'">Back to sign in</button>
+          <h2>Reset password</h2><label>Email</label><input v-model="email" type="email" autocomplete="email">
+          <button @click="requestPasswordReset">Send reset link →</button><button class="text-link" @click="authMode='login'">Back to sign in</button>
         </template>
         <template v-else>
-          <p class="muted small">Choose a new password with at least 12 characters. Reset links expire and can only be used once.</p>
-          <label>New password</label><input v-model="newPassword" type="password" autocomplete="new-password" minlength="12">
-          <button :disabled="newPassword.length < 12 || !resetToken" @click="completePasswordReset">Update password <span>→</span></button>
-          <button class="text-link" @click="authMode = 'login'">Back to sign in</button>
+          <h2>Choose a new password</h2><label>New password</label><input v-model="newPassword" type="password" minlength="16" autocomplete="new-password">
+          <button :disabled="newPassword.length < 16 || !resetToken" @click="completePasswordReset">Update password →</button>
+          <button class="text-link" @click="authMode='login'">Back to sign in</button>
         </template>
-        <p class="hint" aria-live="polite">{{ status || (authMode === 'login' ? 'Use the bootstrap credentials configured in your .env file.' : '') }}</p>
-      </article>
-      <article class="panel chat">
-        <div class="panel-head"><h2>Private AI assistant</h2><span class="pill">LOCAL MODEL</span></div>
-        <p class="muted small">Ask questions about institution-approved knowledge. AI responses are advisory and require verification.</p>
-        <select v-model="language"><option value="en">English</option><option value="bn">বাংলা</option></select>
-        <textarea v-model="question" rows="4" placeholder="Ask a policy or financial operations question…"></textarea>
-        <button :disabled="!token || loading" @click="ask">{{ loading ? 'Thinking…' : 'Ask Sovereign AI' }} <span>→</span></button>
-        <div v-if="answer" class="answer"><strong>AI response</strong><p>{{ answer }}</p></div>
+        <p v-if="error" class="error" role="alert">{{ error }}</p><p class="hint" aria-live="polite">{{ status }}</p>
       </article>
     </section>
-    <DemoDashboard v-if="token" :token="token || ''" />
-    <UserManagement v-if="token" :token="token || ''" />
-    <section class="foot"><span>SECURE BY DESIGN · TENANT-AWARE · HUMAN OVERSIGHT</span><span>DEVELOPMENT STARTER · v0.1</span></section>
+
+    <template v-else>
+      <div class="workspace">
+        <aside class="sidebar">
+          <div class="side-label">CORE MODULES</div>
+          <button v-for="item in visibleModules" :key="item.name" class="nav-item" :class="{selected:activeModule===item.name}" @click="activeModule=item.name">
+            <span>{{ item.name }}</span>
+          </button>
+          <div v-if="isAdmin" class="admin-nav">
+            <div class="side-label">ADMINISTRATION</div>
+            <button class="nav-item" :class="{selected:activeModule==='Users & Roles'}" @click="activeModule='Users & Roles'">Users & Roles</button>
+            <button class="nav-item" :class="{selected:activeModule==='Audit & Security'}" @click="activeModule='Audit & Security'">Audit & Security</button>
+            <button class="nav-item" :class="{selected:activeModule==='Settings'}" @click="activeModule='Settings'">Settings</button>
+          </div>
+          <p class="tenant">Tenant: {{ currentUser.tenant_id }}</p>
+        </aside>
+        <section class="main-content">
+          <template v-if="activeModule==='Users & Roles'">
+            <UserManagement :token="token || ''" />
+          </template>
+          <template v-else-if="activeModule==='Private RAG / Knowledge Base'">
+            <article class="panel">
+              <p class="eyebrow">PRIVATE KNOWLEDGE</p><h2>Private AI assistant</h2><p class="muted">Ask questions about institution-approved knowledge. Responses are advisory and require verification.</p>
+              <select v-model="language"><option value="en">English</option><option value="bn">বাংলা</option></select>
+              <textarea v-model="question" rows="4" placeholder="Ask a policy or financial operations question…"></textarea>
+              <button :disabled="!question.trim() || loading" @click="ask">{{ loading ? 'Thinking…' : 'Ask Sovereign AI →' }}</button>
+              <div v-if="answer" class="answer"><strong>AI response</strong><p>{{ answer }}</p></div>
+            </article>
+          </template>
+          <template v-else>
+            <div class="module-heading"><p class="eyebrow">{{ activeModule==='Audit & Security' || activeModule==='Settings' ? 'ADMINISTRATION' : 'SOVEREIGN AI WORKSPACE' }}</p><h1>{{ activeModule }}</h1><p class="muted">{{ modules.find(m=>m.name===activeModule)?.description || 'Administrative controls and institution security.' }}</p></div>
+            <article class="panel"><h2>Module access</h2><p class="muted">Your account has the required navigation permission. Each operation must still pass its backend endpoint authorization and tenant-scope checks.</p><p class="hint">This menu entry does not imply that every workflow or API endpoint in this module is implemented.</p></article>
+          </template>
+          <section v-if="showPasswordChange" class="panel password-panel">
+            <h2>Change your password</h2><label>Current password</label><input v-model="currentPassword" type="password" autocomplete="current-password">
+            <label>New password (minimum 16 characters)</label><input v-model="newPassword" type="password" minlength="16" autocomplete="new-password">
+            <button :disabled="currentPassword.length===0 || newPassword.length<16" @click="changePassword">Change password</button>
+            <button class="text-link" @click="showPasswordChange=false">Cancel</button>
+          </section>
+          <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="status" class="hint">{{ status }}</p>
+        </section>
+      </div>
+    </template>
+    <footer>SECURE BY DESIGN · TENANT-AWARE · HUMAN OVERSIGHT <span>DEVELOPMENT STARTER · v0.1</span></footer>
   </main>
 </template>
 
 <style>
-:root{color-scheme:dark;font-family:Arial, sans-serif;background:#080f17;color:#edf4f6}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 10%,#12353a 0,transparent 38%),#080f17}.shell{max-width:1180px;margin:auto;padding:32px 28px}header,.panel-head,.foot{display:flex;align-items:center;justify-content:space-between}.brand{font-weight:800;letter-spacing:.16em}.brand span{color:#6de0c0}.tag,.eyebrow,.foot,.hint{font:11px monospace;letter-spacing:.12em;color:#87a5a8}.hero{display:flex;justify-content:space-between;align-items:center;padding:90px 0 65px}.eyebrow{color:#6de0c0}.hero h1{font-size:clamp(42px,6vw,72px);line-height:1.04;letter-spacing:-.06em;margin:18px 0}.hero em{font-style:normal;color:#71ddbd}.muted{color:#9aadb5;line-height:1.7;max-width:580px}.orb{width:180px;height:180px;border:1px solid #2d6e67;border-radius:50%;display:grid;place-items:center;color:#75e4c2;font-size:80px;box-shadow:0 0 90px #1a6b5b55}.grid{display:grid;grid-template-columns:1fr 1.3fr;gap:20px}.panel{background:#101d27;border:1px solid #203b44;border-radius:16px;padding:26px;min-width:0}.panel h2{font-size:17px}.dot{font:10px monospace;color:#70e0b9}.pill{font:10px monospace;padding:7px 10px;border:1px solid #32695e;border-radius:20px;color:#7be0bd}label{display:block;font-size:12px;color:#a9bbc0;margin:18px 0 8px}input,textarea,select{width:100%;background:#09131b;border:1px solid #29434c;border-radius:8px;padding:13px;color:#edf4f6;font:14px Arial}textarea{margin:16px 0;resize:vertical}button{width:100%;padding:14px;margin-top:18px;border:0;border-radius:8px;background:#70dfbd;color:#06221d;font-weight:800;cursor:pointer}button:disabled{opacity:.4;cursor:not-allowed}.text-link{background:transparent;color:#8dbeb2;padding:8px;margin-top:8px;font-weight:600;text-align:left}.text-link:hover{text-decoration:underline}button span{float:right}.hint{letter-spacing:0;line-height:1.5}.small{font-size:12px}.answer{margin-top:18px;padding:16px;background:#09171b;border-left:2px solid #70dfbd;border-radius:5px;white-space:pre-wrap;line-height:1.7}.foot{border-top:1px solid #20343d;margin-top:50px;padding-top:20px;font-size:9px}@media(max-width:760px){.hero{padding:55px 0 35px}.orb{display:none}.grid{grid-template-columns:1fr}.foot{gap:12px;flex-direction:column;align-items:flex-start}}
+:root{color-scheme:dark;font-family:Arial,sans-serif;background:#080f17;color:#edf4f6}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 10%,#12353a 0,transparent 38%),#080f17}.shell{max-width:1500px;margin:auto;padding:26px 28px}.topbar,.account,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}.brand{font-weight:800;letter-spacing:.16em}.brand span,.eyebrow{color:#70dfbd}.tag,.eyebrow,.side-label,footer,.hint{font:10px monospace;letter-spacing:.12em;color:#87a5a8}.account{justify-content:flex-end}.identity{font-size:11px;color:#9aadb5}.icon-button{width:36px;height:36px;margin:0;padding:0;border-radius:8px;background:#17352f;color:#9be8cf;font-size:19px}.logout{background:#4a282c;color:#ffc2c2}.auth-layout{display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:center;min-height:75vh}.hero{padding:60px 0}.hero h1{font-size:clamp(42px,6vw,72px);line-height:1.04;letter-spacing:-.06em;margin:18px 0}.hero em{font-style:normal;color:#71ddbd}.muted{color:#9aadb5;line-height:1.7;max-width:680px}.panel{background:#101d27;border:1px solid #203b44;border-radius:14px;padding:24px;min-width:0}.panel h2{font-size:18px}.panel label{display:block;font-size:12px;color:#a9bbc0;margin:18px 0 8px}.panel input,.panel textarea,.panel select{width:100%;background:#09131b;border:1px solid #29434c;border-radius:8px;padding:13px;color:#edf4f6;font:14px Arial}.panel textarea{margin:16px 0;resize:vertical}.panel button{width:100%;padding:14px;margin-top:16px;border:0;border-radius:8px;background:#70dfbd;color:#06221d;font-weight:800;cursor:pointer}.panel button:disabled{opacity:.4}.panel .text-link{background:transparent;color:#8dbeb2;padding:8px;margin-top:5px;text-align:left}.error{color:#ff9e9e;font-size:12px}.hint{letter-spacing:0;line-height:1.5}.workspace{display:grid;grid-template-columns:245px minmax(0,1fr);gap:22px;margin-top:30px;min-height:70vh}.sidebar{padding:16px;background:#0d1922;border:1px solid #203b44;border-radius:12px;display:flex;flex-direction:column;gap:5px}.side-label{padding:12px 9px 7px;color:#70dfbd}.nav-item{width:100%;text-align:left;padding:11px 10px;border:0;border-radius:7px;background:transparent;color:#a9bbc0;font-size:12px;cursor:pointer}.nav-item.selected{background:#183a34;color:#a4f0d5}.nav-item:hover{background:#152c30}.admin-nav{border-top:1px solid #29434c;margin-top:15px;padding-top:8px}.tenant{margin:auto 8px 4px;color:#70878e;font:10px monospace;overflow-wrap:anywhere}.main-content{min-width:0}.module-heading{padding:18px 4px 24px}.module-heading h1{font-size:32px;margin:8px 0}.answer{margin-top:18px;padding:16px;background:#09171b;border-left:2px solid #70dfbd;border-radius:5px;white-space:pre-wrap;line-height:1.7}.password-panel{margin-top:20px}footer{border-top:1px solid #20343d;margin-top:40px;padding-top:18px;font-size:9px}@media(max-width:850px){.auth-layout{grid-template-columns:1fr}.hero{padding:35px 0}.workspace{grid-template-columns:1fr}.sidebar{display:grid;grid-template-columns:1fr 1fr}.side-label,.admin-nav,.tenant{grid-column:1/-1}.admin-nav{display:grid;grid-template-columns:1fr 1fr}.admin-nav .side-label{grid-column:1/-1}}@media(max-width:520px){.shell{padding:18px 14px}.identity{display:none}.sidebar{grid-template-columns:1fr}.admin-nav{grid-template-columns:1fr}footer{flex-direction:column;align-items:flex-start}}
 </style>
