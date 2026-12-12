@@ -11,7 +11,7 @@ test('Sovereign AI console renders in supported browser', async ({ page }) => {
 test('login form displays client-side validation feedback', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Authenticate/i }).click()
-  await expect(page.locator('.hint')).toContainText('Enter your email and password')
+  await expect(page.locator('.error')).toContainText('Enter your email and password')
 })
 
 test('console remains usable at a mobile viewport', async ({ page }) => {
