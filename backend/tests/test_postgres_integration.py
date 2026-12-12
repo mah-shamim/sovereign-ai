@@ -11,7 +11,7 @@ def test_alembic_schema_and_rls_tenant_isolation():
     assert engine.dialect.name == "postgresql"
     command.upgrade(Config("alembic.ini"), "head")
     inspector = inspect(engine)
-    expected = {"tenants", "users", "ai_documents", "financial_alerts", "audit_events",
+    expected = {"tenants", "users", "ai_documents", "data_import_jobs", "financial_alerts", "audit_events",
                 "roles", "permissions", "role_permissions", "user_roles", "user_sessions",
                 "approval_requests", "approval_decisions", "ai_prompt_templates", "ai_execution_traces",
                 "ai_document_chunks", "document_acl", "document_ingestion_jobs", "banking_accounts", "banking_transactions",
@@ -914,6 +914,11 @@ def test_data_import_jobs_are_tenant_scoped_and_insertable():
 
     job_id = str(uuid4())
     with db_session("rls-a") as db:
+        db.execute(text("""
+          INSERT INTO users(id,email,password_hash,role,tenant_id)
+          VALUES ('user-a','a@rls.test','x','employee','rls-a')
+          ON CONFLICT (id) DO NOTHING
+        """))
         db.execute(text("""
           INSERT INTO data_import_jobs
             (id,tenant_id,data_type,source_name,source_format,status,
