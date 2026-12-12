@@ -39,6 +39,7 @@ from app.routers.sso import router as sso_router
 from app.routers.saml_sso import router as saml_sso_router
 from app.routers.sanctions import router as sanctions_router
 from app.routers.admin_users import router as admin_users_router
+from app.routers.data_collection import router as data_collection_router
 
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Private, multi-institution AI platform")
 
@@ -54,6 +55,7 @@ app.include_router(sso_router, prefix=settings.api_prefix)
 app.include_router(saml_sso_router, prefix=settings.api_prefix)
 app.include_router(sanctions_router)
 app.include_router(admin_users_router, prefix=settings.api_prefix)
+app.include_router(data_collection_router)
 app.add_middleware(
     CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
