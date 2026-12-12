@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const props = defineProps<{ token: string }>()
+const props = defineProps<{ token: string; permissions: string[] }>()
 const config = useRuntimeConfig()
 const api = String(config.public.apiBase).replace(/\/$/, '')
 const busy = ref(false)
@@ -10,6 +10,11 @@ const transaction = reactive({ external_ref: '', account_id: '', amount: '', cur
 const uploadType = ref<'accounts'|'transactions'>('accounts')
 const uploadFile = ref<File|null>(null)
 const summary = ref<any>({ counts: {}, recent_imports: [] })
+const can = (permission:string) => props.permissions.includes('*') || props.permissions.includes(permission)
+const compliance = reactive({ case_type:'kyc', subject_ref:'', severity:'medium', summary:'' })
+const support = reactive({ customer_ref:'', channel:'web', subject:'', description:'', priority:'normal' })
+const risk = reactive({ subject_type:'transaction', subject_ref:'', risk_domain:'transactional', score:'50', rating:'unrated', reasons:'Manual analyst review required', model_version:'manual-v1' })
+const fraud = reactive({ transaction_ref:'', risk_score:'50', reasons:'Requires investigation; not a confirmed finding' })
 const headers = computed(() => ({ Authorization: `Bearer ${props.token}` }))
 async function refresh() {
   summary.value = await $fetch(`${api}/data-collection/summary`, { headers: headers.value })
@@ -31,6 +36,15 @@ async function submitTransaction() {
     Object.assign(transaction, { external_ref:'', account_id:'', amount:'', counterparty_ref:'' })
     notice.value='Transaction record created.'; await refresh()
   } catch(e:any) { error.value=e?.data?.detail || 'Transaction could not be created.' }
+  finally { busy.value=false }
+}
+async function submitDomain(path:string, body:object, permission:string, label:string) {
+  if (!can(permission)) { error.value='Your role does not have permission for this record type.'; return }
+  busy.value=true; error.value=''; notice.value=''
+  try {
+    await $fetch(api + path, { method:'POST', headers:headers.value, body })
+    notice.value=label + ' record created.'; await refresh()
+  } catch(e:any) { error.value=e?.data?.detail || (label + ' record could not be created.') }
   finally { busy.value=false }
 }
 async function importFile() {
@@ -79,6 +93,51 @@ onMounted(refresh)
           <label>Counterparty reference (optional)</label><input v-model="transaction.counterparty_ref">
           <button :disabled="busy">Save transaction</button>
         </form>
+      </article>
+
+      <article v-if="can('compliance.write')" class="panel">
+        <h2>New compliance case</h2>
+        <form @submit.prevent="submitDomain('/compliance/cases', {...compliance, evidence:[{kind:'user_submitted'}]}, 'compliance.write', 'Compliance')">
+          <label>Case type</label><select v-model="compliance.case_type"><option>kyc</option><option>aml</option><option>sanctions</option><option>pep</option><option>regulatory</option></select>
+          <label>Subject reference</label><input v-model="compliance.subject_ref" required>
+          <label>Severity</label><select v-model="compliance.severity"><option>low</option><option>medium</option><option>high</option><option>critical</option></select>
+          <label>Summary</label><textarea v-model="compliance.summary" required minlength="5"></textarea>
+          <button :disabled="busy">Create compliance case</button>
+        </form>
+      </article>
+      <article v-if="can('support.write')" class="panel">
+        <h2>New support ticket</h2>
+        <form @submit.prevent="submitDomain('/support/tickets', support, 'support.write', 'Support ticket')">
+          <label>Customer reference</label><input v-model="support.customer_ref" required>
+          <label>Channel</label><select v-model="support.channel"><option>web</option><option>email</option><option>phone</option><option>branch</option><option>whatsapp</option><option>api</option></select>
+          <label>Subject</label><input v-model="support.subject" required minlength="3">
+          <label>Description</label><textarea v-model="support.description" required minlength="5"></textarea>
+          <label>Priority</label><select v-model="support.priority"><option>low</option><option>normal</option><option>high</option><option>urgent</option></select>
+          <button :disabled="busy">Create support ticket</button>
+        </form>
+      </article>
+      <article v-if="can('risk.write')" class="panel">
+        <h2>New risk assessment</h2>
+        <form @submit.prevent="submitDomain('/risk/assessments', {...risk, score:Number(risk.score), reasons:risk.reasons.split(';').map(v=>v.trim()).filter(Boolean)}, 'risk.write', 'Risk assessment')">
+          <label>Subject type</label><select v-model="risk.subject_type"><option>customer</option><option>account</option><option>transaction</option><option>portfolio</option><option>institution</option></select>
+          <label>Subject reference</label><input v-model="risk.subject_ref" required>
+          <label>Risk domain</label><select v-model="risk.risk_domain"><option>credit</option><option>operational</option><option>liquidity</option><option>market</option><option>transactional</option></select>
+          <label>Score (0–100)</label><input v-model="risk.score" type="number" min="0" max="100" step="0.01" required>
+          <label>Rating</label><select v-model="risk.rating"><option>unrated</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select>
+          <label>Reasons (separate with semicolons)</label><textarea v-model="risk.reasons"></textarea>
+          <label>Assessment version</label><input v-model="risk.model_version" required>
+          <button :disabled="busy">Create advisory assessment</button>
+        </form>
+      </article>
+      <article v-if="can('fraud.cases.write')" class="panel">
+        <h2>New fraud investigation case</h2>
+        <form @submit.prevent="submitDomain('/fraud/cases', {...fraud, risk_score:Number(fraud.risk_score), reasons:fraud.reasons.split(';').map(v=>v.trim()).filter(Boolean)}, 'fraud.cases.write', 'Fraud case')">
+          <label>Transaction reference</label><input v-model="fraud.transaction_ref" required>
+          <label>Risk score (0–100)</label><input v-model="fraud.risk_score" type="number" min="0" max="100" step="0.01" required>
+          <label>Reasons (separate with semicolons)</label><textarea v-model="fraud.reasons"></textarea>
+          <button :disabled="busy">Create fraud case</button>
+        </form>
+        <p class="muted">A case is a review work item, not a confirmed fraud finding. Human review is required.</p>
       </article>
       <article class="panel import-panel">
         <h2>Import CSV / Excel</h2>
