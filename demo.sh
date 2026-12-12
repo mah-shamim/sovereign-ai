@@ -119,6 +119,20 @@ until docker compose --env-file .env.demo -f docker-compose.yml -f docker-compos
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api python -m app.bootstrap_db_role
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api alembic upgrade head
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps api python -m app.scripts.migrate_demo_emails
+
+# Reload the API bootstrap environment before starting the one-off demo seed.
+docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml up -d --no-build --force-recreate api
+until docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml exec -T api python -c 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3).read()' >/dev/null 2>&1; do sleep 2; done
+
+# Fail fast if API and demo-seed resolve different tenant identities.
+API_TENANT_ID="$(docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml exec -T api python -c 'from app.core.config import settings; print(settings.bootstrap_tenant_id)')"
+SEED_TENANT_ID="$(docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml run --rm --no-deps demo-seed python -c 'from app.core.config import settings; print(settings.bootstrap_tenant_id)')"
+if [ "$API_TENANT_ID" != "$SEED_TENANT_ID" ]; then
+  echo "Bootstrap tenant mismatch: API=$API_TENANT_ID demo-seed=$SEED_TENANT_ID" >&2
+  exit 1
+fi
+echo "Bootstrap tenant verified: $API_TENANT_ID"
+
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo up -d --no-build
 echo "Waiting for the local model download and synthetic demo seed to finish..."
 docker compose --env-file .env.demo -f docker-compose.yml -f docker-compose.demo.yml --profile demo wait demo-seed
