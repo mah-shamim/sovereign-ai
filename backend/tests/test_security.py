@@ -377,6 +377,28 @@ def test_mfa_rotation_report_counts_legacy_and_old_v2_key_ids(monkeypatch):
     assert applied["old_keys_removed"] is False
 
 
+def test_platform_admin_does_not_bypass_endpoint_role_allow_list():
+    import asyncio
+    import pytest
+    from fastapi import HTTPException
+    from app.core.security import require_roles
+
+    admin = {"role": "platform_admin", "permissions": set(), "tenant": "tenant-a"}
+    dependency = require_roles("risk_analyst")
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dependency(user=admin))
+    assert exc.value.status_code == 403
+
+
+def test_platform_admin_role_can_be_allowed_explicitly():
+    import asyncio
+    from app.core.security import require_roles
+
+    admin = {"role": "platform_admin", "permissions": set(), "tenant": "tenant-a"}
+    dependency = require_roles("platform_admin", "risk_analyst")
+    assert asyncio.run(dependency(user=admin)) is admin
+
+
 def test_platform_admin_must_have_explicit_endpoint_permissions():
     import asyncio
     import pytest
