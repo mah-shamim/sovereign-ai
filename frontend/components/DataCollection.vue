@@ -55,7 +55,7 @@ const columns:Record<string,string[]> = {
   accounts:['external_ref','account_type','currency','status','created_at'],
   transactions:['external_ref','account_id','amount','currency','direction','channel','occurred_at'],
   compliance:['case_type','subject_ref','severity','status','summary','created_at'],
-  support:['customer_ref','subject','priority','status','channel','created_at'],
+  support:['customer_ref','subject','description','priority','status','channel','created_at'],
   risk:['subject_ref','subject_type','risk_domain','score','rating','validation_status','human_decision'],
   fraud:['transaction_ref','risk_score','status','assigned_to','created_at'],
   imports:['data_type','source_name','source_format','status','rows_total','rows_created','rows_skipped','created_at']
