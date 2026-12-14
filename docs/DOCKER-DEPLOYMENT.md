@@ -26,9 +26,12 @@ git clone https://github.com/mah-shamim/sovereign-ai.git
 cd sovereign-ai
 ```
 
-The deployment template defaults to the Docker Hub image tag published for the current master commit at the time this guide was added: `sha-174876c1524d`. Confirm the tag exists in both repositories before deploying:
+Set `IMAGE_TAG` in `.env.production` to the immutable `sha-<commit>` tag from the latest successful **Publish Sovereign AI images to Docker Hub** workflow. Confirm that the exact same tag exists in all three repositories before deploying:
 - `docker.io/mahshamim/sovereign-ai-api`
 - `docker.io/mahshamim/sovereign-ai-web`
+- `docker.io/mahshamim/sovereign-ai-database-backup`
+
+Do not use `latest` in production. The deployment template deliberately contains a placeholder until you select a published release.
 
 ## 3. Configure production secrets
 
@@ -38,7 +41,7 @@ nano .env.production
 chmod 600 .env.production
 ```
 
-Set a real DNS hostname in `DOMAIN`, a monitored email in `ACME_EMAIL`, and matching HTTPS origins/URLs in `CORS_ORIGINS`, `PASSWORD_RESET_URL`, and SSO callback settings. Use a unique bootstrap administrator password. Generate independent secrets; do not reuse keys:
+Set a real DNS hostname in `DOMAIN`, a monitored email in `ACME_EMAIL`, and matching HTTPS origins/URLs in `CORS_ORIGINS` and `PASSWORD_RESET_URL`. Configure SSO callback URLs only if you are enabling OIDC/SAML. Replace the tenant ID/name and admin email with real institution-specific values, and use a unique bootstrap administrator password. Generate independent secrets; do not reuse keys:
 
 ```bash
 openssl rand -hex 32   # generate a password/secret value
