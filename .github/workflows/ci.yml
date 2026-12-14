@@ -222,7 +222,7 @@ jobs:
           services = config["services"]
           assert services["clamav"]["image"] == "clamav/clamav:1.4"
           assert "3310" in services["clamav"].get("expose", [])
-          assert "clamav_db" in services["clamav"]["volumes"][0]
+          assert any(v.get("source") == "clamav_db" and v.get("target") == "/var/lib/clamav" for v in services["clamav"]["volumes"])
           for name in ("api", "document-worker"):
               service = services[name]
               env = service.get("environment", {})
