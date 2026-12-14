@@ -11,6 +11,7 @@ This guide deploys the published Docker Hub images on one Ubuntu/Docker host usi
 - Ollama models are pulled by a one-shot model-puller service before the API starts.
 - ClamAV runs as a private scanner service on the Compose network; its signature database persists in a named volume. The API and document worker wait until the scanner health check passes before starting.
 - A dedicated PostgreSQL backup image runs scheduled logical backups to a separate S3 bucket using AWS KMS envelope encryption. AWS credentials are scoped to this worker; the frontend receives no production `.env` secrets.
+- The Nuxt container receives only its public/runtime settings, not `.env.production`. Static backup AWS credentials are blanked in application workers, and SMTP login credentials are blanked outside the email worker.
 - Application images are selected by an immutable `IMAGE_TAG`; do not deploy `latest`.
 
 ## 1. Server prerequisites
