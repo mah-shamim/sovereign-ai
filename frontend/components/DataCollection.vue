@@ -26,7 +26,7 @@ const compliance = reactive({ case_type:'kyc', subject_ref:'', severity:'medium'
 const support = reactive({ customer_ref:'', channel:'web', subject:'', description:'', priority:'normal' })
 const risk = reactive({ subject_type:'transaction', subject_ref:'', risk_domain:'transactional', score:'50', rating:'unrated', reasons:'Manual analyst review required', model_version:'manual-v1' })
 const fraud = reactive({ transaction_ref:'', risk_score:'50', reasons:'Requires investigation; not a confirmed finding' })
-const headers = computed(() => ({ Authorization: \`Bearer \${props.token}\` }))
+const headers = computed(() => ({ Authorization: `Bearer ${props.token}` }))
 const can = (permission:string) => props.permissions.includes('*') || props.permissions.includes(permission)
 
 const sections = [
@@ -68,7 +68,7 @@ function display(value:any) {
   return String(value)
 }
 async function refresh() {
-  summary.value = await $fetch(\`\${api}/data-collection/summary\`, { headers: headers.value })
+  summary.value = await $fetch(`${api}/data-collection/summary`, { headers: headers.value })
 }
 async function loadRecords() {
   if (!can(currentSection.value.permission)) { records.value=[]; return }
@@ -78,13 +78,13 @@ async function loadRecords() {
       await refresh()
       records.value = summary.value.recent_imports || []
     } else {
-      const result:any = await $fetch(\`\${api}\${currentSection.value.endpoint}?limit=500\`, { headers:headers.value })
+      const result:any = await $fetch(`${api}${currentSection.value.endpoint}?limit=500`, { headers:headers.value })
       records.value = result.items || []
     }
     page.value=1
   } catch(e:any) {
     records.value=[]
-    error.value=e?.data?.detail || \`Could not load \${currentSection.value.label.toLowerCase()}.\`
+    error.value=e?.data?.detail || `Could not load ${currentSection.value.label.toLowerCase()}.`
   } finally { listBusy.value=false }
 }
 function selectSection(id:string, view:'create'|'list') {
@@ -95,17 +95,17 @@ function selectSection(id:string, view:'create'|'list') {
 async function submitAccount() {
   busy.value=true; error.value=''; notice.value=''
   try {
-    const result:any = await $fetch(\`\${api}/banking/accounts\`, { method:'POST', headers:headers.value, body:account })
+    const result:any = await $fetch(`${api}/banking/accounts`, { method:'POST', headers:headers.value, body:account })
     transaction.account_id=result.id
     Object.assign(account,{external_ref:'',account_type:'savings',currency:'BDT'})
-    notice.value=\`Account created. ID: \${result.id}\`; await refresh()
+    notice.value=`Account created. ID: ${result.id}`; await refresh()
   } catch(e:any) { error.value=e?.data?.detail || 'Account could not be created.' }
   finally { busy.value=false }
 }
 async function submitTransaction() {
   busy.value=true; error.value=''; notice.value=''
   try {
-    await $fetch(\`\${api}/banking/transactions\`, { method:'POST', headers:headers.value, body:{...transaction,amount:Number(transaction.amount),occurred_at:new Date(transaction.occurred_at).toISOString()} })
+    await $fetch(`${api}/banking/transactions`, { method:'POST', headers:headers.value, body:{...transaction,amount:Number(transaction.amount),occurred_at:new Date(transaction.occurred_at).toISOString()} })
     Object.assign(transaction,{external_ref:'',account_id:'',amount:'',counterparty_ref:''})
     notice.value='Transaction record created.'; await refresh()
   } catch(e:any) { error.value=e?.data?.detail || 'Transaction could not be created.' }
@@ -125,8 +125,8 @@ async function importFile() {
   busy.value=true; error.value=''; notice.value=''
   try {
     const body=new FormData(); body.append('file',uploadFile.value)
-    const result:any=await $fetch(\`\${api}/data-collection/imports/\${uploadType.value}\`,{method:'POST',headers:headers.value,body})
-    notice.value=\`Import \${result.status}: \${result.rows_created} created, \${result.rows_skipped} skipped of \${result.rows_total} rows.\`
+    const result:any=await $fetch(`${api}/data-collection/imports/${uploadType.value}`,{method:'POST',headers:headers.value,body})
+    notice.value=`Import ${result.status}: ${result.rows_created} created, ${result.rows_skipped} skipped of ${result.rows_total} rows.`
     uploadFile.value=null
     const picker=document.querySelector<HTMLInputElement>('#data-import-file'); if(picker) picker.value=''
     await refresh()
@@ -137,7 +137,7 @@ async function openRecord(row:any) {
   selectedRecord.value=row
   if (activeType.value==='fraud' || activeType.value==='risk') {
     try {
-      const path=activeType.value==='fraud' ? \`/fraud/cases/\${row.id}\` : \`/risk/assessments/\${row.id}\`
+      const path=activeType.value==='fraud' ? `/fraud/cases/${row.id}` : `/risk/assessments/${row.id}`
       selectedRecord.value=await $fetch(api+path,{headers:headers.value})
     } catch(e:any) { error.value=e?.data?.detail || 'Could not load record details.' }
   }
