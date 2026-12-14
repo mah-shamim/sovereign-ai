@@ -211,6 +211,9 @@ jobs:
           cp .env.example .env
           docker compose config --quiet
           docker compose --profile backup config --quiet
+          cp deploy/production/.env.production.example .env.production
+          docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
+          rm -f .env.production
       - name: Validate one-command demo Compose overlay
         run: |
           cp .env.example .env.demo
@@ -357,4 +360,4 @@ jobs:
           IMAGE_TAG: sha-${{ github.sha }}
         run: |
           ssh -i ~/.ssh/id_ed25519 -p "$DEPLOY_PORT" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd '$DEPLOY_PATH' && export IMAGE_TAG='$IMAGE_TAG' && docker compose --env-file .env.production -f docker-compose.prod.yml pull && docker compose --env-file .env.production -f docker-compose.prod.yml up -d --remove-orphans"
+            "cd '$DEPLOY_PATH' && git fetch origin master && git checkout master && git pull --ff-only origin master && export IMAGE_TAG='$IMAGE_TAG' && docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet && docker compose --env-file .env.production -f docker-compose.prod.yml pull && docker compose --env-file .env.production -f docker-compose.prod.yml up -d --remove-orphans --wait --wait-timeout 600"
