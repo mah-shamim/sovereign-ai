@@ -403,3 +403,162 @@ def update_fraud_case(case_id: str, data: FraudCaseUpdate,
         audit_event("fraud.case.disposition_recorded", user["sub"], user["tenant"],
                     {"case_id": case_id, "status": data.status, "note": data.note}, db=db)
     return {"id": case_id, "status": data.status}
+
+
+# CRUD extensions: mutable operational records are edited in place with an audit trail.
+# Financial transactions and risk assessments remain immutable; corrections are new records/reviews.
+class AccountEdit(BaseModel):
+    account_type: str | None = Field(default=None, min_length=2, max_length=40)
+    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    metadata: dict | None = None
+
+class ComplianceCaseEdit(BaseModel):
+    case_type: Literal["kyc", "aml", "sanctions", "pep", "regulatory"] | None = None
+    subject_ref: str | None = Field(default=None, min_length=1, max_length=120)
+    severity: Literal["low", "medium", "high", "critical"] | None = None
+    summary: str | None = Field(default=None, min_length=5, max_length=5000)
+    status: Literal["open", "investigating", "escalated", "closed", "dismissed"] | None = None
+    note: str = Field(default="", max_length=2000)
+
+class TicketEdit(BaseModel):
+    customer_ref: str | None = Field(default=None, min_length=1, max_length=120)
+    channel: Literal["web", "email", "phone", "branch", "whatsapp", "api"] | None = None
+    subject: str | None = Field(default=None, min_length=3, max_length=240)
+    description: str | None = Field(default=None, min_length=5, max_length=10000)
+    priority: Literal["low", "normal", "high", "urgent"] | None = None
+    status: Literal["open", "assigned", "pending_customer", "resolved", "closed"] | None = None
+    note: str = Field(default="", max_length=2000)
+
+class FraudCaseEdit(BaseModel):
+    status: Literal["open", "investigating", "escalated", "confirmed", "false_positive", "closed"] | None = None
+    note: str = Field(default="", min_length=3, max_length=2000)
+
+
+@router.patch("/banking/accounts/{account_id}")
+def edit_account(account_id: str, data: AccountEdit,
+                 user=Depends(require_permissions("banking.write"))):
+    values = data.model_dump(exclude_unset=True)
+    if not values:
+        raise HTTPException(422, "At least one editable field is required")
+    assignments = []
+    params = {"id": account_id, "tenant": user["tenant"]}
+    if "account_type" in values:
+        assignments.append("account_type=:account_type"); params["account_type"] = values["account_type"]
+    if "currency" in values:
+        assignments.append("currency=:currency"); params["currency"] = values["currency"]
+    if "metadata" in values:
+        assignments.append("metadata=CAST(:metadata AS jsonb)")
+        params["metadata"] = __import__("json").dumps(values["metadata"])
+    assignments.append("updated_at=now()")
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text(f"UPDATE banking_accounts SET {', '.join(assignments)} WHERE id=:id AND tenant_id=:tenant AND status='active'"), params)
+        if result.rowcount != 1:
+            raise HTTPException(404, "Active account not found")
+        audit_event("banking.account.updated", user["sub"], user["tenant"],
+                    {"account_id": account_id, "changed_fields": sorted(values)}, db=db)
+    return {"id": account_id, "status": "updated"}
+
+
+@router.delete("/banking/accounts/{account_id}")
+def deactivate_account(account_id: str, user=Depends(require_permissions("banking.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE banking_accounts SET status='inactive',updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant AND status='active'"""),
+          {"id": account_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Active account not found")
+        audit_event("banking.account.deactivated", user["sub"], user["tenant"],
+                    {"account_id": account_id}, db=db)
+    return {"id": account_id, "status": "inactive"}
+
+
+@router.put("/compliance/cases/{case_id}")
+def edit_compliance_case(case_id: str, data: ComplianceCaseEdit,
+                          user=Depends(require_permissions("compliance.write"))):
+    values = data.model_dump(exclude_unset=True, exclude={"note"})
+    if not values:
+        raise HTTPException(422, "At least one case field is required")
+    allowed = {"case_type", "subject_ref", "severity", "summary", "status"}
+    assignments = [f"{key}=:{key}" for key in values if key in allowed]
+    assignments.append("updated_at=now()")
+    params = {**values, "id": case_id, "tenant": user["tenant"]}
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text(f"UPDATE compliance_cases SET {', '.join(assignments)} WHERE id=:id AND tenant_id=:tenant"), params)
+        if result.rowcount != 1:
+            raise HTTPException(404, "Compliance case not found")
+        audit_event("compliance.case.updated", user["sub"], user["tenant"],
+                    {"case_id": case_id, "changed_fields": sorted(values), "note": data.note}, db=db)
+    return {"id": case_id, "status": values.get("status", "updated")}
+
+
+@router.delete("/compliance/cases/{case_id}")
+def dismiss_compliance_case(case_id: str, user=Depends(require_permissions("compliance.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE compliance_cases SET status='dismissed',updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant AND status NOT IN ('closed','dismissed')"""),
+          {"id": case_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Open compliance case not found")
+        audit_event("compliance.case.dismissed", user["sub"], user["tenant"],
+                    {"case_id": case_id, "method": "soft_delete"}, db=db)
+    return {"id": case_id, "status": "dismissed"}
+
+
+@router.put("/support/tickets/{ticket_id}")
+def edit_ticket(ticket_id: str, data: TicketEdit,
+                user=Depends(require_permissions("support.write"))):
+    values = data.model_dump(exclude_unset=True, exclude={"note"})
+    if not values:
+        raise HTTPException(422, "At least one ticket field is required")
+    assignments = [f"{key}=:{key}" for key in values]
+    assignments.append("updated_at=now()")
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text(f"UPDATE support_tickets SET {', '.join(assignments)} WHERE id=:id AND tenant_id=:tenant"),
+                            {**values, "id": ticket_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Support ticket not found")
+        audit_event("support.ticket.updated", user["sub"], user["tenant"],
+                    {"ticket_id": ticket_id, "changed_fields": sorted(values), "note": data.note}, db=db)
+    return {"id": ticket_id, "status": values.get("status", "updated")}
+
+
+@router.delete("/support/tickets/{ticket_id}")
+def close_ticket(ticket_id: str, user=Depends(require_permissions("support.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE support_tickets SET status='closed',updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant AND status <> 'closed'"""),
+          {"id": ticket_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Open support ticket not found")
+        audit_event("support.ticket.closed", user["sub"], user["tenant"],
+                    {"ticket_id": ticket_id, "method": "soft_delete"}, db=db)
+    return {"id": ticket_id, "status": "closed"}
+
+
+@router.put("/fraud/cases/{case_id}")
+def edit_fraud_case(case_id: str, data: FraudCaseEdit,
+                    user=Depends(require_permissions("fraud.cases.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE fraud_cases SET status=COALESCE(:status,status),
+          disposition_note=:note,updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant"""),
+          {"status": data.status, "note": data.note, "id": case_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Fraud case not found")
+        audit_event("fraud.case.updated", user["sub"], user["tenant"],
+                    {"case_id": case_id, "status": data.status, "note": data.note}, db=db)
+    return {"id": case_id, "status": data.status or "updated"}
+
+
+@router.delete("/fraud/cases/{case_id}")
+def close_fraud_case(case_id: str, user=Depends(require_permissions("fraud.cases.write"))):
+    with db_session(user["tenant"]) as db:
+        result = db.execute(text("""UPDATE fraud_cases SET status='closed',
+          disposition_note='Closed by authorized user; retained for audit.',updated_at=now()
+          WHERE id=:id AND tenant_id=:tenant AND status <> 'closed'"""),
+          {"id": case_id, "tenant": user["tenant"]})
+        if result.rowcount != 1:
+            raise HTTPException(404, "Open fraud case not found")
+        audit_event("fraud.case.closed", user["sub"], user["tenant"],
+                    {"case_id": case_id, "method": "soft_delete"}, db=db)
+    return {"id": case_id, "status": "closed"}
