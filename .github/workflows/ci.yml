@@ -236,6 +236,10 @@ jobs:
           for key in ("DATABASE_BACKUP_S3_BUCKET", "DATABASE_BACKUP_KMS_KEY_ID", "DATABASE_BACKUP_KMS_REGION", "DATABASE_BACKUP_S3_REGION", "AWS_REGION"):
               assert backup_env.get(key), key
           assert "env_file" not in backup, "backup worker must receive only its explicit environment"
+          for name in ("api", "document-worker", "email-worker", "quarantine-retention-worker"):
+              app_env = services[name].get("environment", {})
+              for key in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN"):
+                  assert app_env.get(key) == "", f"{name} must not receive static backup AWS credentials"
           frontend = services["frontend"]
           assert "env_file" not in frontend, "frontend must not receive the production secret file"
           frontend_env = frontend.get("environment", {})
