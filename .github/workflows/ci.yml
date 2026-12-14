@@ -244,6 +244,9 @@ jobs:
                   assert app_env.get("SMTP_USERNAME") == "" and app_env.get("SMTP_PASSWORD") == "", f"{name} must not receive SMTP login credentials"
           frontend = services["frontend"]
           assert "env_file" not in frontend, "frontend must not receive the production secret file"
+          for name, service in services.items():
+              if name != "caddy":
+                  assert not service.get("ports"), f"{name} must not publish a host port"
           frontend_env = frontend.get("environment", {})
           for secret in ("POSTGRES_PASSWORD", "JWT_SECRET", "QUARANTINE_S3_SECRET_KEY", "SMTP_PASSWORD"):
               assert secret not in frontend_env, secret
