@@ -6,10 +6,11 @@ This guide deploys the published Docker Hub images on one Ubuntu/Docker host usi
 
 - Caddy is the only public application entry point (TCP 80/443 and UDP 443).
 - Caddy routes `/api/*` to the API and all other paths to the Nuxt frontend.
-- PostgreSQL, Ollama, API, workers, and frontend stay on the private Compose network.
+- PostgreSQL, Ollama, API, workers, frontend, database backup worker, and ClamAV stay on the private Compose network.
 - Named volumes persist PostgreSQL, Ollama models, ClamAV signatures, quarantine files, and Caddy certificates.
 - Ollama models are pulled by a one-shot model-puller service before the API starts.
 - ClamAV runs as a private scanner service on the Compose network; its signature database persists in a named volume. The API and document worker wait until the scanner health check passes before starting.
+- A dedicated PostgreSQL backup image runs scheduled logical backups to a separate S3 bucket using AWS KMS envelope encryption. AWS credentials are scoped to this worker; the frontend receives no production `.env` secrets.
 - Application images are selected by an immutable `IMAGE_TAG`; do not deploy `latest`.
 
 ## 1. Server prerequisites
@@ -44,7 +45,25 @@ openssl rand -hex 32   # generate a password/secret value
 openssl rand -base64 32 # generate a 32-byte encryption key
 ```
 
-Replace all `REPLACE_*` placeholders. Never commit `.env.production`, send it in chat, or paste its contents into support tickets. The file is used for Compose variable interpolation and container environment injection. Keep `CLAMAV_ENABLED=true`, `CLAMAV_HOST=clamav`, and `CLAMAV_PORT=3310`; do not disable scanning to bypass startup validation.
+Replace every `REPLACE_*` placeholder with real infrastructure values and unique generated secrets. Never commit `.env.production`, send it in chat, or paste its contents into support tickets. The file is used for Compose variable interpolation and selected backend container environment injection. Keep `CLAMAV_ENABLED=true`, `CLAMAV_HOST=clamav`, and `CLAMAV_PORT=3310`; do not disable scanning to bypass startup validation.
+
+### Required external services
+
+Create four distinct private S3 buckets in your AWS account:
+1. `QUARANTINE_S3_BUCKET`: primary encrypted document evidence.
+2. `QUARANTINE_S3_BACKUP_BUCKET`: destination for an S3 replication rule from the primary evidence bucket.
+3. `QUARANTINE_S3_RESTORE_TEST_BUCKET`: isolated target for periodic restore/DR exercises.
+4. `DATABASE_BACKUP_S3_BUCKET`: PostgreSQL backup objects; must be different from all three evidence buckets.
+
+Enable bucket versioning and default encryption, block public access, and configure lifecycle/retention according to your institution's policy. The application writes evidence to the primary quarantine bucket; it does **not** itself copy evidence into the backup or restore-test buckets. Configure and test S3 replication outside the application. The backup worker writes database archives only to the dedicated database-backup bucket.
+
+Set `QUARANTINE_S3_REGION`, `DATABASE_BACKUP_S3_REGION`, `DATABASE_BACKUP_KMS_REGION`, and `AWS_REGION` to actual AWS regions. For AWS S3, leave endpoint URL fields empty. For S3-compatible storage, use an HTTPS endpoint and verify provider-specific KMS support; database KMS envelope encryption currently uses AWS KMS.
+
+The quarantine S3 access key is consumed by backend services and should have only the required object access to the primary evidence bucket. The database backup worker uses the AWS SDK credential chain; prefer a least-privilege EC2 instance profile that grants database-backup bucket upload and KMS `GenerateDataKey`/`Decrypt`. Optional `AWS_ACCESS_KEY_ID`/`AWS_SECRET_ACCESS_KEY` values in this file are passed only to the database-backup container. Do not reuse the quarantine S3 credentials for database backups.
+
+Configure `SMTP_HOST`, a verified `SMTP_FROM`, and optional paired SMTP username/password. Port 587 uses STARTTLS; set `SMTP_USE_SSL=true` only for an implicit-TLS SMTP endpoint. Password reset delivery will not work until the mail provider accepts the sender.
+
+OIDC and SAML are disabled in the template. Leave their URL/metadata fields blank unless the corresponding dedicated encryption key, HTTPS callback/ACS URLs, and provider allowlists/metadata have been configured. Do not put placeholder callback URLs in production.
 
 ## 4. Manual deployment
 
@@ -85,6 +104,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml ps
 docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=200 api
 docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=100 caddy
 docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=100 clamav
+docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=200 database-backup
 ```
 
 Check the API container health in `docker compose ps`, open the frontend over HTTPS, and test an authenticated API request. Do not publish internal service ports for troubleshooting.
@@ -98,7 +118,8 @@ To deploy a later published commit manually, change only `IMAGE_TAG` in `.env.pr
 - Inspect service logs with `docker compose ... logs -f SERVICE`.
 - Stop/restart without deleting data: `docker compose ... down` or `restart`.
 - Never use `docker compose down -v` on a live environment; it deletes persistent database/model/quarantine volumes.
-- Configure encrypted off-host PostgreSQL and quarantine backups, and perform a restore drill before storing real financial data.
+- The database-backup worker uploads client-side AES-256-GCM encrypted PostgreSQL dumps with per-backup AWS KMS data keys. Confirm successful uploads in its logs and the S3 bucket; the worker's container being running alone does not prove a backup succeeded.
+- Configure S3 versioning/replication for quarantine evidence and perform a documented restore drill into an isolated database using the restore-test bucket before storing real financial data. The application does not automatically configure bucket replication or certify a restore drill.
 - Monitor free disk space, memory, CPU, certificate renewal, backup age, and container health.
 - Configure a tested firewall, SSH key-only access, OS security updates, and an external backup destination.
 
