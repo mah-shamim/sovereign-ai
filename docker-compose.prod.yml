@@ -42,7 +42,7 @@ services:
     restart: unless-stopped
 
   caddy:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.11.9-alpine
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN in .env.production}
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env.production}
@@ -127,7 +127,7 @@ services:
     restart: unless-stopped
 
   ollama:
-    image: ollama/ollama:0.13.5
+    image: ollama/ollama:0.40.22
     volumes:
       - ollama:/root/.ollama
     expose: ["11434"]
@@ -140,7 +140,7 @@ services:
     restart: unless-stopped
 
   model-puller:
-    image: ollama/ollama:0.13.5
+    image: ollama/ollama:0.40.22
     environment:
       OLLAMA_HOST: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
