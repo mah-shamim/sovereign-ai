@@ -8,6 +8,9 @@ services:
       AWS_ACCESS_KEY_ID: ""
       AWS_SECRET_ACCESS_KEY: ""
       AWS_SESSION_TOKEN: ""
+      # SMTP authentication is needed only by the email delivery worker.
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
@@ -78,6 +81,9 @@ services:
       AWS_ACCESS_KEY_ID: ""
       AWS_SECRET_ACCESS_KEY: ""
       AWS_SESSION_TOKEN: ""
+      # SMTP authentication is needed only by the email delivery worker.
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
@@ -147,6 +153,9 @@ services:
       AWS_ACCESS_KEY_ID: ""
       AWS_SECRET_ACCESS_KEY: ""
       AWS_SESSION_TOKEN: ""
+      # SMTP authentication is needed only by the email delivery worker.
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
       DATABASE_URL: postgresql+psycopg://sovereign_app:${POSTGRES_APP_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
