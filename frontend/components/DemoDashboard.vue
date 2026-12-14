@@ -141,51 +141,14 @@ onMounted(refresh)
         <p v-if="!data.fraud.length" class="muted">No fraud cases loaded.</p>
       </article>
     </div>
-    <div v-if="detailBusy" class="detail-overlay" role="status">Loading record details…</div>
-    <section v-if="selectedFraud" class="detail-panel" role="dialog" aria-modal="true" aria-labelledby="fraud-detail-title">
-      <div class="detail-head"><div><p class="eyebrow">SYNTHETIC INVESTIGATION RECORD</p><h3 id="fraud-detail-title">Fraud investigation · {{ selectedFraud.transaction_ref }}</h3></div><button class="mini" @click="closeDetails">Close ×</button></div>
-      <p class="notice">SYNTHETIC_DEMO_ONLY · Analyst training record · Not a real fraud finding.</p>
-      <div class="detail-grid">
-        <div><small>Case ID</small><strong>{{ selectedFraud.id }}</strong></div>
-        <div><small>Risk score</small><strong>{{ selectedFraud.risk_score }} / 100</strong></div>
-        <div><small>Status</small><strong>{{ selectedFraud.status }}</strong></div>
-        <div><small>Assigned to</small><strong>{{ selectedFraud.assigned_to || 'Unassigned' }}</strong></div>
-        <div><small>Created</small><strong>{{ selectedFraud.created_at || '—' }}</strong></div>
-        <div><small>Last updated</small><strong>{{ selectedFraud.updated_at || '—' }}</strong></div>
-      </div>
-      <h4>Detection reasons</h4><ul><li v-for="(reason, i) in selectedFraud.reasons || []" :key="i">{{ reason }}</li><li v-if="!(selectedFraud.reasons || []).length">No reasons recorded.</li></ul>
-      <h4>Linked transaction</h4>
-      <div v-if="selectedFraud.linked_transaction_id" class="detail-grid">
-        <div><small>Transaction ID</small><strong>{{ selectedFraud.linked_transaction_id }}</strong></div>
-        <div><small>Account ID</small><strong>{{ selectedFraud.linked_account_id }}</strong></div>
-        <div><small>Amount</small><strong>{{ selectedFraud.transaction_amount }} {{ selectedFraud.transaction_currency }}</strong></div>
-        <div><small>Direction</small><strong>{{ selectedFraud.transaction_direction }}</strong></div>
-        <div><small>Channel</small><strong>{{ selectedFraud.transaction_channel }}</strong></div>
-        <div><small>Occurred at</small><strong>{{ selectedFraud.transaction_occurred_at }}</strong></div>
-        <div><small>Counterparty reference</small><strong>{{ selectedFraud.counterparty_ref || '—' }}</strong></div>
-      </div>
-      <p v-else class="muted">No matching transaction record was found for this reference in the current tenant.</p>
-      <h4>Investigation disposition</h4><p>{{ selectedFraud.disposition_note || 'No analyst disposition recorded yet.' }}</p>
-      <p class="muted">Created by: {{ selectedFraud.created_by || '—' }}</p>
-    </section>
-    <section v-if="selectedRisk" class="detail-panel" role="dialog" aria-modal="true" aria-labelledby="risk-detail-title">
-      <div class="detail-head"><div><p class="eyebrow">ADVISORY ASSESSMENT RECORD</p><h3 id="risk-detail-title">Risk assessment · {{ selectedRisk.subject_ref }}</h3></div><button class="mini" @click="closeDetails">Close ×</button></div>
-      <p class="notice">UNVALIDATED scores are advisory only and must not authorize or trigger financial actions.</p>
-      <div class="detail-grid">
-        <div><small>Assessment ID</small><strong>{{ selectedRisk.id }}</strong></div>
-        <div><small>Subject type</small><strong>{{ selectedRisk.subject_type }}</strong></div>
-        <div><small>Risk domain</small><strong>{{ selectedRisk.risk_domain }}</strong></div>
-        <div><small>Score</small><strong>{{ selectedRisk.score }} / 100</strong></div>
-        <div><small>Rating</small><strong>{{ selectedRisk.rating }}</strong></div>
-        <div><small>Model version</small><strong>{{ selectedRisk.model_version }}</strong></div>
-        <div><small>Validation</small><strong>{{ selectedRisk.validation_status }}</strong></div>
-        <div><small>Human decision</small><strong>{{ selectedRisk.human_decision }}</strong></div>
-        <div><small>Created</small><strong>{{ selectedRisk.created_at || '—' }}</strong></div>
-      </div>
-      <h4>Assessment reasons</h4><ul><li v-for="(reason, i) in selectedRisk.reasons || []" :key="i">{{ reason }}</li><li v-if="!(selectedRisk.reasons || []).length">No reasons recorded.</li></ul>
-      <h4>Human review</h4><div class="detail-grid"><div><small>Reviewer ID</small><strong>{{ selectedRisk.reviewer_id || 'Not reviewed' }}</strong></div><div><small>Reviewer note</small><strong>{{ selectedRisk.reviewer_note || 'No review note recorded' }}</strong></div></div>
-      <p class="muted">Created by: {{ selectedRisk.created_by || '—' }}</p>
-    </section>
+    <GlobalRecordViewModal
+      :open="!!selectedFraud || !!selectedRisk"
+      :title="selectedFraud ? 'Fraud investigation details' : 'Risk assessment details'"
+      :record="selectedFraud || selectedRisk"
+      :loading="detailBusy"
+      :notice="selectedFraud ? 'SYNTHETIC_DEMO_ONLY · Analyst training record · Not a real fraud finding.' : 'UNVALIDATED scores are advisory only and must not authorize or trigger financial actions.'"
+      @close="closeDetails"
+    />
     <p class="footnote">DEMO DATA ONLY · No real institution, customer, account, sanctions subject, payment or financial decision is represented.</p>
   </section>
 </template>
