@@ -113,7 +113,7 @@ services:
       AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
       DATABASE_BACKUP_INTERVAL_SECONDS: ${DATABASE_BACKUP_INTERVAL_SECONDS:-86400}
     entrypoint: ["/bin/sh", "-lc"]
-    command: ["set -eu; interval=${DATABASE_BACKUP_INTERVAL_SECONDS:-86400}; case \"$interval\" in *[!0-9]*|'') echo 'Invalid DATABASE_BACKUP_INTERVAL_SECONDS' >&2; exit 1;; esac; [ \"$interval\" -ge 300 ] || { echo 'Backup interval must be at least 300 seconds' >&2; exit 1; }; while true; do python -m app.scripts.database_backup; sleep \"$interval\"; done"]
+    command: ["set -eu; interval=${DATABASE_BACKUP_INTERVAL_SECONDS:-86400}; case \"$$interval\" in *[!0-9]*|'') echo 'Invalid DATABASE_BACKUP_INTERVAL_SECONDS' >&2; exit 1;; esac; [ \"$$interval\" -ge 300 ] || { echo 'Backup interval must be at least 300 seconds' >&2; exit 1; }; while true; do python -m app.scripts.database_backup; sleep \"$$interval\"; done"]
     depends_on:
       db:
         condition: service_healthy
