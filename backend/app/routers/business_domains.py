@@ -312,6 +312,22 @@ def list_risk_assessments(limit: int = Query(default=100, ge=1, le=500),
           WHERE tenant_id=:tenant ORDER BY created_at DESC LIMIT :limit""",
           {"tenant": user["tenant"], "limit": limit})
 
+@router.get("/risk/assessments/{assessment_id}")
+def get_risk_assessment(assessment_id: str,
+                        user=Depends(require_permissions("risk.read"))):
+    """Return the full tenant-scoped assessment and human-review record."""
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("""SELECT id,subject_type,subject_ref,risk_domain,score,rating,
+          reasons,model_version,validation_status,human_decision,reviewer_id,reviewer_note,
+          created_by,created_at
+          FROM risk_assessments
+          WHERE id=:id AND tenant_id=:tenant"""),
+          {"id": assessment_id, "tenant": user["tenant"]}).mappings().first()
+        if not row:
+            raise HTTPException(404, "Risk assessment not found")
+        return dict(row)
+
+
 @router.post("/risk/assessments/{assessment_id}/review")
 def review_risk_assessment(assessment_id: str, data: RiskReview,
                            user=Depends(require_permissions("risk.review"))):
@@ -353,6 +369,27 @@ def list_fraud_cases(limit: int = Query(default=100, ge=1, le=500),
         return _list(db, """SELECT id,transaction_ref,risk_score,reasons,status,assigned_to,created_at,updated_at
           FROM fraud_cases WHERE tenant_id=:tenant ORDER BY created_at DESC LIMIT :limit""",
           {"tenant": user["tenant"], "limit": limit})
+
+@router.get("/fraud/cases/{case_id}")
+def get_fraud_case(case_id: str,
+                   user=Depends(require_permissions("fraud.cases.read"))):
+    """Return a tenant-scoped fraud case with a matching transaction, when available."""
+    with db_session(user["tenant"]) as db:
+        row = db.execute(text("""SELECT fc.id,fc.transaction_ref,fc.risk_score,fc.reasons,
+          fc.status,fc.disposition_note,fc.assigned_to,fc.created_by,fc.created_at,fc.updated_at,
+          t.id AS linked_transaction_id,t.account_id AS linked_account_id,
+          t.amount AS transaction_amount,t.currency AS transaction_currency,
+          t.direction AS transaction_direction,t.occurred_at AS transaction_occurred_at,
+          t.channel AS transaction_channel,t.counterparty_ref
+          FROM fraud_cases fc
+          LEFT JOIN banking_transactions t
+            ON t.tenant_id=fc.tenant_id AND t.external_ref=fc.transaction_ref
+          WHERE fc.id=:id AND fc.tenant_id=:tenant"""),
+          {"id": case_id, "tenant": user["tenant"]}).mappings().first()
+        if not row:
+            raise HTTPException(404, "Fraud investigation not found")
+        return dict(row)
+
 
 @router.patch("/fraud/cases/{case_id}")
 def update_fraud_case(case_id: str, data: FraudCaseUpdate,
