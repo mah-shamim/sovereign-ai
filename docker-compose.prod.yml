@@ -87,6 +87,29 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  database-backup:
+    image: docker.io/mahshamim/sovereign-ai-database-backup:${IMAGE_TAG:?Set IMAGE_TAG in .env.production}
+    env_file: .env.production
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
+      MIGRATION_DATABASE_URL: postgresql://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
+      DATABASE_BACKUP_S3_BUCKET: ${DATABASE_BACKUP_S3_BUCKET:?Set DATABASE_BACKUP_S3_BUCKET in .env.production}
+      DATABASE_BACKUP_S3_PREFIX: ${DATABASE_BACKUP_S3_PREFIX:-postgresql}
+      DATABASE_BACKUP_KMS_KEY_ID: ${DATABASE_BACKUP_KMS_KEY_ID:?Set DATABASE_BACKUP_KMS_KEY_ID in .env.production}
+      DATABASE_BACKUP_KMS_REGION: ${DATABASE_BACKUP_KMS_REGION:?Set DATABASE_BACKUP_KMS_REGION in .env.production}
+      DATABASE_BACKUP_S3_REGION: ${DATABASE_BACKUP_S3_REGION:?Set DATABASE_BACKUP_S3_REGION in .env.production}
+      DATABASE_BACKUP_S3_VERIFY_TLS: ${DATABASE_BACKUP_S3_VERIFY_TLS:-true}
+      DATABASE_BACKUP_S3_ENDPOINT_URL: ${DATABASE_BACKUP_S3_ENDPOINT_URL:-}
+      AWS_REGION: ${AWS_REGION:?Set AWS_REGION in .env.production}
+      DATABASE_BACKUP_INTERVAL_SECONDS: ${DATABASE_BACKUP_INTERVAL_SECONDS:-86400}
+    entrypoint: ["/bin/sh", "-lc"]
+    command: ["set -eu; interval=${DATABASE_BACKUP_INTERVAL_SECONDS:-86400}; case \"$interval\" in *[!0-9]*|'') echo 'Invalid DATABASE_BACKUP_INTERVAL_SECONDS' >&2; exit 1;; esac; [ \"$interval\" -ge 300 ] || { echo 'Backup interval must be at least 300 seconds' >&2; exit 1; }; while true; do python -m app.scripts.database_backup; sleep \"$interval\"; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
   email-worker:
     image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:?Set IMAGE_TAG in .env.production}
     env_file: .env.production
