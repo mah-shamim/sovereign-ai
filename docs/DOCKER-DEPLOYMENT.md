@@ -24,7 +24,7 @@ git clone https://github.com/mah-shamim/sovereign-ai.git
 cd sovereign-ai
 ```
 
-The deployment template defaults to the Docker Hub image tag published for the current master commit at the time this guide was added: `sha-174876c1524d`. Confirm the tag exists in both repositories before deployment:
+The deployment template defaults to the Docker Hub image tag published for the current master commit at the time this guide was added: `sha-174876c1524d`. Confirm the tag exists in both repositories before deploying:
 - `docker.io/mahshamim/sovereign-ai-api`
 - `docker.io/mahshamim/sovereign-ai-web`
 
@@ -45,7 +45,7 @@ openssl rand -base64 32 # generate a 32-byte encryption key
 
 Replace all `REPLACE_*` placeholders. Never commit `.env.production`, send it in chat, or paste its contents into support tickets. The file is used for Compose variable interpolation and container environment injection.
 
-## 4. Validate and deploy
+## 4. Manual deployment
 
 ```bash
 bash deploy/production/deploy.sh
@@ -55,7 +55,29 @@ The script validates the resolved Compose model, pulls the exact image tag, star
 
 Open `https://DOMAIN` after DNS has propagated and Caddy has obtained a TLS certificate. The API is routed through `https://DOMAIN/api/v1`; API and frontend host ports are intentionally not published.
 
-## 5. Verify
+## 5. Optional GitHub Actions auto-deployment
+
+The repository CI workflow already supports opt-in SSH deployment after a successful push to `master` and successful image publishing.
+
+1. Create a GitHub Actions environment named `production`. Configure required reviewers if manual approval is desired.
+2. Add repository Actions variable `ENABLE_PRODUCTION_DEPLOY=true` only after the server is ready.
+3. Add these secrets to the `production` environment:
+
+| Secret | Purpose |
+|---|---|
+| `DEPLOY_HOST` | Server hostname or IP |
+| `DEPLOY_USER` | SSH user with permission to run Docker |
+| `DEPLOY_SSH_KEY` | Private SSH key for the deploy user |
+| `DEPLOY_KNOWN_HOSTS` | Pinned known_hosts entry |
+| `DEPLOY_PATH` | Absolute path to the cloned repository on the server |
+| `DEPLOY_PORT` | Optional SSH port; defaults to 22 |
+
+4. Clone the public repository into `DEPLOY_PATH`, configure `.env.production` there, and verify DNS/firewall settings.
+5. On each eligible master push, the workflow fetches the latest master checkout on the server, validates production Compose configuration, pulls the immutable `sha-<commit>` images, and waits for Compose services to become healthy.
+
+The workflow does not transmit or print `.env.production` or private credentials. Keep the server's production environment file outside Git.
+
+## 6. Verify
 
 ```bash
 docker compose --env-file .env.production -f docker-compose.prod.yml ps
@@ -65,11 +87,11 @@ docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail
 
 Check the API container health in `docker compose ps`, open the frontend over HTTPS, and test an authenticated API request. Do not publish internal service ports for troubleshooting.
 
-## 6. Update and rollback
+## 7. Update and rollback
 
-To deploy a later published commit, change only `IMAGE_TAG` in `.env.production` to that exact Docker Hub tag, then run the deployment script again. To roll back, restore the previous known-good tag and rerun the same script. Keep the previous image tag recorded with each release.
+To deploy a later published commit manually, change only `IMAGE_TAG` in `.env.production` to that exact Docker Hub tag, then run the deployment script again. To roll back, restore the previous known-good tag and rerun the same script. Keep the previous image tag recorded with each release.
 
-## 7. Operations and data safety
+## 8. Operations and data safety
 
 - Inspect service logs with `docker compose ... logs -f SERVICE`.
 - Stop/restart without deleting data: `docker compose ... down` or `restart`.
