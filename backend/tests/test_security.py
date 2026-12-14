@@ -375,3 +375,25 @@ def test_mfa_rotation_report_counts_legacy_and_old_v2_key_ids(monkeypatch):
     assert len(db.updates) == 1
     assert len(audit_calls) == 1
     assert applied["old_keys_removed"] is False
+
+
+def test_platform_admin_bypasses_module_permission_catalog():
+    import asyncio
+    from app.core.security import require_permissions
+
+    admin = {"role": "platform_admin", "permissions": set(), "tenant": "tenant-a"}
+    dependency = require_permissions("banking.read", "documents.read", "fraud.cases.read")
+    assert asyncio.run(dependency(user=admin)) is admin
+
+
+def test_non_admin_still_requires_explicit_module_permissions():
+    import asyncio
+    import pytest
+    from fastapi import HTTPException
+    from app.core.security import require_permissions
+
+    analyst = {"role": "risk_analyst", "permissions": {"risk.read"}, "tenant": "tenant-a"}
+    dependency = require_permissions("banking.read")
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(dependency(user=analyst))
+    assert exc.value.status_code == 403
