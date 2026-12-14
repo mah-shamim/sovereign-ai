@@ -38,8 +38,13 @@ const modules = [
   { name:'Letters of Credit (LC)', group:'Banking products', permission:'trade.read', description:'Trade finance and letters of credit.' },
 ]
 const permissions = computed<string[]>(() => currentUser.value?.permissions || [])
-const visibleModules = computed(() => modules.filter(m => permissions.value.includes('*') || permissions.value.includes(m.permission)))
-const isAdmin = computed(() => permissions.value.includes('*') || permissions.value.includes('users.manage'))
+// Platform Admin receives every module in the navigation. This is a UI visibility
+// rule only; backend endpoints continue enforcing their own permission and tenant checks.
+const isSystemAdmin = computed(() => currentUser.value?.role === 'platform_admin' || permissions.value.includes('*'))
+const visibleModules = computed(() => isSystemAdmin.value
+  ? modules
+  : modules.filter(m => permissions.value.includes(m.permission)))
+const isAdmin = computed(() => isSystemAdmin.value || permissions.value.includes('users.manage'))
 
 function authHeaders() {
   return token.value ? { Authorization: `Bearer ${token.value}` } : {}
@@ -215,7 +220,7 @@ onMounted(restoreSession)
           </template>
           <template v-else>
             <div class="module-heading"><p class="eyebrow">{{ activeModule==='Audit & Security' || activeModule==='Settings' ? 'ADMINISTRATION' : 'SOVEREIGN AI WORKSPACE' }}</p><h1>{{ activeModule }}</h1><p class="muted">{{ modules.find(m=>m.name===activeModule)?.description || 'Administrative controls and institution security.' }}</p></div>
-            <article class="panel"><h2>Module access</h2><p class="muted">Your account has the required navigation permission. Each operation must still pass its backend endpoint authorization and tenant-scope checks.</p><p class="hint">This menu entry does not imply that every workflow or API endpoint in this module is implemented.</p></article>
+            <article class="panel"><h2>Module access</h2><p class="muted">{{ isSystemAdmin ? "System Admin has navigation access to all available modules. Each operation must still pass its backend endpoint authorization and tenant-scope checks." : "Your account has the required navigation permission. Each operation must still pass its backend endpoint authorization and tenant-scope checks." }}</p><p class="hint">Navigation access does not bypass endpoint permissions, tenant isolation, approval rules, or indicate that every workflow in this module is implemented.</p></article>
           </template>
           <section v-if="showPasswordChange" class="panel password-panel">
             <h2>Change your password</h2><label>Current password</label><input v-model="currentPassword" type="password" autocomplete="current-password">
