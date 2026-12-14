@@ -37,7 +37,7 @@ done
 
 if [[ "$ready" -ne 1 ]]; then
   echo "API did not become healthy. Recent service logs:" >&2
-  "${dc[@]}" logs --tail=100 api db ollama model-puller >&2 || true
+  "${dc[@]}" logs --tail=100 api db ollama model-puller clamav >&2 || true
   exit 1
 fi
 
