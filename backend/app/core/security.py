@@ -178,6 +178,11 @@ def require_roles(*roles):
 
 def require_permissions(*permissions):
     async def dependency(user=Depends(current_user)):
+        # Platform administrators have tenant-wide application permissions.
+        # This does not bypass tenant isolation: current_user resolves the session
+        # tenant and protected handlers continue using that tenant scope.
+        if user.get("role") == "platform_admin":
+            return user
         granted = user["permissions"]
         if "*" not in granted and not set(permissions).issubset(granted):
             raise HTTPException(status_code=403, detail="Missing required permission")
