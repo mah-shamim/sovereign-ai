@@ -74,7 +74,7 @@ OIDC and SAML are disabled in the template. Leave their URL/metadata fields blan
 bash deploy/production/deploy.sh
 ```
 
-The script validates the resolved Compose model, pulls the exact image tag, starts services, and waits up to 10 minutes for Compose health checks. It does not delete named volumes.
+The script validates the resolved Compose model, pulls the exact image tag, starts services, waits up to 10 minutes for the API health endpoint, and checks that the scheduled database-backup worker remains running. It does not delete named volumes. A running backup worker is not proof of a successful upload; inspect its logs and verify the object in S3.
 
 Open `https://DOMAIN` after DNS has propagated and Caddy has obtained a TLS certificate. The API is routed through `https://DOMAIN/api/v1`; API and frontend host ports are intentionally not published.
 
