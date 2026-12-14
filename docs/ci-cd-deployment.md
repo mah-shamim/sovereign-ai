@@ -10,11 +10,13 @@ GitHub Actions runs repository CI on pull requests and pushes to `master`. The D
 
 A push to `master` publishes an immutable `sha-<12-character-commit>` tag and updates `latest`. A Git tag such as `v1.2.0` publishes the corresponding semantic version tag as well. Production deployments should use the immutable commit tag or a reviewed release tag, never `latest`.
 
-## Manual production deployment
+## Production Docker deployment
 
-The supported single-host Docker Compose deployment is documented in [DOCKER-DEPLOYMENT.md](DOCKER-DEPLOYMENT.md). It uses Caddy for HTTPS, keeps internal service ports private, persists state in named volumes, and provides a deployment script with Compose validation and health waiting.
+See [DOCKER-DEPLOYMENT.md](DOCKER-DEPLOYMENT.md) for the production Compose stack, Caddy HTTPS proxy, environment template, manual deployment script, update/rollback procedure, and data-safety requirements.
 
-No automatic SSH deployment is enabled by this workflow. A server operator must configure the production host and secrets, then run:
+The CI workflow validates both the development and production Compose configurations. Automatic SSH deployment is opt-in: create the GitHub `production` environment, set `ENABLE_PRODUCTION_DEPLOY=true`, and configure `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, and `DEPLOY_PATH` as environment secrets. The deployment job runs only after the master push has passed CI and Docker image publishing. It updates the server's master checkout, validates Compose, pulls the immutable commit-tagged images, and waits for service health.
+
+Manual deployment is also supported with:
 
 ```bash
 bash deploy/production/deploy.sh
