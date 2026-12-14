@@ -277,7 +277,13 @@ onMounted(async()=>{ await refresh() })
       <div v-else class="table-wrap"><table><thead><tr><th v-for="col in listColumns" :key="col">{{ labelFor(col) }}</th><th>Action</th></tr></thead><tbody><tr v-for="(row,index) in pageRecords" :key="row.id || index"><td v-for="col in listColumns" :key="col">{{ display(row[col]) }}</td><td class="row-actions"><button class="view-button" @click="openRecord(row)">View</button><button v-if="editableTypes.includes(activeType) && can(currentSection.write)" class="view-button" @click="startEdit(row)">Edit</button><button v-if="editableTypes.includes(activeType) && can(currentSection.write)" class="danger-button" @click="archiveRecord(row)" :disabled="busy">Archive</button></td></tr></tbody></table></div>
       <div class="pagination"><span>Page {{ page }} of {{ pageCount }}</span><div><button :disabled="page<=1" @click="page--">Previous</button><button :disabled="page>=pageCount" @click="page++">Next</button></div></div>
       <article v-if="editingRecord && selectedRecord" class="detail-card"><div class="detail-heading"><h3>Edit {{ currentSection.title }}</h3><button @click="editingRecord=false">Cancel</button></div><form class="edit-form" @submit.prevent="saveEdit"><label v-for="(value,key) in editDraft" :key="key">{{ labelFor(String(key)) }}<textarea v-if="key==='summary' || key==='note'" v-model="editDraft[key]" rows="3"></textarea><input v-else v-model="editDraft[key]"></label><button :disabled="busy">Save changes</button></form></article>
-    <article v-if="selectedRecord && !editingRecord" class="detail-card"><div class="detail-heading"><h3>Record details</h3><button @click="selectedRecord=null">Close</button></div><dl><template v-for="(value,key) in selectedRecord" :key="key"><dt>{{ labelFor(String(key)) }}</dt><dd>{{ display(value) }}</dd></template></dl><p v-if="activeType==='risk' && selectedRecord.validation_status!=='validated'" class="warning">Unvalidated advisory score. Do not use for automated financial decisions.</p><p v-if="activeType==='fraud'" class="muted">Investigation record only. A case is not proof of fraud.</p></article>
+    <GlobalRecordViewModal
+      :open="!!selectedRecord && !editingRecord"
+      :title="`${currentSection.title} details`"
+      :record="selectedRecord"
+      :notice="activeType==='risk' && selectedRecord?.validation_status!=='validated' ? 'Unvalidated advisory score. Do not use for automated financial decisions.' : activeType==='fraud' ? 'Investigation record only. A case is not proof of fraud.' : ''"
+      @close="selectedRecord=null"
+    />
     </section>
   </section>
 </template>
