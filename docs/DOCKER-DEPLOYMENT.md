@@ -7,8 +7,9 @@ This guide deploys the published Docker Hub images on one Ubuntu/Docker host usi
 - Caddy is the only public application entry point (TCP 80/443 and UDP 443).
 - Caddy routes `/api/*` to the API and all other paths to the Nuxt frontend.
 - PostgreSQL, Ollama, API, workers, and frontend stay on the private Compose network.
-- Named volumes persist PostgreSQL, Ollama models, quarantine files, and Caddy certificates.
+- Named volumes persist PostgreSQL, Ollama models, ClamAV signatures, quarantine files, and Caddy certificates.
 - Ollama models are pulled by a one-shot model-puller service before the API starts.
+- ClamAV runs as a private scanner service on the Compose network; its signature database persists in a named volume. The API and document worker wait until the scanner health check passes before starting.
 - Application images are selected by an immutable `IMAGE_TAG`; do not deploy `latest`.
 
 ## 1. Server prerequisites
@@ -43,7 +44,7 @@ openssl rand -hex 32   # generate a password/secret value
 openssl rand -base64 32 # generate a 32-byte encryption key
 ```
 
-Replace all `REPLACE_*` placeholders. Never commit `.env.production`, send it in chat, or paste its contents into support tickets. The file is used for Compose variable interpolation and container environment injection.
+Replace all `REPLACE_*` placeholders. Never commit `.env.production`, send it in chat, or paste its contents into support tickets. The file is used for Compose variable interpolation and container environment injection. Keep `CLAMAV_ENABLED=true`, `CLAMAV_HOST=clamav`, and `CLAMAV_PORT=3310`; do not disable scanning to bypass startup validation.
 
 ## 4. Manual deployment
 
@@ -83,6 +84,7 @@ The workflow does not transmit or print `.env.production` or private credentials
 docker compose --env-file .env.production -f docker-compose.prod.yml ps
 docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=200 api
 docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=100 caddy
+docker compose --env-file .env.production -f docker-compose.prod.yml logs --tail=100 clamav
 ```
 
 Check the API container health in `docker compose ps`, open the frontend over HTTPS, and test an authenticated API request. Do not publish internal service ports for troubleshooting.
