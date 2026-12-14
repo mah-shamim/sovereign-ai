@@ -146,7 +146,7 @@ const editableTypes = ['accounts','compliance','support','fraud']
 function startEdit(row:any) {
   if (!editableTypes.includes(activeType.value)) return
   selectedRecord.value = row; editingRecord.value = true
-  const fields:any = { accounts:['account_type','currency'], compliance:['case_type','subject_ref','severity','summary','status'], support:['customer_ref','channel','subject','priority','status'], fraud:['status'] }
+  const fields:any = { accounts:['account_type'], compliance:['case_type','subject_ref','severity','summary','status'], support:['customer_ref','channel','subject','description','priority','status'], fraud:['status'] }
   editDraft.value = Object.fromEntries(fields[activeType.value].map((key:string)=>[key,row[key] ?? '']))
   editDraft.value.note = 'Updated by authorized tenant user.'
 }
