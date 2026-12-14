@@ -44,7 +44,8 @@ class UserStatusIn(BaseModel):
 
 
 def _is_platform_admin(actor: dict) -> bool:
-    return actor.get("role") == "platform_admin" or "*" in actor.get("permissions", set())
+    # Tenant-wide wildcard access must not confer platform-level role-grant authority.
+    return actor.get("role") == "platform_admin"
 
 
 def _resolve_roles(db, tenant: str, role_keys: list[str], actor: dict) -> list[dict]:

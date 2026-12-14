@@ -91,3 +91,17 @@ def test_institution_admin_cannot_manage_elevated_account():
     with pytest.raises(HTTPException) as exc:
         _protect_elevated_account(db, "tenant-a", "admin-id", actor)
     assert exc.value.status_code == 403
+
+
+def test_institution_admin_wildcard_does_not_grant_platform_admin_authority():
+    from app.routers.admin_users import _is_platform_admin
+
+    actor = {"role": "institution_admin", "permissions": {"*"}}
+    assert _is_platform_admin(actor) is False
+
+
+def test_platform_admin_remains_platform_admin_with_wildcard():
+    from app.routers.admin_users import _is_platform_admin
+
+    actor = {"role": "platform_admin", "permissions": {"*"}}
+    assert _is_platform_admin(actor) is True
