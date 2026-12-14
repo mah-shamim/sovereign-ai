@@ -263,7 +263,7 @@ def list_tickets(status: str | None = None, limit: int = Query(default=100, ge=1
                  user=Depends(require_permissions("support.read"))):
     if status and status not in {"open", "assigned", "pending_customer", "resolved", "closed"}:
         raise HTTPException(422, "Invalid ticket status")
-    query = """SELECT id,customer_ref,channel,subject,priority,status,assigned_to,created_at,updated_at
+    query = """SELECT id,customer_ref,channel,subject,description,priority,status,assigned_to,created_at,updated_at
           FROM support_tickets WHERE tenant_id=:tenant"""
     query, params = _optional_status_filter(
         query, {"tenant": user["tenant"], "limit": limit}, status
