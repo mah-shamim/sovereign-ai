@@ -409,7 +409,6 @@ def update_fraud_case(case_id: str, data: FraudCaseUpdate,
 # Financial transactions and risk assessments remain immutable; corrections are new records/reviews.
 class AccountEdit(BaseModel):
     account_type: str | None = Field(default=None, min_length=2, max_length=40)
-    currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     metadata: dict | None = None
 
 class ComplianceCaseEdit(BaseModel):
@@ -444,12 +443,9 @@ def edit_account(account_id: str, data: AccountEdit,
     params = {"id": account_id, "tenant": user["tenant"]}
     if "account_type" in values:
         assignments.append("account_type=:account_type"); params["account_type"] = values["account_type"]
-    if "currency" in values:
-        assignments.append("currency=:currency"); params["currency"] = values["currency"]
     if "metadata" in values:
         assignments.append("metadata=CAST(:metadata AS jsonb)")
         params["metadata"] = __import__("json").dumps(values["metadata"])
-    assignments.append("updated_at=now()")
     with db_session(user["tenant"]) as db:
         result = db.execute(text(f"UPDATE banking_accounts SET {', '.join(assignments)} WHERE id=:id AND tenant_id=:tenant AND status='active'"), params)
         if result.rowcount != 1:
@@ -462,7 +458,7 @@ def edit_account(account_id: str, data: AccountEdit,
 @router.delete("/banking/accounts/{account_id}")
 def deactivate_account(account_id: str, user=Depends(require_permissions("banking.write"))):
     with db_session(user["tenant"]) as db:
-        result = db.execute(text("""UPDATE banking_accounts SET status='inactive',updated_at=now()
+        result = db.execute(text("""UPDATE banking_accounts SET status='inactive'
           WHERE id=:id AND tenant_id=:tenant AND status='active'"""),
           {"id": account_id, "tenant": user["tenant"]})
         if result.rowcount != 1:
