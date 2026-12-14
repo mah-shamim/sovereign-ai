@@ -44,13 +44,13 @@ def actor():
 def test_account_edit_is_tenant_scoped_and_audited(monkeypatch):
     db = setup_db(monkeypatch)
     result = business_domains.edit_account(
-        "account-1", business_domains.AccountEdit(currency="USD"), actor()
+        "account-1", business_domains.AccountEdit(account_type="business"), actor()
     )
     assert result == {"id": "account-1", "status": "updated"}
     assert "id=:id AND tenant_id=:tenant" in db.query
     assert "status='active'" in db.query
     assert db.params["tenant"] == "tenant-a"
-    assert db.params["currency"] == "USD"
+    assert db.params["account_type"] == "business"
 
 
 def test_account_deletion_is_soft_deactivation(monkeypatch):
