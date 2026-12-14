@@ -230,7 +230,38 @@ jobs:
               assert env.get("CLAMAV_HOST") == "clamav", name
               assert str(env.get("CLAMAV_PORT")) == "3310", name
               assert service.get("depends_on", {}).get("clamav", {}).get("condition") == "service_healthy", name
-          print("Production ClamAV service, persistence, environment and readiness dependencies validated")
+          backup = services["database-backup"]
+          assert backup["image"].startswith("docker.io/mahshamim/sovereign-ai-database-backup:")
+          backup_env = backup.get("environment", {})
+          for key in ("DATABASE_BACKUP_S3_BUCKET", "DATABASE_BACKUP_KMS_KEY_ID", "DATABASE_BACKUP_KMS_REGION", "DATABASE_BACKUP_S3_REGION", "AWS_REGION"):
+              assert backup_env.get(key), key
+          assert "env_file" not in backup, "backup worker must receive only its explicit environment"
+          frontend = services["frontend"]
+          assert "env_file" not in frontend, "frontend must not receive the production secret file"
+          frontend_env = frontend.get("environment", {})
+          for secret in ("POSTGRES_PASSWORD", "JWT_SECRET", "QUARANTINE_S3_SECRET_KEY", "SMTP_PASSWORD"):
+              assert secret not in frontend_env, secret
+
+          values = {}
+          for line in Path(".env.production").read_text().splitlines():
+              if line and not line.lstrip().startswith("#") and "=" in line:
+                  key, value = line.split("=", 1)
+                  values[key] = value
+          evidence_buckets = {
+              values["QUARANTINE_S3_BUCKET"],
+              values["QUARANTINE_S3_BACKUP_BUCKET"],
+              values["QUARANTINE_S3_RESTORE_TEST_BUCKET"],
+          }
+          assert len(evidence_buckets) == 3
+          assert values["DATABASE_BACKUP_S3_BUCKET"] not in evidence_buckets
+          assert values["QUARANTINE_STORAGE_BACKEND"] == "s3"
+          assert values["QUARANTINE_S3_VERIFY_TLS"] == "true"
+          assert values["DATABASE_BACKUP_S3_VERIFY_TLS"] == "true"
+          assert values["SMTP_HOST"] and values["SMTP_FROM"]
+          assert not values["OIDC_CALLBACK_URL"] and not values["SAML_ACS_URL"]
+          assert not values.get("DATABASE_BACKUP_ENCRYPTION_KEY", "")
+          assert not values.get("DATABASE_BACKUP_KMS_ENDPOINT_URL", "")
+          print("Production ClamAV, KMS backup, S3 isolation, SMTP and frontend secret boundaries validated")
           PY
           rm -f .env.production /tmp/sovereign-prod-compose.json
       - name: Validate one-command demo Compose overlay
