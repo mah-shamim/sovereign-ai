@@ -37,9 +37,17 @@ done
 
 if [[ "$ready" -ne 1 ]]; then
   echo "API did not become healthy. Recent service logs:" >&2
-  "${dc[@]}" logs --tail=100 api db ollama model-puller clamav >&2 || true
+  "${dc[@]}" logs --tail=100 api db ollama model-puller clamav database-backup >&2 || true
+  exit 1
+fi
+
+backup_running="$("${dc[@]}" ps --status running -q database-backup)"
+if [[ -z "$backup_running" ]]; then
+  echo "Database backup worker is not running. Recent backup logs:" >&2
+  "${dc[@]}" logs --tail=200 database-backup >&2 || true
   exit 1
 fi
 
 "${dc[@]}" ps
-echo "API is ready. Verify HTTPS, login, and database backup/restore."
+echo "API and scheduled database backup worker are running."
+echo "Verify HTTPS, login, the first successful backup upload, and an isolated restore drill."
