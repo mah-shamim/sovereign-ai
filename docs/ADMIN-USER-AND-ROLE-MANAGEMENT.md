@@ -1,8 +1,22 @@
 # Institution user and role administration
 
-The authenticated administration API is tenant-scoped and requires the `users.manage`
-permission. Migration `0026_admin_user_management` grants this permission to the
-built-in `platform_admin` and `institution_admin` roles.
+The authenticated administration API is tenant-scoped. Migration `0030_admin_full_permissions`
+grants the wildcard permission (`*`) to the built-in `platform_admin` and
+`institution_admin` roles. This lets institution administrators perform all
+permission-gated operations within their own tenant, including read, create,
+update, delete, review/approve, import/export, and user management wherever the
+corresponding endpoint exists. It does not create missing product workflows or
+endpoints.
+
+Wildcard permission is evaluated by the backend `require_permissions` guard and
+is also returned by `/me` for frontend navigation. Tenant row-level security
+and explicit tenant filters remain mandatory. A wildcard does not bypass tenant
+isolation, authentication, MFA, session revocation, immutable audit logs, or
+maker-checker constraints.
+
+Only the distinct `platform_admin` role can grant or manage elevated
+administrator roles. An `institution_admin` with wildcard tenant permissions
+does not become a platform administrator.
 
 ## Endpoints
 
