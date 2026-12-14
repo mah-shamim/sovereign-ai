@@ -213,7 +213,26 @@ jobs:
           docker compose --profile backup config --quiet
           cp deploy/production/.env.production.example .env.production
           docker compose --env-file .env.production -f docker-compose.prod.yml config --quiet
-          rm -f .env.production
+          docker compose --env-file .env.production -f docker-compose.prod.yml config --format json > /tmp/sovereign-prod-compose.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          config = json.loads(Path("/tmp/sovereign-prod-compose.json").read_text())
+          services = config["services"]
+          assert services["clamav"]["image"] == "clamav/clamav:1.4"
+          assert "3310" in services["clamav"].get("expose", [])
+          assert "clamav_db" in services["clamav"]["volumes"][0]
+          for name in ("api", "document-worker"):
+              service = services[name]
+              env = service.get("environment", {})
+              assert env.get("CLAMAV_ENABLED") in (True, "true", "True"), name
+              assert env.get("CLAMAV_HOST") == "clamav", name
+              assert str(env.get("CLAMAV_PORT")) == "3310", name
+              assert service.get("depends_on", {}).get("clamav", {}).get("condition") == "service_healthy", name
+          print("Production ClamAV service, persistence, environment and readiness dependencies validated")
+          PY
+          rm -f .env.production /tmp/sovereign-prod-compose.json
       - name: Validate one-command demo Compose overlay
         run: |
           cp .env.example .env.demo
