@@ -1,6 +1,6 @@
 services:
   api:
-    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:?Set IMAGE_TAG in .env.production}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -10,38 +10,59 @@ services:
       QUARANTINE_STORAGE_DIR: /var/lib/sovereign/quarantine
       QUARANTINE_ENCRYPTION_KEY: ${QUARANTINE_ENCRYPTION_KEY}
       OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
     volumes:
       - quarantine_data:/var/lib/sovereign/quarantine
-    ports:
-      - "8000:8000"
+    expose: ["8000"]
     depends_on:
       db:
         condition: service_healthy
-      ollama:
-        condition: service_started
+      model-puller:
+        condition: service_completed_successfully
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 30s
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()"]
+      interval: 20s
       timeout: 5s
-      retries: 3
-      start_period: 20s
+      retries: 5
+      start_period: 30s
 
   frontend:
-    image: docker.io/mahshamim/sovereign-ai-web:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-web:${IMAGE_TAG:?Set IMAGE_TAG in .env.production}
+    env_file: .env.production
     environment:
-      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-http://localhost:8000/api/v1}
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE:-/api/v1}
       NITRO_HOST: 0.0.0.0
       NITRO_PORT: 3000
-    ports:
-      - "3000:3000"
+    expose: ["3000"]
     depends_on:
       api:
         condition: service_healthy
     restart: unless-stopped
 
+  caddy:
+    image: caddy:2.11.9-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env.production}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/production/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    restart: unless-stopped
+
   document-worker:
-    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:?Set IMAGE_TAG in .env.production}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -49,6 +70,7 @@ services:
       MIGRATION_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sovereign}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sovereign}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD}
       OLLAMA_URL: http://ollama:11434
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
     command: ["python", "-m", "app.ai.worker"]
     depends_on:
       api:
@@ -56,7 +78,7 @@ services:
     restart: unless-stopped
 
   email-worker:
-    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:?Set IMAGE_TAG in .env.production}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -71,7 +93,7 @@ services:
     restart: unless-stopped
 
   quarantine-retention-worker:
-    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:-latest}
+    image: docker.io/mahshamim/sovereign-ai-api:${IMAGE_TAG:?Set IMAGE_TAG in .env.production}
     env_file: .env.production
     environment:
       ENVIRONMENT: production
@@ -105,14 +127,34 @@ services:
     restart: unless-stopped
 
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.22
     volumes:
       - ollama:/root/.ollama
-    ports:
-      - "127.0.0.1:11434:11434"
+    expose: ["11434"]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
     restart: unless-stopped
+
+  model-puller:
+    image: ollama/ollama:0.40.22
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-nomic-embed-text}
+    entrypoint: ["/bin/sh", "-lc"]
+    command: 'ollama pull "$$OLLAMA_MODEL" && ollama pull "$$OLLAMA_EMBEDDING_MODEL"'
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
 
 volumes:
   pgdata:
   ollama:
   quarantine_data:
+  caddy_data:
+  caddy_config:
