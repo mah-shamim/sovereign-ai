@@ -171,18 +171,18 @@ async def current_user(authorization: str | None = Header(default=None)) -> dict
 
 def require_roles(*roles):
     async def dependency(user=Depends(current_user)):
-        if user["role"] not in roles and user["role"] != "platform_admin":
+        # System Admin is not an implicit role-level bypass. Endpoints that accept
+        # this role must include it explicitly in their allow-list.
+        if user["role"] not in roles:
             raise HTTPException(status_code=403, detail="Insufficient role")
         return user
     return dependency
 
 def require_permissions(*permissions):
     async def dependency(user=Depends(current_user)):
-        # Platform administrators have tenant-wide application permissions.
-        # This does not bypass tenant isolation: current_user resolves the session
-        # tenant and protected handlers continue using that tenant scope.
-        if user.get("role") == "platform_admin":
-            return user
+        # Navigation visibility is not an authorization grant. System Admin must
+        # hold the same explicit endpoint permissions as every other account.
+        # Tenant scoping remains enforced independently by current_user/db_session.
         granted = user["permissions"]
         if "*" not in granted and not set(permissions).issubset(granted):
             raise HTTPException(status_code=403, detail="Missing required permission")

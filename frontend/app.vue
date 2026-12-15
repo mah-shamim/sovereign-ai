@@ -37,15 +37,11 @@ const modules = [
   { name:'Loans & Credit', group:'Banking products', permission:'lending.read', description:'Loan application lifecycle.' },
   { name:'Letters of Credit (LC)', group:'Banking products', permission:'trade.read', description:'Trade finance and letters of credit.' },
 ]
-const permissions = computed<string[]>(() => {
-  const granted = currentUser.value?.permissions || []
-  // Align frontend permission gates with backend platform_admin access.
-  // API endpoints still enforce authorization and tenant scope independently.
-  return currentUser.value?.role === 'platform_admin' ? [...new Set([...granted, '*'])] : granted
-})
-// Platform Admin receives every module in the navigation. This is a UI visibility
-// rule only; backend endpoints continue enforcing their own permission and tenant checks.
-const isSystemAdmin = computed(() => currentUser.value?.role === 'platform_admin' || permissions.value.includes('*'))
+// Keep actual backend-granted permissions separate from navigation visibility.
+// A System Admin can see every available module, but this does not add permissions
+// to child components or bypass backend endpoint authorization.
+const permissions = computed<string[]>(() => currentUser.value?.permissions || [])
+const isSystemAdmin = computed(() => currentUser.value?.role === 'platform_admin')
 const visibleModules = computed(() => isSystemAdmin.value
   ? modules
   : modules.filter(m => permissions.value.includes(m.permission)))
