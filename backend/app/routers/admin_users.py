@@ -288,9 +288,25 @@ class RoleCreateIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     role_key: str | None = Field(default=None, min_length=2, max_length=64)
 
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("name must contain at least two non-space characters")
+        return value
+
 
 class RoleUpdateIn(BaseModel):
     name: str = Field(min_length=2, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("name must contain at least two non-space characters")
+        return value
 
 
 class RolePermissionsIn(BaseModel):
