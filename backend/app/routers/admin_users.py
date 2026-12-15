@@ -277,3 +277,158 @@ def reset_user_password(user_id: str, user=Depends(require_permissions("users.ma
                      "sessions_revoked": True}, db=db)
     return {"id": user_id, "temporary_password": temporary_password,
             "password_notice": "Shown once. Copy it now and deliver it securely."}
+
+
+# Role catalogue and permission administration. Only tenant-owned custom roles are
+# mutable: editing a shared/system role would silently change access in other tenants.
+import re
+
+
+class RoleCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    role_key: str | None = Field(default=None, min_length=2, max_length=64)
+
+
+class RoleUpdateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+
+
+class RolePermissionsIn(BaseModel):
+    permission_keys: list[str] = Field(max_length=250)
+
+    @field_validator("permission_keys")
+    @classmethod
+    def unique_permission_keys(cls, values: list[str]) -> list[str]:
+        if len(values) != len(set(values)):
+            raise ValueError("permission_keys must not contain duplicates")
+        if "*" in values:
+            raise ValueError("Wildcard permissions cannot be assigned")
+        return values
+
+
+def _editable_role(db, tenant: str, role_key: str):
+    role = db.execute(text("""
+        SELECT id,role_key,name,is_system,tenant_id
+        FROM roles
+        WHERE role_key=:key AND tenant_id=:tenant
+        FOR UPDATE
+    """), {"key": role_key, "tenant": tenant}).mappings().first()
+    if not role:
+        raise HTTPException(404, "Tenant custom role not found")
+    if role["is_system"]:
+        raise HTTPException(403, "System roles are read-only; create a custom role instead")
+    return role
+
+
+@router.post("/roles", status_code=201)
+def create_custom_role(data: RoleCreateIn, user=Depends(require_permissions("users.manage"))):
+    raw_key = data.role_key or re.sub(r"[^a-z0-9]+", "_", data.name.lower()).strip("_")
+    if not re.fullmatch(r"[a-z][a-z0-9_]{1,63}", raw_key):
+        raise HTTPException(422, "role_key must use lowercase letters, numbers and underscores")
+    if raw_key in ELEVATED_ROLES or raw_key == "platform_admin":
+        raise HTTPException(403, "Reserved role key")
+    role_id = str(uuid4())
+    try:
+        with db_session(user["tenant"]) as db:
+            db.execute(text("""
+                INSERT INTO roles(id,role_key,name,is_system,tenant_id)
+                VALUES (:id,:key,:name,false,:tenant)
+            """), {"id": role_id, "key": raw_key, "name": data.name.strip(),
+                   "tenant": user["tenant"]})
+            audit_event("iam.role.created", user["sub"], user["tenant"],
+                        {"role_key": raw_key, "name": data.name.strip()}, db=db)
+    except IntegrityError as exc:
+        raise HTTPException(409, "Role key already exists") from exc
+    return {"id": role_id, "role_key": raw_key, "name": data.name.strip(),
+            "is_system": False, "permission_keys": []}
+
+
+@router.patch("/roles/{role_key}")
+def update_custom_role(role_key: str, data: RoleUpdateIn,
+                       user=Depends(require_permissions("users.manage"))):
+    with db_session(user["tenant"]) as db:
+        role = _editable_role(db, user["tenant"], role_key)
+        db.execute(text("UPDATE roles SET name=:name WHERE id=:id AND tenant_id=:tenant"),
+                   {"name": data.name.strip(), "id": role["id"], "tenant": user["tenant"]})
+        audit_event("iam.role.updated", user["sub"], user["tenant"],
+                    {"role_key": role_key, "name": data.name.strip()}, db=db)
+    return {"role_key": role_key, "name": data.name.strip()}
+
+
+@router.delete("/roles/{role_key}")
+def delete_custom_role(role_key: str, user=Depends(require_permissions("users.manage"))):
+    with db_session(user["tenant"]) as db:
+        role = _editable_role(db, user["tenant"], role_key)
+        assigned = db.execute(text("""
+            SELECT count(*) FROM user_roles
+            WHERE role_id=:role AND tenant_id=:tenant
+        """), {"role": role["id"], "tenant": user["tenant"]}).scalar_one()
+        if assigned:
+            raise HTTPException(409, "Role is assigned to users; reassign them before deletion")
+        db.execute(text("DELETE FROM role_permissions WHERE role_id=:role"),
+                   {"role": role["id"]})
+        db.execute(text("DELETE FROM roles WHERE id=:role AND tenant_id=:tenant"),
+                   {"role": role["id"], "tenant": user["tenant"]})
+        audit_event("iam.role.deleted", user["sub"], user["tenant"],
+                    {"role_key": role_key}, db=db)
+    return {"role_key": role_key, "deleted": True}
+
+
+@router.get("/permissions")
+def list_permission_catalog(user=Depends(require_permissions("users.manage"))):
+    with db_session(user["tenant"]) as db:
+        rows = db.execute(text("""
+            SELECT permission_key
+            FROM permissions
+            ORDER BY permission_key
+        """)).scalars().all()
+    return {"items": list(rows)}
+
+
+@router.get("/roles/{role_key}/permissions")
+def get_role_permissions(role_key: str, user=Depends(require_permissions("users.manage"))):
+    with db_session(user["tenant"]) as db:
+        role = db.execute(text("""
+            SELECT id,role_key,is_system,tenant_id FROM roles
+            WHERE role_key=:key AND (tenant_id IS NULL OR tenant_id=:tenant)
+        """), {"key": role_key, "tenant": user["tenant"]}).mappings().first()
+        if not role:
+            raise HTTPException(404, "Role not found")
+        rows = db.execute(text("""
+            SELECT p.permission_key
+            FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id
+            WHERE rp.role_id=:role
+            ORDER BY p.permission_key
+        """), {"role": role["id"]}).scalars().all()
+    return {"role_key": role_key, "permission_keys": list(rows),
+            "read_only": role["is_system"] or role["tenant_id"] is None}
+
+
+@router.put("/roles/{role_key}/permissions")
+def replace_role_permissions(role_key: str, data: RolePermissionsIn,
+                              user=Depends(require_permissions("users.manage"))):
+    sensitive = {"users.manage", "platform.admin", "tenants.manage", "roles.manage"}
+    if not _is_platform_admin(user) and sensitive.intersection(data.permission_keys):
+        raise HTTPException(403, "Only a platform administrator can grant privileged IAM permissions")
+    with db_session(user["tenant"]) as db:
+        role = _editable_role(db, user["tenant"], role_key)
+        rows = db.execute(text("""
+            SELECT id,permission_key FROM permissions
+            WHERE permission_key = ANY(CAST(:keys AS varchar[]))
+        """), {"keys": data.permission_keys}).mappings().all()
+        by_key = {row["permission_key"]: row["id"] for row in rows}
+        missing = sorted(set(data.permission_keys) - set(by_key))
+        if missing:
+            raise HTTPException(422, "Unknown permission key(s): " + ", ".join(missing))
+        db.execute(text("DELETE FROM role_permissions WHERE role_id=:role"),
+                   {"role": role["id"]})
+        for permission_key in data.permission_keys:
+            db.execute(text("""
+                INSERT INTO role_permissions(role_id,permission_id)
+                VALUES (:role,:permission)
+            """), {"role": role["id"], "permission": by_key[permission_key]})
+        audit_event("iam.role.permissions_changed", user["sub"], user["tenant"],
+                    {"role_key": role_key, "permission_keys": sorted(data.permission_keys)},
+                    db=db)
+    return {"role_key": role_key, "permission_keys": sorted(data.permission_keys),
+            "message": "Role permissions updated. Assigned users must sign in again."}
